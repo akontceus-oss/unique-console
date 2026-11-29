@@ -296,7 +296,8 @@ def user_out(u: User) -> dict:
     return {
         "id": u.id, "login": u.login, "name": u.name, "role": u.role, "phone": u.phone,
         "telegram": u.telegram, "color": u.color, "active": u.active,
-        "allow_table": bool(u.allow_table),
+        # разработчику таблица доступна, пока он сам её не выключил; остальным — если он разрешил
+        "allow_table": (not u.hide_table) if u.role == "owner" else bool(u.allow_table),
         "sound_off": bool(u.sound_off) and u.role in STAFF_ROLES,
     }
 
@@ -1102,7 +1103,10 @@ def register(app: FastAPI) -> None:
         if "allow_table" in body:
             if user.role != "owner":
                 raise HTTPException(403, "Таблицу разрешает только разработчик")
-            u.allow_table = bool(body["allow_table"])
+            if u.role == "owner":
+                u.hide_table = not body["allow_table"]
+            else:
+                u.allow_table = bool(body["allow_table"])
         if "active" in body:
             if u.id == user.id and not body["active"]:
                 raise HTTPException(422, "Нельзя отключить себя")

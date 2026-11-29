@@ -133,6 +133,7 @@ class User(Base):
     phone: Mapped[str] = mapped_column(String(32), default="")
     telegram: Mapped[str] = mapped_column(String(64), default="")
     allow_table: Mapped[bool] = mapped_column(Boolean, default=False)   # разработчик разрешил вид «Таблица»
+    hide_table: Mapped[bool] = mapped_column(Boolean, default=False)    # разработчик выключил «Таблицу» сам себе
     sound_off: Mapped[bool] = mapped_column(Boolean, default=False)     # выключил себе звук (не у банкетных менеджеров)
     # Цвет менеджера в расписании.
     color: Mapped[str] = mapped_column(String(16), default="#4f7cff")

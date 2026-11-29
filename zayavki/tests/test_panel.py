@@ -1025,3 +1025,13 @@ def test_repeat_merge_rules_by_status(env):
         assert not merged and r["prev"] and r["prev"]["status"] == st                 # новая, но с пометкой
     merged, r = case("+79261110301", "отказ", 45)
     assert not merged and r["prev"] is None                                            # старше 30 дней — без пометки
+
+
+def test_developer_can_hide_table_for_himself(env):
+    c = login(env)
+    me = c.get("/api/me").json()
+    assert me["allow_table"] is True
+    assert c.patch(f"/api/users/{me['id']}", json={"allow_table": False}).status_code == 200
+    assert c.get("/api/me").json()["allow_table"] is False
+    c.patch(f"/api/users/{me['id']}", json={"allow_table": True})
+    assert c.get("/api/me").json()["allow_table"] is True
