@@ -1257,3 +1257,20 @@ dialog::backdrop, .dlg::backdrop { background: rgba(17,17,20,.45); backdrop-filt
   #l-body [data-k=contact_channel] .seg-tab[title="СМС"] > span { --c: #3a3a3c; }
   #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico input:checked + span { opacity: 1; transform: scale(1.06); box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--c); }
 }
+@media (max-width: 760px) {
+  /* круги связи на 20% меньше */
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico > span { width: 43px !important; height: 43px !important; }
+  #l-body [data-k=contact_channel] .seg-tab .ch-ico svg { width: 22px; height: 22px; }
+  #l-body [data-k=contact_channel] .seg-tab[title="WhatsApp"] .ch-ico svg { width: 25px; height: 25px; }
+  #l-body [data-k=contact_channel] .seg-tab[title="СМС"] .ch-ico svg { width: 24px; height: 24px; }
+}
+@media (max-width: 760px) {
+  #l-body .status-bar { column-gap: 6px; }
+  #l-body .prepaid-box .seg { gap: 5px !important; }
+  #l-body .prepaid-box .seg-tab span { padding: 0 10px !important; font-size: 14.5px !important; }
+  #l-body .pb-date-text { padding: 0 8px; font-size: 13.5px; }
+}
+@media (max-width: 370px) {
+  #l-body .prepaid-box .seg-tab span { padding: 0 8px !important; font-size: 13.5px !important; }
+  #l-body .pb-date-text { padding: 0 6px; font-size: 12.5px; }
+}
