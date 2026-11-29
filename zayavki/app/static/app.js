@@ -1273,13 +1273,15 @@ $("#new-form").addEventListener("submit", async (e) => {
 // Звуки — из sounds.js. Номера выбраны на странице «Звуки панели заявок» (счёт с нуля).
 const NEW_SOUND = 0, ALARM_SOUND = 7, ALARM_REPEAT_MS = 4 * 60 * 1000;
 let audioCtx;
-function beep() { try { audioCtx = SOUNDS.audio(); SOUNDS.playNew(NEW_SOUND); } catch { /* звук недоступен */ } }
+// разработчик, директор и администраторы могут выключить себе звук во вкладке «Настройки»
+const soundOff = () => !!state.me?.sound_off && isStaff();
+function beep() { if (soundOff()) return; try { audioCtx = SOUNDS.audio(); SOUNDS.playNew(NEW_SOUND); } catch { /* звук недоступен */ } }
 // Сирена: заявку не взяли 8 минут — противный звук, потом каждые 4 минуты, пока не возьмут
-function siren() { try { audioCtx = SOUNDS.audio(); SOUNDS.playAlarm(ALARM_SOUND); } catch { /* звук недоступен */ } }
+function siren() { if (soundOff()) return; try { audioCtx = SOUNDS.audio(); SOUNDS.playAlarm(ALARM_SOUND); } catch { /* звук недоступен */ } }
 const sirenAt = {};   // id заявки → когда по ней последний раз звучала сирена
 // браузер не даёт играть звук, пока на странице ни разу не нажали — показываем плашку
 function soundCheck() {
-  const off = !audioCtx || audioCtx.state !== "running";
+  const off = !soundOff() && (!audioCtx || audioCtx.state !== "running");   // звук выключен сознательно — плашку не показываем
   $("#sound-off")?.classList.toggle("hidden", !off);
 }
 document.addEventListener("click", () => { try { audioCtx = SOUNDS.audio(); audioCtx.resume().then(soundCheck); } catch {} }, { capture: true });
@@ -1504,6 +1506,12 @@ const SETTING_HINTS = {
   tg_schedule: "По воскресеньям в 12:00 и 19:00, если на следующую неделю есть дни без смен",
 };
 async function renderSettings() {
+  $("#set-sound").checked = !state.me.sound_off;
+  $("#set-sound").onchange = async (e) => {
+    try { state.me = await api("/api/me", { method: "PATCH", body: { sound_off: !e.target.checked } }); toast(e.target.checked ? "Звук включён" : "Звук выключен"); soundCheck(); }
+    catch (err) { toast("Не сохранилось: " + esc(err.message)); e.target.checked = !e.target.checked; }
+  };
+  if (state.me.role !== "owner") return;
   const list = await api("/api/settings");
   $("#settings-list").innerHTML = list.map((x) => `
     <label class="set-row"><span><b>${esc(x.title)}</b><small>${esc(SETTING_HINTS[x.key] || "")}</small></span>
