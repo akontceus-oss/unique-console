@@ -169,6 +169,13 @@ class Employee(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class Notice(Base):
+    """Разовые оповещения, которые уже отправлены (например, «расписание не проставлено» за конкретное воскресенье)."""
+    __tablename__ = "notices"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
 class Lead(Base):
     __tablename__ = "leads"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -184,6 +191,11 @@ class Lead(Base):
     last_action_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
     last_action_result: Mapped[str | None] = mapped_column(String(16), nullable=True)
     actions_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # напоминания в Telegram «заявка не обработана»: [[id сообщения, текст], ...] и отметка, что её взяли
+    overdue_tg: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # перенесена с прошлой смены: от кого и когда
+    moved_from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    moved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     phone: Mapped[str] = mapped_column(String(32), default="")
     phone_norm: Mapped[str] = mapped_column(String(16), default="", index=True)
