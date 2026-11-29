@@ -102,13 +102,15 @@ function fillFilters() {
   $("#f-status").innerHTML = '<option value="">Все статусы</option>' + m.statuses.map((s) => `<option>${esc(s)}</option>`).join("") + (isOwner() ? '<option value="удалена">🗑 Удалённые заявки</option>' : "");
   $("#f-manager").innerHTML = '<option value="">Все менеджеры</option>' + m.managers.filter((x) => x.active).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
 }
+const CAL_ICON_BIG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
 const CAL_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
 // --- период: быстрые кнопки и календарь «нажал первый день — нажал последний»
 function setPeriod(from, to, quick = "") {
   $("#f-from").value = from || "";
   $("#f-to").value = to || "";
   $$("#f-quick [data-q]").forEach((b) => b.classList.toggle("on", b.dataset.q === quick));
-  $("#f-range").innerHTML = CAL_ICON + (from && !quick ? `${fmtDate(from).slice(0, 5)} – ${fmtDate(to || from).slice(0, 5)}` : "Период");
+  $("#f-range").innerHTML = CAL_ICON_BIG + (from && !quick ? `${fmtDate(from).slice(0, 5)} – ${fmtDate(to || from).slice(0, 5)}` : "");
+  $("#f-range").title = "Выбрать период";
   $("#f-range").classList.toggle("on", !!from && !quick);
   loadLeads();
 }
@@ -323,6 +325,8 @@ async function loadLeads() {
 
 function renderCounters() {
   const m = state.meta;
+  $("#counters").classList.toggle("hidden", isManager());   // банкетным менеджерам счётчики не нужны
+  if (isManager()) return;
   $("#counters").innerHTML = m.flag_order.map((f) => {
     const n = state.counters[f] || 0;
     return `<button class="chip ${state.flag === f ? "on" : ""}" data-flag="${f}"><span class="dot" style="background:var(${FLAG_COLORS[f]})"></span>${esc(m.flags[f])} <b>${n}</b></button>`;
@@ -685,7 +689,7 @@ async function openLead(id) {
     const cls = (type === "textarea" ? "wide" : TAB_TYPES.has(type) ? "field" + (WIDE_TABS.has(type) ? " wide" : "") : "") + need;
     return `<${tag} class="${cls}" data-k="${k}" data-type="${type}"><span class="f-cap">${esc(t)}${need ? " — уточните у клиента" : ""}</span>${input}</${tag}>`;
   };
-  $("#l-title").textContent = `Заявка №${l.day_no} от ${fmtDate(l.created_at)} ${fmtTime(l.created_at)} · ${l.manager || "без менеджера"}${l.employee_id ? " · оставил(а): " + ((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}`;
+  $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub">${whenText(l.created_at)} · ${esc(l.manager || "без менеджера")}${l.employee_id ? " · оставил(а): " + esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}</span>`;
   const utm = Object.entries(l.utm).filter(([, v]) => v).map(([k, v]) => `utm_${k}=${esc(v)}`).join(" · ");
   $("#l-body").innerHTML = `
     ${data.duplicates.length ? `<div class="note">Этот номер уже был: ${data.duplicates.map((d) => `${fmtDate(d.created_at)} у ${esc(d.manager || "—")} (${esc(d.status)})`).join("; ")}</div>` : ""}
@@ -735,11 +739,15 @@ async function openLead(id) {
     const hasPk = Object.keys(v.pk).length > 0;
     const rooms = mixed || hasPk ? splitMulti(v.room).map((k) => k + (mixed ? ` ${v.rh[k] || 3} ч` : "") + (v.pk[k] ? ` · ${v.pk[k]}` : "")).join(MULTI_SEP) : v.room;
     const wish = !v.date && l.package ? ` · пакет из заявки: ${esc(l.package)}` : "";
-    b.innerHTML = v.date ? `<span>${WEEKDAYS_SHORT[parseISO(v.date).getDay()]}, ${fmtDate(v.date)}</span><span class="bb-time">${esc(range || "")}</span><span class="bb-rooms">${esc(rooms || "")}</span>` : "Выбрать в журнале" + wish;
+    b.innerHTML = v.date ? `<span class="bb-ico">${CAL_ICON}</span><span class="bb-date">${WEEKDAYS_SHORT[parseISO(v.date).getDay()]}, ${fmtDate(v.date)}</span><span class="bb-time">${esc(range || "")}</span><span class="bb-rooms">${esc(rooms || "")}</span><span class="bb-edit">Изменить</span>`
+      : `<span class="bb-ico">${CAL_ICON}</span><span class="bb-date">Выбрать дату, время и комнату</span>${wish ? `<span class="bb-rooms">${wish.replace(/^ · /, "")}</span>` : ""}`;
     b.classList.toggle("paid", !!v.date && l.status === "бронь оплачена");
     b.classList.toggle("empty", !v.date);
   };
   bookBtn(); calcRender(l);
+  // комментарии видны целиком: высота поля — по тексту
+  const grow = (ta) => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
+  $$("#l-body textarea").forEach((ta) => { grow(ta); ta.addEventListener("input", () => grow(ta)); });
   const ro = foreignForAdmin(l);
   if (ro) {   // чужая заявка у администратора: всё только для просмотра, кроме его комментария
     $$("#l-body [data-k]").forEach((lab) => {
