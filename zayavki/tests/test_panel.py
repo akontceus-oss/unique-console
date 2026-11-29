@@ -996,3 +996,32 @@ def test_repeat_after_closed_goes_to_shift_manager(env):
     clock.freeze(datetime(2026, 11, 6, 12, 0))
     r = c.post("/api/leads", json={"phone": "+79261239901"}).json()
     assert r["lead"]["id"] != old and r["lead"]["manager"] == "Екатерина"
+
+
+def test_repeat_merge_rules_by_status(env):
+    """Объединение: ожидание — 30 дней; бронь — до дня праздника; отказ/нецелевой/покататься — новая заявка с пометкой."""
+    from app.db import session_scope
+    from app.models import Lead
+    c = login(env)
+    clock.freeze(datetime(2026, 11, 5, 12, 0))
+    def case(phone, status, shift_days, **extra):
+        lid = c.post("/api/leads", json={"phone": phone}).json()["lead"]["id"]
+        with session_scope() as s:
+            l = s.get(Lead, lid)
+            l.status = status
+            for k, v in extra.items():
+                setattr(l, k, v)
+        clock.freeze(datetime(2026, 11, 5, 12, 0) + timedelta(days=shift_days))
+        r = c.post("/api/leads", json={"phone": phone}).json()["lead"]
+        clock.freeze(datetime(2026, 11, 5, 12, 0))
+        return r["id"] == lid, r
+    assert case("+79261110101", "думает", 20)[0]                          # ожидание, 20 дней — объединяем
+    assert not case("+79261110102", "думает", 40)[0]                      # больше 30 дней — новая
+    from datetime import date
+    assert case("+79261110103", "бронь оплачена", 10, booking_date=date(2026, 11, 15))[0]      # в день праздника
+    assert not case("+79261110104", "бронь оплачена", 11, booking_date=date(2026, 11, 15))[0]  # после праздника
+    for i, st in enumerate(("отказ", "нецелевой лид", "просто покататься")):
+        merged, r = case(f"+7926111020{i}", st, 3)
+        assert not merged and r["prev"] and r["prev"]["status"] == st                 # новая, но с пометкой
+    merged, r = case("+79261110301", "отказ", 45)
+    assert not merged and r["prev"] is None                                            # старше 30 дней — без пометки

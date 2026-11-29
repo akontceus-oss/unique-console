@@ -513,7 +513,8 @@ def create_lead(s: Session, data: dict, user: User | None, channel: str, at: dat
     s.flush()
     fields = {k: v for k, v in expand_holiday_dates(data).items() if k in EDITABLE and k not in ("phone", "manager_id", "status")}
     apply_changes(s, lead, fields, None, at)
-    prev = s.scalars(select(Lead).where(Lead.phone_norm == norm, Lead.id != lead.id, Lead.status != DELETED_STATUS)
+    prev = s.scalars(select(Lead).where(Lead.phone_norm == norm, Lead.id != lead.id, Lead.status != DELETED_STATUS,
+                                        Lead.created_at >= at - REPEAT_WINDOW)      # пометка о прошлой — за 30 дней
                      .order_by(Lead.created_at.desc())).first()
     if prev:
         lead.prev_lead_id = prev.id
@@ -542,6 +543,7 @@ def prefill_fields(prev: Lead, at: datetime) -> tuple[str, ...]:
     same_party = prev.status in OPEN_STATUSES and prev.created_at >= at - timedelta(days=SAME_PARTY_DAYS)
     return PREFILL_ALWAYS + (PREFILL_SAME_PARTY if same_party else ())
 MERGE_WINDOW = timedelta(hours=24)
+REPEAT_WINDOW = timedelta(days=30)        # повторное обращение: объединение и пометка о прошлой — в течение 30 дней
 EXCURSION_TAG = "экскурсия"
 
 
@@ -556,12 +558,19 @@ def add_tag(lead: Lead, tag: str) -> None:
 
 
 def find_recent(s: Session, norm: str, at: datetime) -> Lead | None:
-    """Повторная заявка клиента вливается в прошлую, только если та в режиме ожидания (с клиентом ещё работаем):
-    новая, информация отправлена, обсуждаем, думает, назначена экскурсия, не отвечает — за любой срок.
-    Если прошлая закрыта (отказ, нецелевой, покататься, бронь) — это завершённая история, создаём новую заявку."""
+    """Повторная заявка клиента вливается в прошлую:
+    — прошлая в режиме ожидания (новая, информация отправлена, обсуждаем, думает, экскурсия, не отвечает) — в течение 30 дней;
+    — прошлая «бронь оплачена» — если обращение до дня праздника включительно.
+    Отказ, нецелевой, покататься, бронь после праздника — новая заявка (с пометкой о прошлой, если она была за 30 дней)."""
     last = s.scalars(select(Lead).where(Lead.phone_norm == norm, Lead.status != DELETED_STATUS)
                      .order_by(Lead.created_at.desc())).first()
-    return last if last and last.status in MERGE_STATUSES else None
+    if not last:
+        return None
+    if last.status == BOOKED_STATUS:          # бронь оплачена: до дня праздника включительно — та же история
+        return last if last.booking_date and at.date() <= last.booking_date else None
+    if last.status in MERGE_STATUSES and max(last.created_at, last.bumped_at or last.created_at) >= at - REPEAT_WINDOW:
+        return last
+    return None
 
 
 def merge_into(s: Session, lead: Lead, payload: dict, channel: str, at: datetime) -> None:
