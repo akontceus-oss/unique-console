@@ -1316,3 +1316,14 @@ dialog::backdrop, .dlg::backdrop { background: rgba(17,17,20,.45); backdrop-filt
   #l-body .status-bar > .seg-wrap .seg-tab { display: block; min-width: 0; }
   #l-body .status-bar > .seg-wrap .seg-tab span { width: 100%; justify-content: center; box-sizing: border-box; height: 44px; padding: 0 8px !important; border-radius: 12px !important; }
 }
+@media (max-width: 760px) {
+  /* все круги связи одной яркости; выбранный — с кольцом и чуть крупнее */
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico > span { opacity: 1 !important; }
+  #l-body [data-k=contact_channel] .seg-tab[title="Телефон"] > span { --c: #34c759; }
+  #l-body [data-k=contact_channel] .seg-tab[title="СМС"] > span { --c: #8e8e93; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico input:checked + span { transform: scale(1.1); }
+  /* статусы отделены от предоплаты и чуть меньше: предоплата главнее */
+  #l-body .status-bar > .st-sep:first-of-type + .seg-wrap { margin-top: 10px; padding-top: 14px; border-top: 1px solid #e6e6e0; }
+  #l-body .status-bar > .seg-wrap .seg-tab span { height: 38px !important; font-size: 14px !important; font-weight: 500 !important; }
+  #l-body .status-bar > .seg-wrap .seg { gap: 5px !important; }
+}
