@@ -926,7 +926,7 @@ const resultText = (kind, r) => (kind === "call" ? { answered: "поговори
 const actionText = (kind, r) => `${state.meta.action_kinds[kind] || kind} — ${resultText(kind, r)}`;
 
 // по умолчанию у всех доска; переключатель «Доска / Таблица» — у разработчика и у тех, кому он разрешил
-const canTable = () => !!state.me && (state.me.role === "owner" || state.me.allow_table);
+const canTable = () => !!state.me && !!state.me.allow_table;
 function applyView() {
   if (!canTable()) state.view = "board";
   $("#f-view").classList.toggle("hidden", !canTable());
@@ -1487,7 +1487,7 @@ async function renderUsers() {
   $("#users-table").innerHTML = `<tr><th>Имя</th><th>Логин</th><th>Роль</th><th>Телефон</th><th>Telegram</th>${state.me.role === "owner" ? '<th title="Может переключаться на вид «Таблица»">Таблица</th>' : ""}<th>Цвет</th><th></th></tr>` + users.map((u) => `
     <tr style="${u.active ? "" : "opacity:.5"}"><td>${esc(u.name)}</td><td>${esc(u.login)}</td><td>${roleSelect(u)}</td><td class="edit-cell" data-f="phone" data-id="${u.id}" data-v="${esc(u.phone)}" title="Нажмите, чтобы изменить телефон">${esc(u.phone) || '<span class="muted">добавить</span>'}</td>
     <td class="edit-cell" data-f="telegram" data-id="${u.id}" data-v="${esc(u.telegram || "")}" title="Ник в Telegram — бот упомянет менеджера в напоминаниях">${esc(u.telegram || "") || '<span class="muted">добавить</span>'}</td>
-    ${state.me.role === "owner" ? `<td><label class="switch" title="Разрешить вид «Таблица»"><input type="checkbox" class="allow-table" data-id="${u.id}" ${u.allow_table || u.role === "owner" ? "checked" : ""} ${u.role === "owner" ? "disabled" : ""}><span></span></label></td>` : ""}
+    ${state.me.role === "owner" ? `<td><label class="switch" title="Разрешить вид «Таблица»"><input type="checkbox" class="allow-table" data-id="${u.id}" ${u.allow_table ? "checked" : ""}><span></span></label></td>` : ""}
     <td><input type="color" class="user-color" data-id="${u.id}" value="${esc(u.color || "#4f7cff")}" title="Нажмите, чтобы выбрать цвет"></td>
     <td><button class="btn small" data-act="${u.active ? "off" : "on"}" data-id="${u.id}">${u.active ? "Отключить" : "Вернуть"}</button>
         <button class="btn small" data-act="pw" data-id="${u.id}">Новый пароль</button></td></tr>`).join("");
@@ -1501,7 +1501,11 @@ async function renderUsers() {
   }));
   // вид «Таблица» разрешает только разработчик
   $$("#users-table .allow-table").forEach((inp) => (inp.onchange = async () => {
-    try { await api("/api/users/" + inp.dataset.id, { method: "PATCH", body: { allow_table: inp.checked } }); toast(inp.checked ? "Таблица разрешена" : "Только доска"); }
+    try {
+      await api("/api/users/" + inp.dataset.id, { method: "PATCH", body: { allow_table: inp.checked } });
+      toast(inp.checked ? "Таблица разрешена" : "Только доска");
+      if (+inp.dataset.id === state.me.id) { state.me.allow_table = inp.checked; applyView(); }   // себе — сразу
+    }
     catch (err) { toast("Не сохранилось: " + esc(err.message)); renderUsers(); }
   }));
   // цвет менеджера (расписание, журнал): выбрали — сразу сохранилось
