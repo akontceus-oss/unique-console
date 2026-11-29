@@ -272,7 +272,7 @@ function columns() {
   const m = state.meta;
   const cols = [
     { k: "day_no", t: "№", ro: true, cls: "num" },
-    { k: "time", t: "Время", ro: true, show: (l) => fmtTime(l.created_at) + (l.late ? '<span class="badge">поздняя</span>' : "") + "" },
+    { k: "time", t: "Время", ro: true, show: (l) => (l.created_at.slice(0, 10) === isoDay(serverNow()) ? "" : `<div class="muted small">${fmtDate(l.created_at).slice(0, 5)}</div>`) + fmtTime(l.created_at) + (l.late ? '<span class="badge">поздняя</span>' : "") + "" },
     { k: "name", t: "Имя клиента", type: "text" },
     { k: "phone", t: "Телефон", type: "text" },
     { k: "holiday_dates", t: "Желаемая дата праздника", type: "dates", show: (l) => esc(fmtDates(l)) },
@@ -291,24 +291,32 @@ function columns() {
   return cols;
 }
 
+// Доска и таблица берут один и тот же набор заявок и раскладывают его по одним группам.
+// «Новые» и «Нужно действие» видны всегда, за любые дни; период — для «Ждём клиента» и «Закрыты».
+// Поиск ищет по всем датам.
 async function loadLeads() {
-  if (state.view === "board") return loadBoard();
   const p = new URLSearchParams();
   const v = (s) => $(s).value;
-  if (v("#f-q")) p.set("q", v("#f-q"));
+  const q = v("#f-q").trim();
   if (v("#f-manager")) p.set("manager_id", v("#f-manager"));
   if (v("#f-status")) p.set("status", v("#f-status"));
-  if (v("#f-from")) p.set("date_from", v("#f-from"));
-  if (v("#f-to")) p.set("date_to", v("#f-to"));
-  if (state.flag) p.set("flag", state.flag);
-  const data = await api("/api/leads?" + p);
-  state.leads = data.leads;
+  let data;
+  if (q) { p.set("q", q); p.set("limit", "500"); data = await api("/api/leads?" + p); }
+  else {
+    if (v("#f-from")) p.set("date_from", v("#f-from"));
+    if (v("#f-to")) p.set("date_to", v("#f-to"));
+    data = await api("/api/board?" + p);
+  }
+  state.all = data.leads;
+  state.counters = {};
+  data.leads.forEach((l) => { if (l.flag) state.counters[l.flag] = (state.counters[l.flag] || 0) + 1; });
+  state.leads = state.flag ? data.leads.filter((l) => l.flag === state.flag) : data.leads;
   state.byId = new Map(data.leads.map((l) => [l.id, l]));
-  state.counters = data.counters;
   state.lastNow = data.now;
   renderCounters();
+  if (state.view === "board") return renderBoard();
   renderGrid();
-  $("#grid-info").textContent = `Показано ${data.leads.length} из ${data.total}`;
+  $("#grid-info").textContent = `Показано ${state.leads.length}`;
 }
 
 function renderCounters() {
@@ -332,37 +340,12 @@ const byGroup = {
 function renderGrid() {
   const cols = columns();
   $("#grid-head").innerHTML = cols.map((c) => `<th>${esc(c.t)}</th>`).join("");
-  const days = new Map();
   const html = [];
-  // сначала новые — как первая колонка доски
-  const fresh = state.leads.filter((l) => l.group === "new").sort(byGroup.new);
-  if (fresh.length) {
-    html.push(`<tr class="day fresh"><td colspan="${cols.length}">Новые · ${fresh.length} заяв.</td></tr>`);
-    for (const l of fresh) html.push(rowHTML(l, cols));
-  }
-  const rest = state.leads.filter((l) => l.group !== "new");
-  // «жёлтые» заявки с прошлых дней, поднятые в сегодняшнюю смену своего менеджера
-  const again = rest.filter((l) => l.again).sort((a, b) => (a.bumped_at < b.bumped_at ? 1 : -1));
-  if (again.length) {
-    html.push(`<tr class="day again"><td colspan="${cols.length}">🔔 Клиент написал ещё раз · ${again.length} заяв. — свяжитесь, информация дополнена</td></tr>`);
-    for (const l of again) html.push(rowHTML(l, cols));
-  }
-  const carry = rest.filter((l) => l.carry && !l.again).sort(newestFirst);
-  if (carry.length) {
-    const who = [...new Set(carry.map((l) => l.manager).filter(Boolean))].join(", ");
-    html.push(`<tr class="day carry"><td colspan="${cols.length}">↻ Перенесено на смену · ждут ответа клиента${who && isStaff() ? " · " + esc(who) : ""} · ${carry.length} заяв.</td></tr>`);
-    for (const l of carry) html.push(rowHTML(l, cols));
-  }
-  for (const l of rest.filter((x) => !x.carry && !x.again)) {
-    const d = l.created_at.slice(0, 10);
-    if (!days.has(d)) days.set(d, []);
-    days.get(d).push(l);
-  }
-  for (const [d, list] of [...days.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1))) {
-    const dt = parseISO(d);
-    const who = [...new Set(list.map((l) => l.manager).filter(Boolean))].join(", ");
-    html.push(`<tr class="day"><td colspan="${cols.length}">${fmtDate(d)} (${DOW[dt.getDay()]})${who && isStaff() ? " · " + esc(who) : ""} · ${list.length} заяв.</td></tr>`);
-    list.sort(newestFirst);
+  for (const [g, title] of BOARD) {
+    const list = state.leads.filter((l) => l.group === g).sort(byGroup[g]);
+    if (!list.length) continue;
+    const who = isStaff() ? [...new Set(list.map((l) => l.manager).filter(Boolean))].join(", ") : "";
+    html.push(`<tr class="day gh-${g}"><td colspan="${cols.length}">${title} · ${list.length} заяв.${who && list.length < 30 ? " · " + esc(who) : ""}</td></tr>`);
     for (const l of list) html.push(rowHTML(l, cols));
   }
   $("#grid-body").innerHTML = html.join("") || `<tr><td colspan="${cols.length}"><div class="cell muted">Заявок нет</div></td></tr>`;
@@ -928,29 +911,9 @@ $$("#f-view [data-v]").forEach((b) => (b.onclick = () => {
 }));
 applyView();
 
-async function loadBoard() {
-  // та же панель фильтров, что у таблицы; поиск ищет по всем датам
-  const p = new URLSearchParams();
-  const v = (s) => $(s).value;
-  if (v("#f-manager")) p.set("manager_id", v("#f-manager"));
-  if (v("#f-status")) p.set("status", v("#f-status"));
-  if (!v("#f-q").trim()) { if (v("#f-from")) p.set("date_from", v("#f-from")); if (v("#f-to")) p.set("date_to", v("#f-to")); }
-  const data = await api("/api/board?" + p);
-  state.leads = data.leads;
-  state.byId = new Map(data.leads.map((l) => [l.id, l]));
-  state.lastNow = data.now;
-  state.counters = {};
-  data.leads.forEach((l) => { if (l.flag) state.counters[l.flag] = (state.counters[l.flag] || 0) + 1; });
-  renderCounters();
-  renderBoard();
-}
-
 function renderBoard() {
-  const q = $("#f-q").value.trim().toLowerCase(), digits = q.replace(/\D/g, "");
-  const match = (l) => !q || [l.name, l.admin_comment, l.manager_comment].some((x) => (x || "").toLowerCase().includes(q))
-    || (digits.length >= 4 && (l.phone_norm || "").includes(digits.slice(-10)));
   const by = { new: [], act: [], wait: [], closed: [] };
-  state.leads.filter((l) => match(l) && (!state.flag || l.flag === state.flag)).forEach((l) => by[l.group]?.push(l));
+  state.leads.forEach((l) => by[l.group]?.push(l));
   for (const g in by) by[g].sort(byGroup[g]);
   $("#board").innerHTML = BOARD.map(([g, title]) => `
     <section class="b-col b-${g}"><h3>${title}<b>${by[g].length}</b></h3>
