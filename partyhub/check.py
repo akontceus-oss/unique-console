@@ -19,6 +19,19 @@ def _metrika() -> str:
     return f"ok:вчера {sum(int(float(r['metrics'][0] or 0)) for r in rows)} визитов{goals}{goal}"
 
 
+def _metrika_crm() -> str:
+    from .collectors import metrika_crm
+
+    s = get_settings()
+    if not (s.metrika_token and s.metrika_counter_id):
+        return "skip:нет METRIKA_TOKEN или METRIKA_COUNTER_ID"
+    res = metrika_crm.check()
+    if not res["qualified_goal"]:
+        return "error:нет цели qualified_lead (создать: python -m partyhub metrika-crm setup-goals)"
+    crm = f"цели CRM: {', '.join(res['crm_goals'])}" if res["crm_goals"] else "целей CRM ещё нет — появятся после первой загрузки"
+    return f"ok:цель «Квалифицированная заявка» есть; {crm}"
+
+
 def _callibri() -> str:
     from .collectors.callibri import CallibriClient, parse_statistics
 
@@ -147,7 +160,7 @@ def _direct() -> str:
     return f"ok:{where}: кампаний {len(campaigns)}; режим правок {s.direct_mode}"
 
 
-CHECKS = {"Метрика": _metrika, "Callibri": _callibri, "Битрикс24": _bitrix, "Чат Битрикс24": _bitrix_chat,
+CHECKS = {"Метрика": _metrika, "Метрика · статусы заявок": _metrika_crm, "Callibri": _callibri, "Битрикс24": _bitrix, "Чат Битрикс24": _bitrix_chat,
           "Telegram": _telegram, "Google-таблица": _sheets, "Топвизор": _topvisor,
           "YCLIENTS": _yclients, "Панель заявок": _zayavki}
 # для кнопок «Проверить» на экране «Подключения»

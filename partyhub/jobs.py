@@ -96,6 +96,20 @@ def refresh_offline_status() -> dict:
     return out
 
 
+def crm_orders(force: bool = False) -> dict:
+    """Статусы заявок → Метрика как заказы CRM (раз в час). Сбой Метрики не роняет цикл."""
+    st = get_settings()
+    if not (st.metrika_token and st.metrika_counter_id):
+        return {"skipped": "нет METRIKA_TOKEN или METRIKA_COUNTER_ID"}
+    from .collectors.metrika_crm import upload as upload_orders
+
+    try:
+        with session_scope() as s:
+            return upload_orders(s, force=force)
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
 def leads_sync() -> dict:
     """Каждые LEADS_SYNC_MINUTES минут: свежие обращения → склейка → Google-таблица."""
     today = today_local()
@@ -110,6 +124,7 @@ def leads_sync() -> dict:
                 result["conversions_status"] = refresh_upload_statuses(s)
         except Exception as e:
             result["conversions_status"] = {"error": f"{type(e).__name__}: {e}"}
+    result["crm_orders"] = crm_orders()
     return result
 
 
@@ -142,6 +157,7 @@ def daily(day: date | None = None) -> dict:
             result["conversions"] = {"error": f"{type(e).__name__}: {e}"}
         # Что Метрика ответила по вчерашним загрузкам и есть ли в счётчике цель для броней — для карточки на дашборде.
         result["conversions_status"] = refresh_offline_status()
+    result["crm_orders"] = crm_orders()
     result["sheet"] = sync_sheet()
     return result
 
