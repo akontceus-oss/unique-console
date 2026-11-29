@@ -422,7 +422,7 @@ def test_delete_and_restore_lead(env):
 
 
 def test_repeat_requests_merge_within_24h_and_link_after(env):
-    """Две заявки клиента за сутки — одна строка; через сутки — новая с пометкой о прошлой."""
+    """Повторная заявка вливается в прошлую, пока та в режиме ожидания; после закрытой — новая с пометкой о прошлой."""
     c = login(env)
     olga = make_manager(c, "olga5", "Ольга")
     c.put("/api/shifts", json={"day": "2026-11-05", "manager_id": olga})
@@ -443,12 +443,17 @@ def test_repeat_requests_merge_within_24h_and_link_after(env):
     assert [l["id"] for l in c.get(f"/api/notifications?since=2026-11-05T09:46:00").json()["again"]] == [lid]
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "перезвонила"})
     assert not next(l for l in c.get("/api/leads").json()["leads"] if l["id"] == lid)["again"]   # отреагировали — не наверху
-    # через сутки после последней заявки — новая строка, с пометкой о прошлой и подтянутыми данными
+    # через сутки, но заявка ещё «обсуждаем» (режим ожидания) — снова вливаем в неё
     clock.freeze(datetime(2026, 11, 6, 10, 0))
     third = send(comment="Хочу на 7 декабря")
-    assert "merged" not in third and third["id"] != lid
-    new = next(l for l in c.get("/api/leads").json()["leads"] if l["id"] == third["id"])
-    assert new["prev"]["id"] == lid and new["prev"]["manager"] == "Ольга" and new["name"] == "Ольга" and new["package"] == "Стандарт"
+    assert third["merged"] and third["id"] == lid
+    # прошлая заявка закрыта (отказ) — новая строка, с пометкой о прошлой; имя подтянуто, пакет — нет
+    c.patch(f"/api/leads/{lid}", json={"status": "отказ", "refusal_reason": "дорого"})
+    clock.freeze(datetime(2026, 11, 6, 10, 5))
+    fourth = send(comment="Передумали")
+    assert "merged" not in fourth and fourth["id"] != lid
+    new = next(l for l in c.get("/api/leads").json()["leads"] if l["id"] == fourth["id"])
+    assert new["prev"]["id"] == lid and new["prev"]["manager"] == "Ольга" and new["name"] == "Ольга" and not new["package"]
     assert new["tags"] == []
 
 
@@ -978,3 +983,16 @@ def test_repeat_client_prefill_rules(env):
         s.get(Lead, open_).created_at -= timedelta(days=5)
     new2 = c.post("/api/leads", json={"phone": "+79261230002"}).json()["lead"]
     assert new2["child_age"] == "9" and new2["package"] == "Медиум"           # тот же праздник ещё обсуждаем
+
+
+def test_repeat_after_closed_goes_to_shift_manager(env):
+    """После закрытой заявки повторная — новая и уходит менеджеру смены, а не прежнему."""
+    c = login(env)
+    liana, kate = make_manager(c, "bm21", "Лиана"), make_manager(c, "bm22", "Екатерина")
+    clock.freeze(datetime(2026, 11, 5, 12, 0))
+    old = c.post("/api/leads", json={"phone": "+79261239901", "manager_id": liana}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{old}", json={"status": "нецелевой лид"})
+    c.put("/api/shifts", json={"day": "2026-11-06", "manager_id": kate})
+    clock.freeze(datetime(2026, 11, 6, 12, 0))
+    r = c.post("/api/leads", json={"phone": "+79261239901"}).json()
+    assert r["lead"]["id"] != old and r["lead"]["manager"] == "Екатерина"

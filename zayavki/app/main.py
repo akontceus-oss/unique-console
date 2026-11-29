@@ -43,6 +43,7 @@ from .models import (
     SHOWS,
     STATUSES,
     WAITING_STATUSES,
+    MERGE_STATUSES,
     OPEN_STATUSES,
     OLD_STATUS_RENAMES,
     Lead,
@@ -555,12 +556,12 @@ def add_tag(lead: Lead, tag: str) -> None:
 
 
 def find_recent(s: Session, norm: str, at: datetime) -> Lead | None:
-    """Заявка того же клиента за последние 24 часа (считая от последней повторной) — в неё вливаем новую."""
+    """Повторная заявка клиента вливается в прошлую, только если та в режиме ожидания (с клиентом ещё работаем):
+    новая, информация отправлена, обсуждаем, думает, назначена экскурсия, не отвечает — за любой срок.
+    Если прошлая закрыта (отказ, нецелевой, покататься, бронь) — это завершённая история, создаём новую заявку."""
     last = s.scalars(select(Lead).where(Lead.phone_norm == norm, Lead.status != DELETED_STATUS)
                      .order_by(Lead.created_at.desc())).first()
-    if last and max(last.created_at, last.bumped_at or last.created_at) >= at - MERGE_WINDOW:
-        return last
-    return None
+    return last if last and last.status in MERGE_STATUSES else None
 
 
 def merge_into(s: Session, lead: Lead, payload: dict, channel: str, at: datetime) -> None:
