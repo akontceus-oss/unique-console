@@ -294,6 +294,7 @@ def user_out(u: User) -> dict:
     return {
         "id": u.id, "login": u.login, "name": u.name, "role": u.role, "phone": u.phone,
         "telegram": u.telegram, "color": u.color, "active": u.active,
+        "allow_table": bool(u.allow_table),
     }
 
 
@@ -1065,6 +1066,10 @@ def register(app: FastAPI) -> None:
         for f in ("name", "phone", "telegram", "color"):
             if f in body:
                 setattr(u, f, _str(body[f]))
+        if "allow_table" in body:
+            if user.role != "owner":
+                raise HTTPException(403, "Таблицу разрешает только разработчик")
+            u.allow_table = bool(body["allow_table"])
         if "active" in body:
             if u.id == user.id and not body["active"]:
                 raise HTTPException(422, "Нельзя отключить себя")
