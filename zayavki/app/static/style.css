@@ -1979,3 +1979,9 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #l-title .lt-emp { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--muted, #86868b); }
   #l-title .lt-sub.has-mgr .lt-dot { display: none; }
 }
+
+/* Звонки ВАТС МегаФон в карточке заявки (29.11) */
+.calls { margin: 16px 0; display: grid; gap: 6px; }
+.call-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border-radius: 14px; background: #fff; font-size: 14px; }
+.call-row.missed { background: #f5c6cf; }
+.call-row audio { height: 32px; max-width: 100%; }
