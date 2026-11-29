@@ -325,6 +325,24 @@ class Action(Base):
     eval_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
+class CrmOrderUpload(Base):
+    """Заявка как заказ CRM в Метрике (статусы для обучения Директа): что и когда отправлено в последний раз.
+
+    Повторно заказ уходит, только если изменилось что-то из отправляемого (статус, сумма, ClientID, телефон).
+    """
+
+    __tablename__ = "crm_order_uploads"
+
+    lead_key: Mapped[str] = mapped_column(String(100), primary_key=True)  # id заказа в Метрике
+    signature: Mapped[str] = mapped_column(String(500), default="")
+    order_status: Mapped[str] = mapped_column(String(20), default="")  # IN_PROGRESS | PAID | CANCELLED | SPAM
+    qualified: Mapped[bool] = mapped_column(Boolean, default=False)
+    revenue: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+    sent_at: Mapped[datetime] = mapped_column(DateTime)
+    uploading_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    validation: Mapped[str | None] = mapped_column(String(20), nullable=True)  # PASSED | FAILED
+
+
 class ConversionUpload(Base):
     """Какие брони уже отправлены в Метрику как офлайн-конверсии — чтобы не слать повторно."""
 

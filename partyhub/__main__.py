@@ -63,6 +63,10 @@ def main(argv: list[str] | None = None) -> None:
     dt.add_argument("--propose", action="store_true", help="сохранить предложения в журнал (на одобрение)")
 
     sub.add_parser("upload-conversions", help="отправить брони в Метрику как офлайн-конверсии")
+    mc = sub.add_parser("metrika-crm", help="статусы заявок → Метрика (заказы CRM): проверка, цели, отправка")
+    mc.add_argument("action", choices=["check", "setup-goals", "preview", "upload"],
+                    help="check — цели в счётчике; setup-goals — создать «Квалифицированную заявку»; "
+                         "preview — что уйдёт, без отправки; upload — отправить сейчас")
     sub.add_parser("direct-check", help="проверить токен Директа: список кампаний")
     tg = sub.add_parser("telegram-webhook", help="привязать бота к адресу платформы")
     tg.add_argument("--url", help="публичный адрес платформы, по умолчанию PUBLIC_BASE_URL")
@@ -197,6 +201,16 @@ def _run(a: argparse.Namespace) -> None:
 
         with session_scope() as s:
             print(upload_conversions(s))
+    elif a.cmd == "metrika-crm":
+        from .collectors import metrika_crm
+
+        if a.action == "check":
+            print(metrika_crm.check())
+        elif a.action == "setup-goals":
+            print(metrika_crm.setup_goals())
+        else:
+            with session_scope() as s:
+                print(metrika_crm.upload(s, force=True, dry_run=(a.action == "preview")))
     elif a.cmd == "direct-check":
         from .collectors.direct import client_from_settings
 
