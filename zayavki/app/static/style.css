@@ -1113,3 +1113,4 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 .switch.big span::after { width: 21px; height: 21px; left: 2px; top: 2px; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
 .switch.big input:checked + span { background: var(--brand, #5b4be8); }
 .switch.big input:checked + span::after { transform: translateX(16px); }
+.set-listen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }

@@ -60,5 +60,14 @@ const SOUNDS = (() => {
   let ctx;
   const audio = () => (ctx ||= new AudioContext());
   const play = (list, i) => { const c = audio(); c.resume(); const out = c.createGain(); out.gain.value = 0.9; out.connect(c.destination); list[i][1](c, out, c.currentTime + 0.05); };
-  return { NEW, ALARM, audio, playNew: (i) => play(NEW, i), playAlarm: (i) => play(ALARM, i) };
+  // звуки из файлов: загружаются один раз и играют через тот же Web Audio (браузер уже разрешил звук)
+  const buf = {};
+  const load = (url) => (buf[url] ||= fetch(url).then((r) => r.arrayBuffer()).then((a) => audio().decodeAudioData(a)));
+  const playFile = async (url, vol = 1) => {
+    const c = audio(); c.resume();
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = await load(url); g.gain.value = vol;
+    src.connect(g); g.connect(c.destination); src.start();
+  };
+  return { NEW, ALARM, audio, load, playFile, playNew: (i) => play(NEW, i), playAlarm: (i) => play(ALARM, i) };
 })();

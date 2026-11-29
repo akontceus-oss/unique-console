@@ -1275,9 +1275,11 @@ const NEW_SOUND = 0, ALARM_SOUND = 7, ALARM_REPEAT_MS = 4 * 60 * 1000;
 let audioCtx;
 // разработчик, директор и администраторы могут выключить себе звук во вкладке «Настройки»
 const soundOff = () => !!state.me?.sound_off && isStaff();
-function beep() { if (soundOff()) return; try { audioCtx = SOUNDS.audio(); SOUNDS.playNew(NEW_SOUND); } catch { /* звук недоступен */ } }
+// новая заявка — колокольчик (new-lead.mp3), «не взяли» — тот же колокольчик, низкий и тревожный, три раза (alarm.mp3)
+const NEW_FILE = "/static/new-lead.mp3", ALARM_FILE = "/static/alarm.mp3";
+function beep() { if (soundOff()) return; try { audioCtx = SOUNDS.audio(); SOUNDS.playFile(NEW_FILE).catch(() => SOUNDS.playNew(NEW_SOUND)); } catch { /* звук недоступен */ } }
 // Сирена: заявку не взяли 8 минут — противный звук, потом каждые 4 минуты, пока не возьмут
-function siren() { if (soundOff()) return; try { audioCtx = SOUNDS.audio(); SOUNDS.playAlarm(ALARM_SOUND); } catch { /* звук недоступен */ } }
+function siren() { if (soundOff()) return; try { audioCtx = SOUNDS.audio(); SOUNDS.playFile(ALARM_FILE).catch(() => SOUNDS.playAlarm(ALARM_SOUND)); } catch { /* звук недоступен */ } }
 const sirenAt = {};   // id заявки → когда по ней последний раз звучала сирена
 // браузер не даёт играть звук, пока на странице ни разу не нажали — показываем плашку
 function soundCheck() {
@@ -1511,6 +1513,8 @@ async function renderSettings() {
     try { state.me = await api("/api/me", { method: "PATCH", body: { sound_off: !e.target.checked } }); toast(e.target.checked ? "Звук включён" : "Звук выключен"); soundCheck(); }
     catch (err) { toast("Не сохранилось: " + esc(err.message)); e.target.checked = !e.target.checked; }
   };
+  $("#play-new").onclick = () => SOUNDS.playFile(NEW_FILE);
+  $("#play-alarm").onclick = () => SOUNDS.playFile(ALARM_FILE);
   if (state.me.role !== "owner") return;
   const list = await api("/api/settings");
   $("#settings-list").innerHTML = list.map((x) => `
