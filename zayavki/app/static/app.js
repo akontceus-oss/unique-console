@@ -272,7 +272,7 @@ function columns() {
   const m = state.meta;
   const cols = [
     { k: "day_no", t: "№", ro: true, cls: "num" },
-    { k: "time", t: "Время", ro: true, show: (l) => `<div class="muted small">${dayWord(l.created_at)}</div>` + fmtTime(l.created_at) + (l.late ? '<span class="badge">поздняя</span>' : "") + "" },
+    { k: "time", t: "Время", ro: true, show: (l) => `<div class="muted small">${dayWord(l.created_at)}</div>` + fmtTime(l.created_at) + movedNote(l) + (l.late ? '<span class="badge">поздняя</span>' : "") + "" },
     { k: "name", t: "Имя клиента", type: "text" },
     { k: "phone", t: "Телефон", type: "text" },
     { k: "holiday_dates", t: "Желаемая дата праздника", type: "dates", show: (l) => esc(fmtDates(l)) },
@@ -929,6 +929,9 @@ function renderBoard() {
     </section>`).join("");
 }
 
+// мелкая пометка: заявка сама перешла с прошлой смены
+const movedNote = (l) => (l.moved_at ? `<div class="moved-note">↪ Перенесена с предыдущей смены${l.moved_from ? " (" + esc(l.moved_from) + ")" : ""}</div>` : "");
+
 // откуда заявка: канал «Как узнали» и сайт, ниже рекламная метка
 function boardSource(l) {
   const src = l.source ? l.source.split(" · ").pop() : "";
@@ -943,6 +946,7 @@ function boardCard(l) {
   return `<article class="b-card ${l.alert ? "b-alert" : ""}" data-id="${l.id}">
     <div class="b-top"><strong>${esc(l.name || "Без имени")}</strong><span>${whenText(l.created_at)}${isStaff() && l.manager ? `<em>${esc(l.manager)}</em>` : ""}</span></div>
     <div class="b-phone">${esc(l.phone)}</div>
+    ${movedNote(l)}
     ${l.again ? '<div class="b-again">🔔 Клиент написал ещё раз</div>' : ""}
     ${boardSource(l)}
     ${l.holiday_dates?.length ? `<div class="b-date">Праздник: ${esc(l.holiday_dates.map((d) => fmtDate(d)).join(", "))}</div>` : ""}
@@ -1429,8 +1433,9 @@ document.addEventListener("change", async (e) => {
 const ROLE_NAMES = { owner: "Разработчик", director: "Директор", admin: "Администратор", senior: "Старший банкетный менеджер", manager: "Банкетный менеджер" };
 async function renderUsers() {
   const users = await api("/api/users");
-  $("#users-table").innerHTML = `<tr><th>Имя</th><th>Логин</th><th>Роль</th><th>Телефон</th><th>Цвет</th><th></th></tr>` + users.map((u) => `
-    <tr style="${u.active ? "" : "opacity:.5"}"><td>${esc(u.name)}</td><td>${esc(u.login)}</td><td>${roleSelect(u)}</td><td class="edit-phone" data-id="${u.id}" data-phone="${esc(u.phone)}" title="Нажмите, чтобы изменить телефон">${esc(u.phone) || '<span class="muted">добавить</span>'}</td>
+  $("#users-table").innerHTML = `<tr><th>Имя</th><th>Логин</th><th>Роль</th><th>Телефон</th><th>Telegram</th><th>Цвет</th><th></th></tr>` + users.map((u) => `
+    <tr style="${u.active ? "" : "opacity:.5"}"><td>${esc(u.name)}</td><td>${esc(u.login)}</td><td>${roleSelect(u)}</td><td class="edit-cell" data-f="phone" data-id="${u.id}" data-v="${esc(u.phone)}" title="Нажмите, чтобы изменить телефон">${esc(u.phone) || '<span class="muted">добавить</span>'}</td>
+    <td class="edit-cell" data-f="telegram" data-id="${u.id}" data-v="${esc(u.telegram || "")}" title="Ник в Telegram — бот упомянет менеджера в напоминаниях">${esc(u.telegram || "") || '<span class="muted">добавить</span>'}</td>
     <td><input type="color" class="user-color" data-id="${u.id}" value="${esc(u.color || "#4f7cff")}" title="Нажмите, чтобы выбрать цвет"></td>
     <td><button class="btn small" data-act="${u.active ? "off" : "on"}" data-id="${u.id}">${u.active ? "Отключить" : "Вернуть"}</button>
         <button class="btn small" data-act="pw" data-id="${u.id}">Новый пароль</button></td></tr>`).join("");
@@ -1447,11 +1452,11 @@ async function renderUsers() {
     try { await api("/api/users/" + inp.dataset.id, { method: "PATCH", body: { color: inp.value } }); toast("Цвет сохранён"); loadMeta(); }
     catch (err) { toast("Не сохранилось: " + esc(err.message)); renderUsers(); }
   }));
-  // телефон правится прямо в ячейке: Enter или клик мимо сохраняет, Esc отменяет
-  $$("#users-table .edit-phone").forEach((td) => (td.onclick = () => {
+  // телефон и ник Telegram правятся прямо в ячейке: Enter или клик мимо сохраняет, Esc отменяет
+  $$("#users-table .edit-cell").forEach((td) => (td.onclick = () => {
     if (td.querySelector("input")) return;
-    const old = td.dataset.phone;
-    td.innerHTML = `<input type="tel" value="${esc(old)}" placeholder="+7 9__ ___-__-__" style="width:100%;min-width:160px">`;
+    const old = td.dataset.v, f = td.dataset.f;
+    td.innerHTML = `<input type="${f === "phone" ? "tel" : "text"}" value="${esc(old)}" placeholder="${f === "phone" ? "+7 9__ ___-__-__" : "@ник"}" style="width:100%;min-width:140px">`;
     const inp = td.querySelector("input");
     inp.focus(); inp.select();
     let done = false;
@@ -1460,7 +1465,7 @@ async function renderUsers() {
       done = true;
       const v = inp.value.trim();
       if (save && v !== old) {
-        try { await api("/api/users/" + td.dataset.id, { method: "PATCH", body: { phone: v } }); toast("Телефон сохранён"); }
+        try { await api("/api/users/" + td.dataset.id, { method: "PATCH", body: { [f]: v } }); toast(f === "phone" ? "Телефон сохранён" : "Telegram сохранён"); }
         catch (err) { toast("Не сохранилось: " + esc(err.message)); }
       }
       renderUsers();
@@ -1798,6 +1803,7 @@ function historyLine(h) {
     try { m = JSON.parse(h.new || "{}"); } catch {}
     text = `⧉ клиент оставил ещё заявку (${esc(siteLabel(m.channel || ""))}${m.form ? " · " + esc(m.form) : ""}) — объединена с этой`;
   }
+  if (h.field === "handover") text = `↪ перенесена с предыдущей смены автоматически: ${esc(h.old || "без менеджера")} → ${esc(h.new)}`;
   if (h.field === "action") text = `✓ ${esc(actionText(h.old, h.new))}`;
   if (h.field === "viewed") text = `карточка была открыта ${fmtDur(+h.new)}`;
   if (h.field === "lead_deleted") text = `🗑 заявка удалена (была «${esc(h.old)}»)`;

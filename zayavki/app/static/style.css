@@ -1084,3 +1084,4 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
   .grid tr.g-wait { background: var(--lead-wait); border-left-color: var(--lead-wait-b); }
   .grid tr.g-new td, .grid tr.g-act td, .grid tr.g-wait td { background: transparent; }
 }
+.moved-note { font-size: 11.5px; color: var(--muted); line-height: 1.3; margin-top: 2px; }
