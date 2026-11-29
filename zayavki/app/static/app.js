@@ -1096,7 +1096,7 @@ const CHANNEL_LABELS = { "МАКС": "MAX", "звонок": "Телефон" };
 const ic = (d, w = 1.9) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const CHANNEL_ICONS = {
   "Telegram": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M20.6 4.3 2.9 11.1c-1.2.5-1.2 1.2-.2 1.5l4.5 1.4 1.7 5.3c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.8.5 1.4.2 1.6-.8l3-14c.3-1.2-.4-1.8-1.5-1.3zM9.6 14l8.2-7.4c.4-.3-.1-.5-.6-.2l-10 6.3"/></svg>',
-  "МАКС": ic('<path d="M7 17V7.5l5 6.2 5-6.2V17"/>', 2.6),
+  "МАКС": '<img src="/static/max-icon.png" alt="MAX" class="ch-img">',   // значок прислал Андрей
   "WhatsApp": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="1.9" d="M2.6 21.4l1.5-4.6A9.6 9.6 0 1 1 7.3 20z"/><path fill="currentColor" d="M8.3 6.9c.3-.4.9-.4 1.1 0l1.1 1.9c.2.4.1.8-.1 1.1l-.6.6c.7 1.5 1.9 2.7 3.4 3.4l.6-.6c.3-.3.8-.4 1.1-.1l1.9 1.1c.4.2.4.8 0 1.1l-.8.9c-.5.5-1.2.6-1.9.4-2.8-1-5.1-3.3-6.1-6.1-.2-.7-.1-1.4.4-1.9z"/></svg>',
   "звонок": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
   "СМС": '<svg viewBox="0 0 24 24" width="28" height="28"><text x="12" y="15.5" font-size="8.5" font-weight="800" text-anchor="middle" fill="currentColor" font-family="sans-serif">SMS</text></svg>',
