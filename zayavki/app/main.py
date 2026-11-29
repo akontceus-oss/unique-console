@@ -1080,9 +1080,23 @@ def register(app: FastAPI) -> None:
         at = now()
         first = parse_date((month or at.strftime("%Y-%m")) + "-01")
         last = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
-        rows = s.scalars(select(Shift).where(Shift.day >= first, Shift.day < last).order_by(Shift.day, Shift.start)).all()
+        # с запасом в неделю: в календаре видны и правятся дни соседних месяцев в первой и последней неделе
+        rows = s.scalars(select(Shift).where(Shift.day >= first - timedelta(days=7), Shift.day < last + timedelta(days=7))
+                         .order_by(Shift.day, Shift.start)).all()
         return [{"id": r.id, "day": r.day.isoformat(), "manager_id": r.manager_id, "manager": r.manager.name,
                  "color": r.manager.color, "start": r.start, "end": r.end} for r in rows]
+
+    def check_past(user: User, days) -> None:
+        """Прошедшие дни меняют только директор и разработчик — чтобы не путать, кто был на смене."""
+        if user.role not in TOP_ROLES and any(d < now().date() for d in days):
+            raise HTTPException(403, "Прошедшие дни меняют только директор и разработчик")
+
+    def set_shift(s: Session, day, mid: int) -> None:
+        """На смене один менеджер: ставим нового — прежний с этого дня снимается."""
+        for old in s.scalars(select(Shift).where(Shift.day == day, Shift.manager_id != mid)).all():
+            s.delete(old)
+        if not s.scalar(select(Shift).where(Shift.day == day, Shift.manager_id == mid)):
+            s.add(Shift(day=day, manager_id=mid))
 
     @app.put("/api/shifts")
     def put_shift(body: dict, user: User = Depends(scheduler), s: Session = Depends(db)):
@@ -1091,12 +1105,10 @@ def register(app: FastAPI) -> None:
         m = s.get(User, mid) if mid else None
         if not day or not m or m.role not in MANAGER_ROLES:
             raise HTTPException(422, "Нужны день и менеджер")
-        sh = s.scalar(select(Shift).where(Shift.day == day, Shift.manager_id == mid))
-        if not sh:
-            sh = Shift(day=day, manager_id=mid)
-            s.add(sh)
+        check_past(user, [day])
+        set_shift(s, day, mid)
         s.flush()
-        return {"id": sh.id}
+        return {"id": s.scalar(select(Shift.id).where(Shift.day == day, Shift.manager_id == mid))}
 
     @app.post("/api/shifts/bulk")
     def bulk_shifts(body: dict, user: User = Depends(scheduler), s: Session = Depends(db)):
@@ -1107,11 +1119,12 @@ def register(app: FastAPI) -> None:
         if not m or m.role not in MANAGER_ROLES or not days or None in days or len(days) > 62:
             raise HTTPException(422, "Нужны менеджер и дни")
         on = bool(body.get("on", True))
+        check_past(user, days)
         changed = 0
         for day in sorted(set(days)):
             sh = s.scalar(select(Shift).where(Shift.day == day, Shift.manager_id == mid))
             if on and not sh:
-                s.add(Shift(day=day, manager_id=mid))
+                set_shift(s, day, mid)
                 changed += 1
             elif not on and sh:
                 s.delete(sh)
@@ -1122,6 +1135,7 @@ def register(app: FastAPI) -> None:
     def delete_shift(shift_id: int, user: User = Depends(scheduler), s: Session = Depends(db)):
         sh = s.get(Shift, shift_id)
         if sh:
+            check_past(user, [sh.day])
             s.delete(sh)
         return {"ok": True}
 
@@ -1131,11 +1145,12 @@ def register(app: FastAPI) -> None:
         src, dst = parse_date(body.get("src")), parse_date(body.get("dst"))
         if not src or not dst:
             raise HTTPException(422, "Нужны две даты")
+        check_past(user, [dst + timedelta(days=i) for i in range(7)])
         shift_days = (dst - src).days
         made = 0
         for sh in s.scalars(select(Shift).where(Shift.day >= src, Shift.day < src + timedelta(days=7))).all():
             day = sh.day + timedelta(days=shift_days)
-            if not s.scalar(select(Shift).where(Shift.day == day, Shift.manager_id == sh.manager_id)):
+            if not s.scalar(select(Shift).where(Shift.day == day)):          # день уже занят — не трогаем
                 s.add(Shift(day=day, manager_id=sh.manager_id))
                 made += 1
         return {"created": made}

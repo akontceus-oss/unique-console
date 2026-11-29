@@ -109,14 +109,29 @@ def test_repeat_client_goes_to_same_manager(env):
     assert r["lead"]["manager"] == "Лиана"
 
 
-def test_two_on_shift_balance(env):
+def test_one_manager_per_shift_and_past_days(env):
+    """На смене один менеджер: новый заменяет прежнего. Прошедшие дни меняют только директор и разработчик."""
     c = login(env)
     a = make_manager(c, "a", "А")
     b = make_manager(c, "b", "Б")
+    clock.freeze(datetime(2026, 11, 5, 12, 0))
     for m in (a, b):
         c.put("/api/shifts", json={"day": "2026-11-05", "manager_id": m})
-    got = [c.post("/api/leads", json={"phone": f"+7916000000{i}"}).json()["lead"]["manager"] for i in range(4)]
-    assert sorted(got) == ["А", "А", "Б", "Б"]
+    assert [x["manager"] for x in c.get("/api/shifts?month=2026-11").json() if x["day"] == "2026-11-05"] == ["Б"]
+    got = {c.post("/api/leads", json={"phone": f"+7916000000{i}"}).json()["lead"]["manager"] for i in range(3)}
+    assert got == {"Б"}
+    c.post("/api/shifts/bulk", json={"manager_id": a, "days": ["2026-11-05", "2026-11-06"], "on": True})
+    assert [x["manager"] for x in c.get("/api/shifts?month=2026-11").json() if x["day"] in ("2026-11-05", "2026-11-06")] == ["А", "А"]
+    # старший менеджер ведёт расписание, но прошедшие дни не трогает
+    c.post("/api/users", json={"login": "sen", "name": "Старший", "role": "senior", "password": "pass123"})
+    sen = login(env, "sen", "pass123")
+    assert sen.put("/api/shifts", json={"day": "2026-11-04", "manager_id": b}).status_code == 403
+    assert sen.post("/api/shifts/bulk", json={"manager_id": b, "days": ["2026-11-04", "2026-11-07"], "on": True}).status_code == 403
+    assert sen.put("/api/shifts", json={"day": "2026-11-07", "manager_id": b}).status_code == 200
+    assert c.put("/api/shifts", json={"day": "2026-11-04", "manager_id": b}).status_code == 200    # разработчику можно
+    # соседние дни: в ноябре видны смены первой недели декабря
+    c.put("/api/shifts", json={"day": "2026-12-03", "manager_id": a})
+    assert "2026-12-03" in [x["day"] for x in c.get("/api/shifts?month=2026-11").json()]
 
 
 def test_manager_sees_only_own_and_flags(env):

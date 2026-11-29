@@ -1056,3 +1056,11 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 /* синяя рамка фокуса — только при работе с клавиатуры, не при открытии окна */
 #lead-form > .dlg-head .btn:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 @media (max-width: 760px) { #l-act { height: 36px; padding: 0 12px; } #lead-form > .dlg-head { padding-bottom: 10px; margin-top: -14px; } }
+
+/* расписание: дни соседних месяцев видны и правятся, только цифра бледнее; прошедшие — без правки */
+.calendar .d.out { opacity: 1; background: var(--panel); }
+.calendar .d.out .n { color: var(--muted); }
+.calendar .d.locked { cursor: default; }
+.calendar .d.locked .sh { opacity: .75; }
+/* имена менеджеров на цветных плашках — всегда тёмным, читается на любом цвете */
+.calendar .sh { color: #111114; font-weight: 600; }
