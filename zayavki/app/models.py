@@ -130,6 +130,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(256))
     phone: Mapped[str] = mapped_column(String(32), default="")
     telegram: Mapped[str] = mapped_column(String(64), default="")
+    allow_table: Mapped[bool] = mapped_column(Boolean, default=False)   # разработчик разрешил вид «Таблица»
     # Цвет менеджера в расписании.
     color: Mapped[str] = mapped_column(String(16), default="#4f7cff")
     active: Mapped[bool] = mapped_column(Boolean, default=True)

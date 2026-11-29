@@ -909,3 +909,15 @@ def test_handover_new_lead_to_today_shift(env):
     assert [(h["old"], h["new"]) for h in hist if h["field"] == "handover"] == [("Лиана", "Екатерина")]
     c.get("/api/board")                                                      # повторно не переносит
     assert len([h for h in c.get(f"/api/leads/{lid}").json()["history"] if h["field"] == "handover"]) == 1
+
+
+def test_table_view_allowed_only_by_developer(env):
+    """Вид «Таблица» менеджеру разрешает только разработчик."""
+    c = login(env)
+    mid = make_manager(c, "bm11", "Лиана")
+    c.post("/api/users", json={"login": "dir11", "name": "Дир", "role": "director", "password": "pass123"})
+    m = login(env, "bm11", "pass123")
+    assert m.get("/api/me").json()["allow_table"] is False
+    assert login(env, "dir11", "pass123").patch(f"/api/users/{mid}", json={"allow_table": True}).status_code == 403
+    assert c.patch(f"/api/users/{mid}", json={"allow_table": True}).status_code == 200
+    assert m.get("/api/me").json()["allow_table"] is True
