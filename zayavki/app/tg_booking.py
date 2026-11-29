@@ -119,6 +119,11 @@ def sync(lead: Lead) -> None:
     сняли предоплату, удалили бронь или заявку — старое зачёркивается с пометкой «Бронь отменена»."""
     if not os.environ.get("ZAYAVKI_TG_BOT_TOKEN") or not os.environ.get("ZAYAVKI_TG_BOOKING_CHAT"):
         return                      # бот не настроен — ничего не помечаем, иначе бронь потом не уйдёт
+    from sqlalchemy.orm import object_session
+    from .models import setting_on
+    s = object_session(lead)
+    if s is not None and not setting_on(s, "tg_bookings"):
+        return                      # выключено во вкладке «Настройки»
     old = json.loads(lead.booking_sent) if lead.booking_sent else None
     snap = snapshot(lead)
     if snap == old:

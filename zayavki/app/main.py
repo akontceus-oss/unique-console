@@ -19,7 +19,7 @@ from . import tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, prev_month
 from .flags import FLAG_ORDER, FLAGS, board_group, is_alert, is_stale, lead_flag
-from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS
+from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, Setting, setting_on
 from .models import (
     BOOKING_TIMES,
     CONTACT_CHANNELS,
@@ -1196,6 +1196,28 @@ def register(app: FastAPI) -> None:
         if "active" in body:
             src.active = bool(body["active"])
         return {"ok": True}
+
+    # --- настройки: только разработчик
+
+    def developer(user: User = Depends(current_user)) -> User:
+        if user.role != "owner":
+            raise HTTPException(403, "Только для разработчика")
+        return user
+
+    @app.get("/api/settings")
+    def get_settings_ep(user: User = Depends(developer), s: Session = Depends(db)):
+        return [{"key": k, "title": t, "on": setting_on(s, k)} for k, t in SETTINGS.items()]
+
+    @app.put("/api/settings")
+    def put_settings_ep(body: dict, user: User = Depends(developer), s: Session = Depends(db)):
+        for k, v in body.items():
+            if k not in SETTINGS:
+                raise HTTPException(422, "Нет такой настройки")
+            row = s.get(Setting, k) or Setting(key=k)
+            row.value = "1" if v else "0"
+            s.add(row)
+        s.flush()
+        return [{"key": k, "title": t, "on": setting_on(s, k)} for k, t in SETTINGS.items()]
 
     # --- сотрудники (младшие администраторы): список ведёт администратор, в новой заявке выбирают «кто оставил»
 

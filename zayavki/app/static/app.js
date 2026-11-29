@@ -71,6 +71,7 @@ async function boot() {
   $("#me").textContent = state.me.name;
   $$(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   $$(".owner-only").forEach((el) => el.classList.toggle("hidden", !isOwner()));
+  $$(".dev-only").forEach((el) => el.classList.toggle("hidden", state.me.role !== "owner"));
   $$(".sched-edit").forEach((el) => el.classList.toggle("hidden", !canSchedule()));
   $("#calendar")?.classList.toggle("paint", canSchedule());
   applyView();
@@ -1322,7 +1323,7 @@ function startNotifications() {
 $$("#tabs .tab").forEach((b) => (b.onclick = () => {
   $$("#tabs .tab").forEach((x) => x.classList.toggle("active", x === b));
   $$(".tab-body").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
-  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, employees: renderEmployees })[b.dataset.tab]();
+  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, employees: renderEmployees, settings: renderSettings })[b.dataset.tab]();
 }));
 
 // ------------------------------------------------------------ расписание
@@ -1496,6 +1497,23 @@ $("#user-form").addEventListener("submit", async (e) => {
 });
 
 // ------------------------------------------------------------ источники
+// --- настройки (только разработчик): ползунки оповещений
+const SETTING_HINTS = {
+  tg_overdue: "«‼️ Заявка не обработана» — через 1 час и 1,5 часа, с упоминанием менеджера",
+  tg_bookings: "Сообщение о брони после предоплаты, изменения и отмены брони",
+  tg_schedule: "По воскресеньям в 12:00 и 19:00, если на следующую неделю есть дни без смен",
+};
+async function renderSettings() {
+  const list = await api("/api/settings");
+  $("#settings-list").innerHTML = list.map((x) => `
+    <label class="set-row"><span><b>${esc(x.title)}</b><small>${esc(SETTING_HINTS[x.key] || "")}</small></span>
+      <span class="switch big"><input type="checkbox" data-key="${x.key}" ${x.on ? "checked" : ""}><span></span></span></label>`).join("");
+  $$("#settings-list input").forEach((inp) => (inp.onchange = async () => {
+    try { await api("/api/settings", { method: "PUT", body: { [inp.dataset.key]: inp.checked } }); toast(inp.checked ? "Включено" : "Выключено"); }
+    catch (err) { toast("Не сохранилось: " + esc(err.message)); renderSettings(); }
+  }));
+}
+
 // --- сотрудники: их выбирают в новой заявке («кто оставил заявку»)
 async function renderEmployees() {
   await loadMeta();

@@ -170,6 +170,26 @@ class Employee(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class Setting(Base):
+    """Настройки панели, которые разработчик включает во вкладке «Настройки» (ключ → "1"/"0")."""
+    __tablename__ = "settings"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(255), default="")
+
+
+# что можно включать и выключать; по умолчанию всё включено
+SETTINGS = {
+    "tg_overdue": "Напоминания о непринятых заявках",
+    "tg_bookings": "Брони в Telegram",
+    "tg_schedule": "Напоминание о расписании по воскресеньям",
+}
+
+
+def setting_on(s, key: str) -> bool:
+    row = s.get(Setting, key)
+    return row is None or row.value != "0"
+
+
 class Notice(Base):
     """Разовые оповещения, которые уже отправлены (например, «расписание не проставлено» за конкретное воскресенье)."""
     __tablename__ = "notices"

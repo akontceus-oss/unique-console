@@ -18,7 +18,7 @@ from html import escape
 from sqlalchemy import select
 
 from .clock import now
-from .models import SCHEDULE_ROLES, Lead, Notice, Shift, User
+from .models import SCHEDULE_ROLES, Lead, Notice, Shift, User, setting_on
 from .handover import handover
 from .phones import format_phone
 
@@ -110,8 +110,8 @@ def check_leads(s, at: datetime, api=_api) -> None:
                 log.warning("Telegram: не дописал «взята»: %s", type(e).__name__)
         info["done"] = True
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
-    # 2) новые напоминания — только в рабочее время
-    if not (WORK_FROM <= at.hour < WORK_TO):
+    # 2) новые напоминания — только в рабочее время и если включены во вкладке «Настройки»
+    if not (WORK_FROM <= at.hour < WORK_TO) or not setting_on(s, "tg_overdue"):
         return
     q = select(Lead).where(Lead.status == "новая", Lead.taken_at.is_(None), Lead.last_action_at.is_(None))
     for lead in s.scalars(q):
@@ -140,7 +140,7 @@ def missing_days(s, today: date) -> list[date]:
 
 
 def check_schedule(s, at: datetime, api=_api) -> None:
-    if at.weekday() != 6 or not (WORK_FROM <= at.hour < WORK_TO):
+    if at.weekday() != 6 or not (WORK_FROM <= at.hour < WORK_TO) or not setting_on(s, "tg_schedule"):
         return
     hour = max((h for h in SCHEDULE_HOURS if at.hour >= h), default=None)
     if hour is None:
