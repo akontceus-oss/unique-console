@@ -1056,3 +1056,30 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 /* синяя рамка фокуса — только при работе с клавиатуры, не при открытии окна */
 #lead-form > .dlg-head .btn:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 @media (max-width: 760px) { #l-act { height: 36px; padding: 0 12px; } #lead-form > .dlg-head { padding-bottom: 10px; margin-top: -14px; } }
+
+/* ---------- одни цвета у доски и таблицы ---------- */
+:root { --lead-new: #ece3fd; --lead-new-b: #8e5cf0; --lead-act: #fff4cc; --lead-act-b: #f0b400; --lead-wait: #ececef; --lead-wait-b: #b9b9c2; }
+.grid tr.g-new td { background: var(--lead-new); }
+.grid tr.g-act td { background: var(--lead-act); }
+.grid tr.g-wait td { background: var(--lead-wait); color: #55555c; }
+.grid tr.day.fresh td::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--lead-new-b); }
+@keyframes stale-bg { 0%, 100% { background: var(--lead-act); } 50% { background: #ffe39a; } }
+.b-new .b-card { background: var(--lead-new); border-left-color: var(--lead-new-b); }
+.b-act .b-card { background: var(--lead-act); border-left-color: var(--lead-act-b); }
+.b-wait .b-card { background: var(--lead-wait); border-left-color: var(--lead-wait-b); }
+/* не взяли вовремя — красная волна, как в таблице */
+.b-col .b-card.b-alert { background: linear-gradient(90deg, #f1c4ec 0 22%, #f39aa9 34%, #f39aa9 56%, #f1c4ec 68% 100%) fixed; background-size: 300vw 100%; animation: lead-wave 2s linear infinite; border-left-color: #e5342c; }
+@media (prefers-reduced-motion: reduce) { .b-col .b-card.b-alert { animation: none; background: #f39aa9; } }
+/* блок доски: менеджер — под датой, откуда заявка, дата праздника */
+.b-top span { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; flex: none; }
+.b-top span em { font-style: normal; font-weight: 600; color: var(--text); }
+.b-phone { font-weight: 600; font-size: 14.5px; }
+.b-src { font-size: 13px; }
+.b-utm { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-date { font-size: 13px; font-weight: 600; }
+@media (max-width: 760px) {
+  .grid tr.g-new { background: var(--lead-new); border-left-color: var(--lead-new-b); }
+  .grid tr.g-act { background: var(--lead-act); border-left-color: var(--lead-act-b); }
+  .grid tr.g-wait { background: var(--lead-wait); border-left-color: var(--lead-wait-b); }
+  .grid tr.g-new td, .grid tr.g-act td, .grid tr.g-wait td { background: transparent; }
+}
