@@ -1092,14 +1092,14 @@ function leadBadges(l) {
 }
 const statusPill = (v) => (v ? `<span class="st ${STATUS_CLASS[v] || ""}">${esc(v)}</span>` : "");
 const CHANNEL_LABELS = { "МАКС": "MAX", "звонок": "Телефон" };
-// значки каналов связи — на телефоне вместо подписей (простые общие значки, не логотипы)
-const ic = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+// значки каналов связи — на телефоне вместо подписей: цветной круг и белый знак внутри
+const ic = (d, w = 1.9) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const CHANNEL_ICONS = {
-  "Telegram": ic('<path d="M21 4 3 11.2l6.2 2.1L11.4 20l3.3-4.2 4.6 3.4z"/><path d="m9.2 13.3 6.6-5"/>'),
-  "МАКС": ic('<circle cx="12" cy="12" r="9"/><path d="M8 16V8.5l4 5 4-5V16"/>'),
-  "WhatsApp": ic('<path d="M4 20.5l1.4-4.2A8.5 8.5 0 1 1 8.3 19z"/><path d="M9.3 8.6c.3 2.7 2.4 5 5.1 5.6l.9-1.2 1.7.8-.4 1.4c-3.7.3-7.7-3.5-7.6-7.4l1.3-.5.8 1.6z" fill="currentColor" stroke="none"/>'),
-  "звонок": '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
-  "СМС": ic('<rect x="3" y="5" width="18" height="13" rx="3"/><path d="m8 21 3-3"/><text x="12" y="14.2" font-size="6.2" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="sans-serif">SMS</text>'),
+  "Telegram": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M20.6 4.3 2.9 11.1c-1.2.5-1.2 1.2-.2 1.5l4.5 1.4 1.7 5.3c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.8.5 1.4.2 1.6-.8l3-14c.3-1.2-.4-1.8-1.5-1.3zM9.6 14l8.2-7.4c.4-.3-.1-.5-.6-.2l-10 6.3"/></svg>',
+  "МАКС": ic('<path d="M7 17V7.5l5 6.2 5-6.2V17"/>', 2.6),
+  "WhatsApp": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 20.5l1.3-4A8.3 8.3 0 1 1 8.4 19.2z"/><path fill="currentColor" d="M9.1 7.9c.3-.3.7-.3.9 0l.9 1.5c.2.3.1.7-.1.9l-.5.5c.6 1.3 1.6 2.3 2.9 2.9l.5-.5c.2-.2.6-.3.9-.1l1.5.9c.3.2.3.6 0 .9l-.7.8c-.4.4-1 .5-1.6.3-2.4-.9-4.3-2.8-5.2-5.2-.2-.6-.1-1.2.3-1.6z"/></svg>',
+  "звонок": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+  "СМС": '<svg viewBox="0 0 24 24" width="28" height="28"><text x="12" y="15.5" font-size="8.5" font-weight="800" text-anchor="middle" fill="currentColor" font-family="sans-serif">SMS</text></svg>',
 };
 // Цвета вкладок: [фон выбранной вкладки, цвет текста на нём]. Невыбранная вкладка показывает цвет точкой.
 // Значения без цвета (Мини, СМС) выбираются нейтральным серым.

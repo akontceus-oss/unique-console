@@ -1248,3 +1248,12 @@ dialog::backdrop, .dlg::backdrop { background: rgba(17,17,20,.45); backdrop-filt
   #l-body .contact-row { display: block !important; }
   #l-body .contact-row > .field { width: 100% !important; }
 }
+@media (max-width: 760px) {
+  /* связь: пять цветных кругов на всю ширину; невыбранные чуть приглушены, выбранный — яркий с кольцом */
+  #l-body [data-k=contact_channel] .seg { justify-content: space-between; gap: 0 !important; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico { flex: 0 0 auto !important; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico > span { width: 54px !important; height: 54px !important; border-radius: 50% !important; border: 0 !important;
+    background: var(--c) !important; color: #fff !important; opacity: .5; transition: opacity .15s, box-shadow .15s, transform .15s; }
+  #l-body [data-k=contact_channel] .seg-tab[title="СМС"] > span { --c: #3a3a3c; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico input:checked + span { opacity: 1; transform: scale(1.06); box-shadow: 0 0 0 3px #fff, 0 0 0 5.5px var(--c); }
+}
