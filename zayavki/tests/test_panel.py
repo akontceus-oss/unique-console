@@ -945,3 +945,15 @@ def test_settings_toggle_telegram_alerts(env):
     with session_scope() as s:
         tg_alerts.check_leads(s, datetime(2026, 11, 29, 12, 0), lambda m, **kw: sent.append(kw) or {"message_id": 1})
     assert len(sent) == 1
+
+
+def test_sound_off_only_for_staff(env):
+    """Звук выключают себе разработчик, директор и администратор; банкетный менеджер — нет."""
+    c = login(env)
+    make_manager(c, "bm13", "Лиана")
+    c.post("/api/users", json={"login": "adm13", "name": "Адм", "role": "admin", "password": "pass123"})
+    assert login(env, "bm13", "pass123").patch("/api/me", json={"sound_off": True}).status_code == 403
+    adm = login(env, "adm13", "pass123")
+    assert adm.patch("/api/me", json={"sound_off": True}).json()["sound_off"] is True
+    assert adm.get("/api/me").json()["sound_off"] is True
+    assert c.patch("/api/me", json={"sound_off": True}).json()["sound_off"] is True

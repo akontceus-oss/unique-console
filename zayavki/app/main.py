@@ -295,6 +295,7 @@ def user_out(u: User) -> dict:
         "id": u.id, "login": u.login, "name": u.name, "role": u.role, "phone": u.phone,
         "telegram": u.telegram, "color": u.color, "active": u.active,
         "allow_table": bool(u.allow_table),
+        "sound_off": bool(u.sound_off) and u.role in STAFF_ROLES,
     }
 
 
@@ -614,6 +615,16 @@ def register(app: FastAPI) -> None:
     def logout(response: Response):
         response.delete_cookie(auth.COOKIE)
         return {"ok": True}
+
+    @app.patch("/api/me")
+    def patch_me(body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
+        """Свои настройки. Звук выключать могут разработчик, директор и администраторы — не банкетные менеджеры."""
+        if "sound_off" in body:
+            if user.role not in STAFF_ROLES:
+                raise HTTPException(403, "Банкетным менеджерам звук не отключается")
+            user.sound_off = bool(body["sound_off"])
+        s.flush()
+        return user_out(user)
 
     @app.get("/api/me")
     def me(user: User = Depends(current_user)):
