@@ -272,7 +272,7 @@ function columns() {
   const m = state.meta;
   const cols = [
     { k: "day_no", t: "№", ro: true, cls: "num" },
-    { k: "time", t: "Время", ro: true, show: (l) => (l.created_at.slice(0, 10) === isoDay(serverNow()) ? "" : `<div class="muted small">${fmtDate(l.created_at).slice(0, 5)}</div>`) + fmtTime(l.created_at) + (l.late ? '<span class="badge">поздняя</span>' : "") + "" },
+    { k: "time", t: "Время", ro: true, show: (l) => `<div class="muted small">${dayWord(l.created_at)}</div>` + fmtTime(l.created_at) + (l.late ? '<span class="badge">поздняя</span>' : "") + "" },
     { k: "name", t: "Имя клиента", type: "text" },
     { k: "phone", t: "Телефон", type: "text" },
     { k: "holiday_dates", t: "Желаемая дата праздника", type: "dates", show: (l) => esc(fmtDates(l)) },
@@ -327,6 +327,14 @@ function renderCounters() {
   }).join("") + (state.flag ? '<button class="chip" data-flag="">Показать все</button>' : "");
   $$("#counters .chip").forEach((b) => (b.onclick = () => { state.flag = state.flag === b.dataset.flag ? "" : b.dataset.flag; loadLeads(); }));
 }
+
+// когда пришла заявка: «Сегодня 08:17», «Вчера 18:40», иначе «27.11 13:10»
+function dayWord(iso) {
+  const d = iso.slice(0, 10), now = serverNow(), today = isoDay(now);
+  const y = new Date(now); y.setDate(y.getDate() - 1);
+  return d === today ? "Сегодня" : d === isoDay(y) ? "Вчера" : fmtDate(iso).slice(0, 5);
+}
+const whenText = (iso) => `${dayWord(iso)} ${fmtTime(iso)}`;
 
 // Один порядок для доски и таблицы: свежие сверху; в «Нужно действие» сверху — «клиент написал ещё раз»
 const newestFirst = (a, b) => (a.created_at < b.created_at ? 1 : -1);
@@ -933,7 +941,7 @@ const boardLast = (l) => (l.last_action ? `<div class="b-last">✓ ${fmtDT(l.las
 
 function boardCard(l) {
   return `<article class="b-card ${l.alert ? "b-alert" : ""}" data-id="${l.id}">
-    <div class="b-top"><strong>${esc(l.name || "Без имени")}</strong><span>${fmtDT(l.created_at)}${isStaff() && l.manager ? `<em>${esc(l.manager)}</em>` : ""}</span></div>
+    <div class="b-top"><strong>${esc(l.name || "Без имени")}</strong><span>${whenText(l.created_at)}${isStaff() && l.manager ? `<em>${esc(l.manager)}</em>` : ""}</span></div>
     <div class="b-phone">${esc(l.phone)}</div>
     ${l.again ? '<div class="b-again">🔔 Клиент написал ещё раз</div>' : ""}
     ${boardSource(l)}
