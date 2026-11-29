@@ -1109,7 +1109,7 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
 .set-row:first-child { border-top: 0; }
 .set-row b { display: block; font-weight: 600; }
 .set-row small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
-.switch.big { width: 51px; height: 31px; flex: none; }
-.switch.big span::after { width: 27px; height: 27px; left: 2px; top: 2px; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
-.switch.big input:checked + span { background: #34c759; }
-.switch.big input:checked + span::after { transform: translateX(20px); }
+.switch.big { width: 41px; height: 25px; flex: none; }
+.switch.big span::after { width: 21px; height: 21px; left: 2px; top: 2px; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+.switch.big input:checked + span { background: var(--brand, #5b4be8); }
+.switch.big input:checked + span::after { transform: translateX(16px); }
