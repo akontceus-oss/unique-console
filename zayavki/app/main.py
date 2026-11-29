@@ -54,6 +54,7 @@ from .models import (
     User,
 )
 from .phones import format_phone, normalize_phone
+from . import telephony
 
 STATIC = Path(__file__).parent / "static"
 
@@ -295,7 +296,7 @@ def _int(v) -> int | None:
 def user_out(u: User) -> dict:
     return {
         "id": u.id, "login": u.login, "name": u.name, "role": u.role, "phone": u.phone,
-        "telegram": u.telegram, "color": u.color, "active": u.active,
+        "telegram": u.telegram, "color": u.color, "active": u.active, "ats_login": u.ats_login or "",
         # разработчику таблица доступна, пока он сам её не выключил; остальным — если он разрешил
         "allow_table": (not u.hide_table) if u.role == "owner" else bool(u.allow_table),
         "sound_off": bool(u.sound_off) and u.role in STAFF_ROLES,
@@ -1085,7 +1086,8 @@ def register(app: FastAPI) -> None:
         if s.scalar(select(User).where(User.login == login_)):
             raise HTTPException(422, "Такой логин уже есть")
         u = User(login=login_, name=_str(body["name"]), role=role, password_hash=auth.hash_password(_str(body["password"])),
-                 phone=_str(body.get("phone")), telegram=_str(body.get("telegram")), color=_str(body.get("color")) or "#4f7cff")
+                 phone=_str(body.get("phone")), telegram=_str(body.get("telegram")), color=_str(body.get("color")) or "#4f7cff",
+                 ats_login=_str(body.get("ats_login"))[:64])
         s.add(u)
         s.flush()
         return user_out(u)
@@ -1097,9 +1099,9 @@ def register(app: FastAPI) -> None:
             raise HTTPException(404, "Не найден")
         if u.role in TOP_ROLES and user.role not in TOP_ROLES:
             raise HTTPException(403, "Владельца может менять только владелец")
-        for f in ("name", "phone", "telegram", "color"):
+        for f in ("name", "phone", "telegram", "color", "ats_login"):
             if f in body:
-                setattr(u, f, _str(body[f]))
+                setattr(u, f, _str(body[f])[:64] if f == "ats_login" else _str(body[f]))
         if "allow_table" in body:
             if user.role != "owner":
                 raise HTTPException(403, "Таблицу разрешает только разработчик")
@@ -1375,7 +1377,52 @@ def register(app: FastAPI) -> None:
             add_tag(lead, EXCURSION_TAG)
         return {"ok": True, "id": lead.id, "assignment": res}
 
+    # --- ВАТС МегаФон
+
+    @app.post("/api/telephony/megafon")
+    async def megafon(request: Request, s: Session = Depends(db)):
+        """Звонки от ВАТС МегаФон. В кабинете АТС: «Интеграция с CRM → Ваша CRM / REST API»,
+        адрес https://<панель>/api/telephony/megafon, ключ CRM = ZAYAVKI_MEGAFON_CRM_TOKEN."""
+        cfg = get_settings()
+        if "json" in request.headers.get("content-type", ""):
+            raw = await request.json()
+        else:
+            raw = dict((await request.form()).items())
+        if not isinstance(raw, dict):
+            raise HTTPException(422, "Ожидается объект")
+        token = _str(raw.get("crm_token")) or request.headers.get("x-crm-token", "")
+        if not cfg.megafon_crm_token or token != cfg.megafon_crm_token:
+            raise HTTPException(401, "Неверный ключ CRM")
+        return telephony.handle(s, raw)
+
+    @app.get("/api/leads/{lead_id}/calls")
+    def lead_calls(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
+        lead = s.get(Lead, lead_id)
+        if not lead or not can_see(user, lead):
+            raise HTTPException(404, "Заявка не найдена")
+        return {"calls": telephony.calls_for_lead(s, lead)}
+
     # --- выгрузка для консоли
+
+    @app.get("/api/export/calls")
+    def export_calls(request: Request, updated_since: str | None = None, started_from: str | None = None,
+                     started_to: str | None = None, s: Session = Depends(db)):
+        """Звонки ВАТС для консоли: изменённые после updated_since или начатые в днях started_from…started_to."""
+        token = request.query_params.get("token") or request.headers.get("x-export-token", "")
+        cfg = get_settings()
+        if not cfg.export_token or token != cfg.export_token:
+            raise HTTPException(403, "Неверный токен")
+        q = select(telephony.Call).order_by(telephony.Call.updated_at)
+        since = parse_dt(updated_since)
+        if since:
+            q = q.where(telephony.Call.updated_at > since)
+        d1, d2 = parse_date(started_from), parse_date(started_to)
+        if d1:
+            q = q.where(telephony.Call.started_at >= datetime.combine(d1, datetime.min.time()))
+        if d2:
+            q = q.where(telephony.Call.started_at < datetime.combine(d2 + timedelta(days=1), datetime.min.time()))
+        return {"now": now().isoformat(), "calls": [telephony.call_out(c) for c in s.scalars(q.limit(5000))]}
+
 
     @app.get("/api/export/leads")
     def export_leads(request: Request, updated_since: str | None = None, created_from: str | None = None,

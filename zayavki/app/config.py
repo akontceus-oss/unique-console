@@ -21,6 +21,8 @@ class Settings:
     # смена менеджера на день D: заявки с 22:00 дня D-1 до 21:59 дня D
     shift_change_hour: int = 22
     cookie_secure: bool = False
+    # «ключ CRM» из кабинета ВАТС МегаФон: с ним АТС шлёт звонки в панель
+    megafon_crm_token: str = ""
 
 
 @lru_cache
@@ -32,4 +34,5 @@ def get_settings() -> Settings:
         intake_token=os.environ.get("ZAYAVKI_INTAKE_TOKEN", ""),
         export_token=os.environ.get("ZAYAVKI_EXPORT_TOKEN", ""),
         cookie_secure=os.environ.get("ZAYAVKI_COOKIE_SECURE", "0") == "1",
+        megafon_crm_token=os.environ.get("ZAYAVKI_MEGAFON_CRM_TOKEN", ""),
     )
