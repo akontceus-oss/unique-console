@@ -102,13 +102,15 @@ function fillFilters() {
   $("#f-status").innerHTML = '<option value="">Все статусы</option>' + m.statuses.map((s) => `<option>${esc(s)}</option>`).join("") + (isOwner() ? '<option value="удалена">🗑 Удалённые заявки</option>' : "");
   $("#f-manager").innerHTML = '<option value="">Все менеджеры</option>' + m.managers.filter((x) => x.active).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
 }
+const CAL_ICON_BIG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
 const CAL_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
 // --- период: быстрые кнопки и календарь «нажал первый день — нажал последний»
 function setPeriod(from, to, quick = "") {
   $("#f-from").value = from || "";
   $("#f-to").value = to || "";
   $$("#f-quick [data-q]").forEach((b) => b.classList.toggle("on", b.dataset.q === quick));
-  $("#f-range").innerHTML = CAL_ICON + (from && !quick ? `${fmtDate(from).slice(0, 5)} – ${fmtDate(to || from).slice(0, 5)}` : "Период");
+  $("#f-range").innerHTML = CAL_ICON_BIG + (from && !quick ? `${fmtDate(from).slice(0, 5)} – ${fmtDate(to || from).slice(0, 5)}` : "");
+  $("#f-range").title = "Выбрать период";
   $("#f-range").classList.toggle("on", !!from && !quick);
   loadLeads();
 }
@@ -323,6 +325,8 @@ async function loadLeads() {
 
 function renderCounters() {
   const m = state.meta;
+  $("#counters").classList.toggle("hidden", isManager());   // банкетным менеджерам счётчики не нужны
+  if (isManager()) return;
   $("#counters").innerHTML = m.flag_order.map((f) => {
     const n = state.counters[f] || 0;
     return `<button class="chip ${state.flag === f ? "on" : ""}" data-flag="${f}"><span class="dot" style="background:var(${FLAG_COLORS[f]})"></span>${esc(m.flags[f])} <b>${n}</b></button>`;
@@ -655,8 +659,8 @@ async function openLead(id) {
       const pre = (m.prepaid_presets || []).map(String);
       const fmt = Object.fromEntries(pre.map((x) => [x, (+x).toLocaleString("ru-RU") + " ₽"]));
       const pv = l.prepaid_amount ?? "";
-      input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»"><span class="pb-cap">Бронь</span>${segTabs("l-prepaid", pre, pv, fmt, { other: "другая", inline: true, placeholder: "сумма ₽", inputmode: "numeric" })}</div>
-        <label class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить"><input type="date" value="${esc(l.prepaid_at || "")}"></label>
+      input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»"><span class="pb-cap">Предоплата</span>${segTabs("l-prepaid", pre, pv, fmt, { other: "другая", inline: true, placeholder: "сумма ₽", inputmode: "numeric" })}</div>
+        <label class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить"><input type="date" value="${esc(l.prepaid_at || "")}"><span class="pb-date-text">${l.prepaid_at ? fmtDate(l.prepaid_at).replace(/\.(\d{2})(\d{2})$/, ".$2") : "дата"}</span></label>
         <span class="st-sep"></span>${segTabs("l-status", pos, pos.includes(v) ? v : "", STATUS_SHORT, o)}
         <span class="st-sep"></span>${segTabs("l-status", neg, neg.includes(v) ? v : "", STATUS_SHORT, o)}</div>`;
     }
@@ -685,7 +689,7 @@ async function openLead(id) {
     const cls = (type === "textarea" ? "wide" : TAB_TYPES.has(type) ? "field" + (WIDE_TABS.has(type) ? " wide" : "") : "") + need;
     return `<${tag} class="${cls}" data-k="${k}" data-type="${type}"><span class="f-cap">${esc(t)}${need ? " — уточните у клиента" : ""}</span>${input}</${tag}>`;
   };
-  $("#l-title").textContent = `Заявка №${l.day_no} от ${fmtDate(l.created_at)} ${fmtTime(l.created_at)} · ${l.manager || "без менеджера"}${l.employee_id ? " · оставил(а): " + ((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}`;
+  $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub">${whenText(l.created_at)} · ${esc(l.manager || "без менеджера")}${l.employee_id ? " · оставил(а): " + esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}</span>`;
   const utm = Object.entries(l.utm).filter(([, v]) => v).map(([k, v]) => `utm_${k}=${esc(v)}`).join(" · ");
   $("#l-body").innerHTML = `
     ${data.duplicates.length ? `<div class="note">Этот номер уже был: ${data.duplicates.map((d) => `${fmtDate(d.created_at)} у ${esc(d.manager || "—")} (${esc(d.status)})`).join("; ")}</div>` : ""}
@@ -694,7 +698,7 @@ async function openLead(id) {
     ${l.merged_count ? `<div class="note merged-note">⧉ В эту заявку объединены ${l.merged_count + 1} заявки клиента за сутки — подробности в комментарии администратора и в истории.</div>` : ""}
     <div class="card-top">
       <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
-        <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span>🎁 Экскурсия + 10 минут катания</span></label></div>
+        <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label></div>
       ${field(["status", "Статус", "statuses"])}
       <div class="${l.status === "отказ" ? "" : "hidden"}" id="l-refusal">${field(["refusal_reason", "Причина отказа", "reason"])}</div></div>
     <section class="card-main">
@@ -735,11 +739,15 @@ async function openLead(id) {
     const hasPk = Object.keys(v.pk).length > 0;
     const rooms = mixed || hasPk ? splitMulti(v.room).map((k) => k + (mixed ? ` ${v.rh[k] || 3} ч` : "") + (v.pk[k] ? ` · ${v.pk[k]}` : "")).join(MULTI_SEP) : v.room;
     const wish = !v.date && l.package ? ` · пакет из заявки: ${esc(l.package)}` : "";
-    b.innerHTML = v.date ? `<span>${WEEKDAYS_SHORT[parseISO(v.date).getDay()]}, ${fmtDate(v.date)}</span><span class="bb-time">${esc(range || "")}</span><span class="bb-rooms">${esc(rooms || "")}</span>` : "Выбрать в журнале" + wish;
+    b.innerHTML = v.date ? `<span class="bb-ico">${CAL_ICON}</span><span class="bb-date">${WEEKDAYS_SHORT[parseISO(v.date).getDay()]}, ${fmtDate(v.date)}</span><span class="bb-time">${esc(range || "")}</span><span class="bb-rooms">${esc(rooms || "")}</span><span class="bb-edit">Изменить</span>`
+      : `<span class="bb-ico">${CAL_ICON}</span><span class="bb-date">Выбрать дату, время и комнату</span>${wish ? `<span class="bb-rooms">${wish.replace(/^ · /, "")}</span>` : ""}`;
     b.classList.toggle("paid", !!v.date && l.status === "бронь оплачена");
     b.classList.toggle("empty", !v.date);
   };
   bookBtn(); calcRender(l);
+  // комментарии видны целиком: высота поля — по тексту
+  const grow = (ta) => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
+  $$("#l-body textarea").forEach((ta) => { grow(ta); ta.addEventListener("input", () => grow(ta)); });
   const ro = foreignForAdmin(l);
   if (ro) {   // чужая заявка у администратора: всё только для просмотра, кроме его комментария
     $$("#l-body [data-k]").forEach((lab) => {
@@ -807,7 +815,10 @@ async function openLead(id) {
       updateRow(r.lead);
       bookBtn(); calcRender(l);
       refreshCountersSoon();
-      if ("prepaid_at" in body) { const d = $("#l-body [data-k=prepaid_at] input"); if (d) d.value = r.lead.prepaid_at || ""; }
+      if ("prepaid_at" in body) {
+        const d = $("#l-body [data-k=prepaid_at] input"); if (d) d.value = r.lead.prepaid_at || "";
+        const tx = $("#l-body .pb-date-text"); if (tx) tx.textContent = r.lead.prepaid_at ? fmtDate(r.lead.prepaid_at).replace(/\.(\d{2})(\d{2})$/, ".$2") : "дата";
+      }
       $("#l-saved").textContent = "✓ Сохранено";
       $("#l-err").textContent = "";
       forceBooking = false;
@@ -1081,6 +1092,15 @@ function leadBadges(l) {
 }
 const statusPill = (v) => (v ? `<span class="st ${STATUS_CLASS[v] || ""}">${esc(v)}</span>` : "");
 const CHANNEL_LABELS = { "МАКС": "MAX", "звонок": "Телефон" };
+// значки каналов связи — на телефоне вместо подписей: цветной круг и белый знак внутри
+const ic = (d, w = 1.9) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const CHANNEL_ICONS = {
+  "Telegram": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M20.6 4.3 2.9 11.1c-1.2.5-1.2 1.2-.2 1.5l4.5 1.4 1.7 5.3c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.8.5 1.4.2 1.6-.8l3-14c.3-1.2-.4-1.8-1.5-1.3zM9.6 14l8.2-7.4c.4-.3-.1-.5-.6-.2l-10 6.3"/></svg>',
+  "МАКС": '<img src="/static/max-icon.png" alt="MAX" class="ch-img">',   // значок прислал Андрей
+  "WhatsApp": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="1.9" d="M2.6 21.4l1.5-4.6A9.6 9.6 0 1 1 7.3 20z"/><path fill="currentColor" d="M8.3 6.9c.3-.4.9-.4 1.1 0l1.1 1.9c.2.4.1.8-.1 1.1l-.6.6c.7 1.5 1.9 2.7 3.4 3.4l.6-.6c.3-.3.8-.4 1.1-.1l1.9 1.1c.4.2.4.8 0 1.1l-.8.9c-.5.5-1.2.6-1.9.4-2.8-1-5.1-3.3-6.1-6.1-.2-.7-.1-1.4.4-1.9z"/></svg>',
+  "звонок": '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+  "СМС": '<svg viewBox="0 0 24 24" width="28" height="28"><text x="12" y="15.5" font-size="8.5" font-weight="800" text-anchor="middle" fill="currentColor" font-family="sans-serif">SMS</text></svg>',
+};
 // Цвета вкладок: [фон выбранной вкладки, цвет текста на нём]. Невыбранная вкладка показывает цвет точкой.
 // Значения без цвета (Мини, СМС) выбираются нейтральным серым.
 const NEUTRAL = ["#111114", "#fff"];
@@ -1102,7 +1122,8 @@ function segTabs(name, values, current = "", labels = {}, opts = {}) {
     const st = col ? ` style="--c:${col[0]};--cf:${col[1]}"` : "";
     const dot = col && col !== NEUTRAL && !opts.nodot ? " dot" : "";
     const sub = opts.sub ? `<small>${esc(opts.sub(c))}</small>` : "";
-    return `<label class="seg-tab${col ? " colored" : ""}${dot}"${st}><input type="radio" name="${esc(name)}" value="${esc(c)}" ${c === current ? "checked" : ""}><span>${esc(labels[c] || c)}${sub}</span></label>`;
+    const ico = opts.icons && opts.icons[c] ? `<i class="ch-ico">${opts.icons[c]}</i>` : "";
+    return `<label class="seg-tab${col ? " colored" : ""}${dot}${ico ? " has-ico" : ""}"${st} title="${esc(labels[c] || c)}"><input type="radio" name="${esc(name)}" value="${esc(c)}" ${c === current ? "checked" : ""}><span>${ico}<em class="ch-txt">${esc(labels[c] || c)}</em>${sub}</span></label>`;
   };
   const box = (list) => `<div class="seg" role="radiogroup">${list.join("")}</div>`;
   let extra = [];
@@ -1123,7 +1144,7 @@ function segTabs(name, values, current = "", labels = {}, opts = {}) {
 }
 function channelTabs(list, current = "", name = "contact_channel") {
   const ordered = [...CHANNEL_TABS.filter((c) => list.includes(c)), ...list.filter((c) => !CHANNEL_TABS.includes(c))];
-  return segTabs(name, ordered, current, CHANNEL_LABELS, { colors: TAB_COLORS });
+  return segTabs(name, ordered, current, CHANNEL_LABELS, { colors: TAB_COLORS, icons: CHANNEL_ICONS });
 }
 function segValue(root) {
   const v = root.querySelector(".seg input:checked")?.value || "";
