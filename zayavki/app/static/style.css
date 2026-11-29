@@ -1327,3 +1327,44 @@ dialog::backdrop, .dlg::backdrop { background: rgba(17,17,20,.45); backdrop-filt
   #l-body .status-bar > .seg-wrap .seg-tab span { height: 38px !important; font-size: 14px !important; font-weight: 500 !important; }
   #l-body .status-bar > .seg-wrap .seg { gap: 5px !important; }
 }
+
+/* без синей рамки вокруг открытого окна и без серого квадрата при нажатии пальцем */
+dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
+* { -webkit-tap-highlight-color: transparent; }
+@media (max-width: 760px) {
+  /* причина отказа — такой же ровной сеткой, как статусы */
+  #l-refusal .seg { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px !important; background: transparent !important; padding: 0 !important; width: 100%; }
+  #l-refusal .seg-wrap { display: block; width: 100%; }
+  #l-refusal .seg-tab { display: block; min-width: 0; }
+  #l-refusal .seg-tab span { display: flex; width: 100%; justify-content: center; align-items: center; box-sizing: border-box; height: 38px; padding: 0 8px !important;
+    border: 1.5px solid #d6d6d0; border-radius: 12px !important; background: var(--panel); font-size: 14px !important; font-weight: 500; }
+  #l-refusal .seg-tab input:checked + span { background: #111114; border-color: #111114; color: #fff; }
+  #l-refusal .seg-other { margin-top: 6px; width: 100%; box-sizing: border-box; }
+}
+@media (max-width: 760px) {
+  #l-refusal .seg-tab span, #l-body .status-bar > .seg-wrap .seg-tab span { white-space: nowrap; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+  #l-refusal .seg-tab span { font-size: 13.5px !important; }
+}
+@media (max-width: 760px) {
+  /* причины разной длины: кнопки растягиваются и заполняют строки целиком */
+  #l-refusal .seg { display: flex !important; flex-wrap: wrap; }
+  #l-refusal .seg-tab { flex: 1 1 auto; }
+  #l-refusal .seg-tab span { padding: 0 14px !important; }
+}
+
+/* ================= единый стиль выбора во всех окнах =================
+   форма: скруглённый прямоугольник 12px, контур 1.5px; выбранное — заливка по смыслу:
+   жёлтый — ждём клиента, красный — отказ/нецелевой, синий — покататься, зелёный — оплата, фиолетовый — обычный выбор */
+:root { --sel-pick: #5b4be8; --sel-paid: #34c759; }
+#l-body .seg-tab input:checked + span { background: var(--sel-pick); border-color: var(--sel-pick); color: #fff; }
+#l-body .seg-tab.colored input:checked + span { background: var(--c) !important; border-color: var(--c) !important; color: var(--cf) !important; }
+#l-body .prepaid-box .seg-tab input:checked + span, .prepaid-box .seg .seg-tab input:checked + span { background: var(--sel-paid) !important; border-color: var(--sel-paid) !important; color: #fff !important; }
+#l-refusal .seg-tab input:checked + span { background: var(--sel-pick) !important; border-color: var(--sel-pick) !important; color: #fff !important; }
+.multi-tabs .m-tab.on:not(.dot) { background: var(--sel-pick) !important; border-color: var(--sel-pick) !important; color: #fff !important; }
+.act-btn.on { background: var(--sel-pick); border-color: var(--sel-pick); }
+@media (max-width: 760px) {
+  #l-body .multi-tabs .m-tab, .act-btn { border-radius: 12px !important; }
+  #l-body .multi-tabs .m-tab.on:not(.dot)::before { content: "✓ "; }
+  /* нижняя группа статусов (покататься, отказ, нецелевой) — три в ряд */
+  #l-body .status-bar > .seg-wrap:last-of-type .seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
