@@ -422,7 +422,7 @@ def test_delete_and_restore_lead(env):
 
 
 def test_repeat_requests_merge_within_24h_and_link_after(env):
-    """Две заявки клиента за сутки — одна строка; через сутки — новая с пометкой о прошлой."""
+    """Повторная заявка вливается в прошлую, пока та в режиме ожидания; после закрытой — новая с пометкой о прошлой."""
     c = login(env)
     olga = make_manager(c, "olga5", "Ольга")
     c.put("/api/shifts", json={"day": "2026-11-05", "manager_id": olga})
@@ -443,12 +443,17 @@ def test_repeat_requests_merge_within_24h_and_link_after(env):
     assert [l["id"] for l in c.get(f"/api/notifications?since=2026-11-05T09:46:00").json()["again"]] == [lid]
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "перезвонила"})
     assert not next(l for l in c.get("/api/leads").json()["leads"] if l["id"] == lid)["again"]   # отреагировали — не наверху
-    # через сутки после последней заявки — новая строка, с пометкой о прошлой и подтянутыми данными
+    # через сутки, но заявка ещё «обсуждаем» (режим ожидания) — снова вливаем в неё
     clock.freeze(datetime(2026, 11, 6, 10, 0))
     third = send(comment="Хочу на 7 декабря")
-    assert "merged" not in third and third["id"] != lid
-    new = next(l for l in c.get("/api/leads").json()["leads"] if l["id"] == third["id"])
-    assert new["prev"]["id"] == lid and new["prev"]["manager"] == "Ольга" and new["name"] == "Ольга" and new["package"] == "Стандарт"
+    assert third["merged"] and third["id"] == lid
+    # прошлая заявка закрыта (отказ) — новая строка, с пометкой о прошлой; имя подтянуто, пакет — нет
+    c.patch(f"/api/leads/{lid}", json={"status": "отказ", "refusal_reason": "дорого"})
+    clock.freeze(datetime(2026, 11, 6, 10, 5))
+    fourth = send(comment="Передумали")
+    assert "merged" not in fourth and fourth["id"] != lid
+    new = next(l for l in c.get("/api/leads").json()["leads"] if l["id"] == fourth["id"])
+    assert new["prev"]["id"] == lid and new["prev"]["manager"] == "Ольга" and new["name"] == "Ольга" and not new["package"]
     assert new["tags"] == []
 
 
@@ -957,3 +962,66 @@ def test_sound_off_only_for_staff(env):
     assert adm.patch("/api/me", json={"sound_off": True}).json()["sound_off"] is True
     assert adm.get("/api/me").json()["sound_off"] is True
     assert c.patch("/api/me", json={"sound_off": True}).json()["sound_off"] is True
+
+
+def test_repeat_client_prefill_rules(env):
+    """Из прошлой заявки всегда берём имя и связь; возраст, участников и пакет — только если тот же праздник ещё обсуждаем."""
+    from app.db import session_scope
+    from app.models import Lead
+    c = login(env)
+    old = c.post("/api/leads", json={"phone": "+79261230001", "name": "Анна", "contact_channel": "WhatsApp", "child_age": "8", "package": "Премиум"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{old}", json={"status": "нецелевой лид"})
+    with session_scope() as s:
+        s.get(Lead, old).created_at -= timedelta(days=3)
+    new = c.post("/api/leads", json={"phone": "+79261230001"}).json()["lead"]
+    assert new["name"] == "Анна" and new["contact_channel"] == "WhatsApp"
+    assert not new["child_age"] and not new["package"]                       # закрытая — другой праздник
+    assert new["prev"]["copied"] == ["name", "contact_channel"]
+    open_ = c.post("/api/leads", json={"phone": "+79261230002", "name": "Олег", "child_age": "9", "package": "Медиум"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{open_}", json={"status": "думает"})
+    with session_scope() as s:
+        s.get(Lead, open_).created_at -= timedelta(days=5)
+    new2 = c.post("/api/leads", json={"phone": "+79261230002"}).json()["lead"]
+    assert new2["child_age"] == "9" and new2["package"] == "Медиум"           # тот же праздник ещё обсуждаем
+
+
+def test_repeat_after_closed_goes_to_shift_manager(env):
+    """После закрытой заявки повторная — новая и уходит менеджеру смены, а не прежнему."""
+    c = login(env)
+    liana, kate = make_manager(c, "bm21", "Лиана"), make_manager(c, "bm22", "Екатерина")
+    clock.freeze(datetime(2026, 11, 5, 12, 0))
+    old = c.post("/api/leads", json={"phone": "+79261239901", "manager_id": liana}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{old}", json={"status": "нецелевой лид"})
+    c.put("/api/shifts", json={"day": "2026-11-06", "manager_id": kate})
+    clock.freeze(datetime(2026, 11, 6, 12, 0))
+    r = c.post("/api/leads", json={"phone": "+79261239901"}).json()
+    assert r["lead"]["id"] != old and r["lead"]["manager"] == "Екатерина"
+
+
+def test_repeat_merge_rules_by_status(env):
+    """Объединение: ожидание — 30 дней; бронь — до дня праздника; отказ/нецелевой/покататься — новая заявка с пометкой."""
+    from app.db import session_scope
+    from app.models import Lead
+    c = login(env)
+    clock.freeze(datetime(2026, 11, 5, 12, 0))
+    def case(phone, status, shift_days, **extra):
+        lid = c.post("/api/leads", json={"phone": phone}).json()["lead"]["id"]
+        with session_scope() as s:
+            l = s.get(Lead, lid)
+            l.status = status
+            for k, v in extra.items():
+                setattr(l, k, v)
+        clock.freeze(datetime(2026, 11, 5, 12, 0) + timedelta(days=shift_days))
+        r = c.post("/api/leads", json={"phone": phone}).json()["lead"]
+        clock.freeze(datetime(2026, 11, 5, 12, 0))
+        return r["id"] == lid, r
+    assert case("+79261110101", "думает", 20)[0]                          # ожидание, 20 дней — объединяем
+    assert not case("+79261110102", "думает", 40)[0]                      # больше 30 дней — новая
+    from datetime import date
+    assert case("+79261110103", "бронь оплачена", 10, booking_date=date(2026, 11, 15))[0]      # в день праздника
+    assert not case("+79261110104", "бронь оплачена", 11, booking_date=date(2026, 11, 15))[0]  # после праздника
+    for i, st in enumerate(("отказ", "нецелевой лид", "просто покататься")):
+        merged, r = case(f"+7926111020{i}", st, 3)
+        assert not merged and r["prev"] and r["prev"]["status"] == st                 # новая, но с пометкой
+    merged, r = case("+79261110301", "отказ", 45)
+    assert not merged and r["prev"] is None                                            # старше 30 дней — без пометки

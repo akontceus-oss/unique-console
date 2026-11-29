@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
-from .models import Lead, Shift, User
+from .models import MERGE_STATUSES, Lead, Shift, User
 
 
 @dataclass
@@ -71,7 +71,8 @@ def _leads_today(s: Session, manager_id: int, at: datetime) -> int:
 def pick_manager(s: Session, at: datetime, phone_norm: str = "") -> Assignment:
     cfg = get_settings()
     prev = find_repeat(s, phone_norm, at)
-    if prev and prev.manager_id and prev.created_at >= at - timedelta(days=cfg.repeat_client_days):
+    # к прежнему менеджеру — только если с клиентом ещё работали; после закрытой заявки — менеджеру смены
+    if prev and prev.manager_id and prev.status in MERGE_STATUSES and prev.created_at >= at - timedelta(days=cfg.repeat_client_days):
         mgr = s.get(User, prev.manager_id)
         if mgr and mgr.active:
             return Assignment(mgr.id, False, "repeat", prev.id)
