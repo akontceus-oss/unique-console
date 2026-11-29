@@ -15,7 +15,8 @@ from .assign import find_repeat, next_day_no, pick_manager, shift_day, shifts_no
 from .clock import now
 from .config import get_settings
 from .db import get_session, init_engine
-from . import tg_booking
+from . import tg_alerts, tg_booking
+from .handover import handover
 from .manager_stats import month_stats, prev_month
 from .flags import FLAG_ORDER, FLAGS, board_group, is_alert, is_stale, lead_flag
 from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS
@@ -64,6 +65,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         tg_booking.mark_existing(s)
         backfill_booking_at(s)
         release_closed_bookings(s)
+    tg_alerts.start()                   # напоминания в Telegram (если бот настроен)
     app = FastAPI(title="Заявки CrazyDrift", docs_url=None, redoc_url=None)
     register(app)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -295,6 +297,12 @@ def user_out(u: User) -> dict:
     }
 
 
+def _user_name(lead: Lead, user_id: int | None) -> str:
+    s = object_session(lead)
+    u = s.get(User, user_id) if s and user_id else None
+    return u.name if u else ""
+
+
 def lead_out(lead: Lead, at: datetime) -> dict:
     def d(v):
         return v.isoformat() if v else None
@@ -308,6 +316,8 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "phone_norm": lead.phone_norm,
         "created_by_id": lead.created_by_id,
         "employee_id": lead.employee_id,
+        "moved_from": _user_name(lead, lead.moved_from_id) if lead.moved_at else None,
+        "moved_at": d(lead.moved_at),
         "group": board_group(lead, at),
         "last_action": {"at": d(lead.last_action_at), "kind": lead.last_action_kind, "result": lead.last_action_result}
                        if lead.last_action_at and lead.last_action_kind else None,
@@ -660,6 +670,7 @@ def register(app: FastAPI) -> None:
         s: Session = Depends(db),
     ):
         at = now()
+        handover(s, at)                       # необработанные новые с прошлой смены — сегодняшнему менеджеру
         query = select(Lead).order_by(Lead.created_at.desc())
         if user.role in MANAGER_ROLES:
             query = query.where(Lead.manager_id == user.id)
@@ -765,6 +776,7 @@ def register(app: FastAPI) -> None:
         """Доска заявок. «Новые» и «Нужно действие» видны всегда, за любое время: по ним надо работать.
         «Ждём клиента» и «Закрыты» — только заявки, пришедшие в выбранный период."""
         at = now()
+        handover(s, at)
         done = CLOSED_STATUSES | {BOOKED_STATUS}
         df, dt = parse_date(date_from), parse_date(date_to)
         lo = datetime.combine(df, datetime.min.time()) if df else datetime.min

@@ -820,3 +820,77 @@ def test_board_groups_and_actions(env):
     # администратор в чужой заявке действие не отмечает
     c.post("/api/users", json={"login": "adm8", "name": "А", "role": "admin", "password": "pass123"})
     assert login(env, "adm8", "pass123").post(f"/api/leads/{lid}/action", json={"kind": "tg", "result": "waiting"}).status_code == 403
+
+
+def test_tg_overdue_and_schedule_alerts(env):
+    """Напоминания: через 60 и 90 минут рабочего времени, ночью молчим, «✅ Взята» дописывается; воскресенье — расписание."""
+    from app import tg_alerts
+    from app.db import session_scope
+    from app.models import Lead, Shift, User
+    sent, edits = [], []
+    def api(method, **kw):
+        (sent if method == "sendMessage" else edits).append(kw)
+        return {"message_id": len(sent)}
+    assert tg_alerts.work_minutes(datetime(2026, 11, 28, 21, 30), datetime(2026, 11, 29, 10, 30)) == 60   # ночь не считается
+    c = login(env)
+    mid = make_manager(c, "bm7", "Лиана")
+    c.patch(f"/api/users/{mid}", json={"telegram": "@liana_crazy"})
+    lid = c.post("/api/leads", json={"phone": "+79268119113", "name": "Ксения", "manager_id": mid}).json()["lead"]["id"]
+    t0 = datetime(2026, 11, 29, 8, 17)                       # пришла утром до открытия
+    with session_scope() as s:
+        s.get(Lead, lid).created_at = t0
+    def tick(at):
+        with session_scope() as s:
+            tg_alerts.check_leads(s, at, api)
+    tick(datetime(2026, 11, 29, 10, 59)); assert not sent      # рабочих минут 59
+    tick(datetime(2026, 11, 29, 11, 0)); assert len(sent) == 1
+    assert "не обработана 1 ч 00 мин" in sent[0]["text"] and "@liana_crazy" in sent[0]["text"] and "сегодня в 08:17" in sent[0]["text"]
+    tick(datetime(2026, 11, 29, 11, 10)); assert len(sent) == 1
+    tick(datetime(2026, 11, 29, 11, 30)); assert len(sent) == 2 and "Повторно" in sent[1]["text"]
+    tick(datetime(2026, 11, 29, 13, 0)); assert len(sent) == 2   # больше двух не шлём
+    m = login(env, "bm7", "pass123")
+    m.post(f"/api/leads/{lid}/take")
+    tick(datetime(2026, 11, 29, 13, 1))
+    assert len(edits) == 2 and all("✅ Взята" in e["text"] and "Лиана" in e["text"] for e in edits)
+    tick(datetime(2026, 11, 29, 13, 2)); assert len(edits) == 2
+    # ночью новых напоминаний нет
+    lid2 = c.post("/api/leads", json={"phone": "+79268119114"}).json()["lead"]["id"]
+    with session_scope() as s:
+        s.get(Lead, lid2).created_at = datetime(2026, 11, 29, 20, 0)
+    tick(datetime(2026, 11, 29, 23, 30)); assert len(sent) == 2
+    # расписание: воскресенье, на следующей неделе нет смен в пн и вт
+    with session_scope() as s:
+        for i in range(3, 8):                                          # ср 02.12 … вс 06.12
+            s.add(Shift(day=datetime(2026, 11, 29).date() + timedelta(days=i), manager_id=mid))
+    def sched(at):
+        with session_scope() as s:
+            tg_alerts.check_schedule(s, at, api)
+    sched(datetime(2026, 11, 29, 11, 0)); assert len(sent) == 2            # раньше 12:00 — нет
+    sched(datetime(2026, 11, 29, 12, 5)); assert len(sent) == 3
+    assert "не полностью" in sent[2]["text"] and "пн 30.11" in sent[2]["text"] and "вт 01.12" in sent[2]["text"]
+    sched(datetime(2026, 11, 29, 12, 6)); assert len(sent) == 3            # один раз
+    sched(datetime(2026, 11, 28, 12, 5)); assert len(sent) == 3            # не воскресенье
+
+
+def test_handover_new_lead_to_today_shift(env):
+    """Новая заявка, не обработанная вчера, сама переходит менеджеру сегодняшней смены — с пометкой."""
+    from app import clock
+    from app.db import session_scope
+    from app.models import Lead, Shift
+    c = login(env)
+    liana, kate = make_manager(c, "bm8", "Лиана"), make_manager(c, "bm9", "Екатерина")
+    lid = c.post("/api/leads", json={"phone": "+79268110001", "manager_id": liana}).json()["lead"]["id"]
+    done = c.post("/api/leads", json={"phone": "+79268110002", "manager_id": liana}).json()["lead"]["id"]
+    login(env, "bm8", "pass123").post(f"/api/leads/{done}/take")            # эту взяли — её не трогаем
+    real = clock.now()
+    with session_scope() as s:
+        for i in (lid, done):
+            s.get(Lead, i).created_at = real - timedelta(days=1)
+        s.add(Shift(day=__import__("app.assign", fromlist=["shift_day"]).shift_day(real), manager_id=kate))
+    leads = {l["id"]: l for l in c.get("/api/board").json()["leads"]}
+    assert leads[lid]["manager"] == "Екатерина" and leads[lid]["moved_from"] == "Лиана" and leads[lid]["moved_at"]
+    assert leads[done]["manager"] == "Лиана" and leads[done]["moved_at"] is None
+    hist = c.get(f"/api/leads/{lid}").json()["history"]
+    assert [(h["old"], h["new"]) for h in hist if h["field"] == "handover"] == [("Лиана", "Екатерина")]
+    c.get("/api/board")                                                      # повторно не переносит
+    assert len([h for h in c.get(f"/api/leads/{lid}").json()["history"] if h["field"] == "handover"]) == 1
