@@ -660,7 +660,7 @@ async function openLead(id) {
       const fmt = Object.fromEntries(pre.map((x) => [x, (+x).toLocaleString("ru-RU") + " ₽"]));
       const pv = l.prepaid_amount ?? "";
       input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»"><span class="pb-cap">Бронь</span>${segTabs("l-prepaid", pre, pv, fmt, { other: "другая", inline: true, placeholder: "сумма ₽", inputmode: "numeric" })}</div>
-        <label class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить"><input type="date" value="${esc(l.prepaid_at || "")}"></label>
+        <label class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить"><input type="date" value="${esc(l.prepaid_at || "")}"><span class="pb-date-text">${l.prepaid_at ? fmtDate(l.prepaid_at).slice(0, 5) : "дата"}</span></label>
         <span class="st-sep"></span>${segTabs("l-status", pos, pos.includes(v) ? v : "", STATUS_SHORT, o)}
         <span class="st-sep"></span>${segTabs("l-status", neg, neg.includes(v) ? v : "", STATUS_SHORT, o)}</div>`;
     }
@@ -815,7 +815,10 @@ async function openLead(id) {
       updateRow(r.lead);
       bookBtn(); calcRender(l);
       refreshCountersSoon();
-      if ("prepaid_at" in body) { const d = $("#l-body [data-k=prepaid_at] input"); if (d) d.value = r.lead.prepaid_at || ""; }
+      if ("prepaid_at" in body) {
+        const d = $("#l-body [data-k=prepaid_at] input"); if (d) d.value = r.lead.prepaid_at || "";
+        const tx = $("#l-body .pb-date-text"); if (tx) tx.textContent = r.lead.prepaid_at ? fmtDate(r.lead.prepaid_at).slice(0, 5) : "дата";
+      }
       $("#l-saved").textContent = "✓ Сохранено";
       $("#l-err").textContent = "";
       forceBooking = false;
@@ -1089,6 +1092,15 @@ function leadBadges(l) {
 }
 const statusPill = (v) => (v ? `<span class="st ${STATUS_CLASS[v] || ""}">${esc(v)}</span>` : "");
 const CHANNEL_LABELS = { "МАКС": "MAX", "звонок": "Телефон" };
+// значки каналов связи — на телефоне вместо подписей (простые общие значки, не логотипы)
+const ic = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const CHANNEL_ICONS = {
+  "Telegram": ic('<path d="M21 4 3 11.2l6.2 2.1L11.4 20l3.3-4.2 4.6 3.4z"/><path d="m9.2 13.3 6.6-5"/>'),
+  "МАКС": ic('<circle cx="12" cy="12" r="9"/><path d="M8 16V8.5l4 5 4-5V16"/>'),
+  "WhatsApp": ic('<path d="M4 20.5l1.4-4.2A8.5 8.5 0 1 1 8.3 19z"/><path d="M9.3 8.6c.3 2.7 2.4 5 5.1 5.6l.9-1.2 1.7.8-.4 1.4c-3.7.3-7.7-3.5-7.6-7.4l1.3-.5.8 1.6z" fill="currentColor" stroke="none"/>'),
+  "звонок": '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+  "СМС": ic('<rect x="3" y="5" width="18" height="13" rx="3"/><path d="m8 21 3-3"/><text x="12" y="14.2" font-size="6.2" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="sans-serif">SMS</text>'),
+};
 // Цвета вкладок: [фон выбранной вкладки, цвет текста на нём]. Невыбранная вкладка показывает цвет точкой.
 // Значения без цвета (Мини, СМС) выбираются нейтральным серым.
 const NEUTRAL = ["#111114", "#fff"];
@@ -1110,7 +1122,8 @@ function segTabs(name, values, current = "", labels = {}, opts = {}) {
     const st = col ? ` style="--c:${col[0]};--cf:${col[1]}"` : "";
     const dot = col && col !== NEUTRAL && !opts.nodot ? " dot" : "";
     const sub = opts.sub ? `<small>${esc(opts.sub(c))}</small>` : "";
-    return `<label class="seg-tab${col ? " colored" : ""}${dot}"${st}><input type="radio" name="${esc(name)}" value="${esc(c)}" ${c === current ? "checked" : ""}><span>${esc(labels[c] || c)}${sub}</span></label>`;
+    const ico = opts.icons && opts.icons[c] ? `<i class="ch-ico">${opts.icons[c]}</i>` : "";
+    return `<label class="seg-tab${col ? " colored" : ""}${dot}${ico ? " has-ico" : ""}"${st} title="${esc(labels[c] || c)}"><input type="radio" name="${esc(name)}" value="${esc(c)}" ${c === current ? "checked" : ""}><span>${ico}<em class="ch-txt">${esc(labels[c] || c)}</em>${sub}</span></label>`;
   };
   const box = (list) => `<div class="seg" role="radiogroup">${list.join("")}</div>`;
   let extra = [];
@@ -1131,7 +1144,7 @@ function segTabs(name, values, current = "", labels = {}, opts = {}) {
 }
 function channelTabs(list, current = "", name = "contact_channel") {
   const ordered = [...CHANNEL_TABS.filter((c) => list.includes(c)), ...list.filter((c) => !CHANNEL_TABS.includes(c))];
-  return segTabs(name, ordered, current, CHANNEL_LABELS, { colors: TAB_COLORS });
+  return segTabs(name, ordered, current, CHANNEL_LABELS, { colors: TAB_COLORS, icons: CHANNEL_ICONS });
 }
 function segValue(root) {
   const v = root.querySelector(".seg input:checked")?.value || "";
