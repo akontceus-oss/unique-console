@@ -1279,3 +1279,40 @@ dialog::backdrop, .dlg::backdrop { background: rgba(17,17,20,.45); backdrop-filt
   #l-body [data-k=contact_channel] .seg-tab[title="MAX"] > span { background: transparent !important; overflow: hidden; }
   #l-body [data-k=contact_channel] .seg-tab[title="MAX"] .ch-ico, #l-body .ch-img { width: 100%; height: 100%; display: block; }
 }
+
+/* ---------- верхний блок карточки в общем стиле ---------- */
+/* экскурсия — строка с переключателем, как в «Настройках» */
+.excursion-tag { display: flex !important; align-items: center; gap: 10px; cursor: pointer; }
+.excursion-tag input { position: absolute; opacity: 0; width: 0; height: 0; }
+.excursion-tag .exc-ico { display: inline-flex; color: var(--brand, #5b4be8); }
+.excursion-tag .exc-txt { font-weight: 500; }
+.excursion-tag .exc-sw { position: relative; flex: none; width: 41px; height: 25px; border-radius: 999px; background: #d4d4cf; transition: background .15s; margin-left: auto; }
+.excursion-tag .exc-sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .15s; }
+.excursion-tag input:checked ~ .exc-sw { background: var(--brand, #5b4be8); }
+.excursion-tag input:checked ~ .exc-sw::after { transform: translateX(16px); }
+@media (max-width: 760px) {
+  #l-body .contact-row .excursion-tag { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #f5f5f2 !important; border: 0; width: 100%; box-sizing: border-box; }
+  /* предоплата: подпись сверху, затем ровная сетка — три равные кнопки и дата того же размера */
+  #l-body .status-bar { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 8px; align-items: center; }
+  #l-body .status-bar > * { grid-column: 1 / -1; }
+  #l-body .status-bar > .prepaid-box { grid-column: 1; display: block; }
+  #l-body .status-bar > .pb-date { grid-column: 2; align-self: end; margin: 0; }
+  #l-body .status-bar .st-sep { display: none; }
+  #l-body .pb-cap { display: block !important; font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+  #l-body .prepaid-box .seg-wrap { display: block; }
+  #l-body .prepaid-box .seg { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px !important; }
+  #l-body .prepaid-box .seg-tab { display: block; min-width: 0; }
+  #l-body .prepaid-box .seg-tab span { width: 100%; justify-content: center; height: 44px; padding: 0 4px !important; box-sizing: border-box; border-radius: 12px !important; border: 1.5px solid #d6d6d0; background: var(--panel); font-size: 14.5px !important; }
+  #l-body .prepaid-box .inl-input { width: 100%; height: 44px; box-sizing: border-box; border-radius: 12px; }
+  #l-body .pb-date-text { height: 44px; padding: 0 10px; border-radius: 12px; background: #f5f5f2; border: 1.5px solid transparent; font-size: 14px; color: #424245; box-sizing: border-box; }
+  #l-body .status-bar > [class*="seg-wrap"]:first-of-type { margin-top: 6px; }
+}
+@media (max-width: 760px) {
+  #l-body .status-bar { column-gap: 6px !important; }
+  #l-body .prepaid-box .seg-wrap, #l-body .prepaid-box .seg { width: 100% !important; }
+  /* статусы — ровной сеткой в две колонки */
+  #l-body .status-bar > .seg-wrap { margin-top: 4px; }
+  #l-body .status-bar > .seg-wrap .seg { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px !important; width: 100%; }
+  #l-body .status-bar > .seg-wrap .seg-tab { display: block; min-width: 0; }
+  #l-body .status-bar > .seg-wrap .seg-tab span { width: 100%; justify-content: center; box-sizing: border-box; height: 44px; padding: 0 8px !important; border-radius: 12px !important; }
+}
