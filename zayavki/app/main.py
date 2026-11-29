@@ -43,6 +43,7 @@ from .models import (
     SHOWS,
     STATUSES,
     WAITING_STATUSES,
+    OPEN_STATUSES,
     OLD_STATUS_RENAMES,
     Lead,
     LeadEvent,
@@ -379,7 +380,7 @@ def _prev_info(lead: Lead) -> dict | None:
     if not p:
         return None
     return {"id": p.id, "created_at": p.created_at.isoformat(), "manager": p.manager.name if p.manager else "",
-            "status": p.status}
+            "status": p.status, "copied": list(prefill_fields(p, lead.created_at))}
 
 
 # поля, которые можно править в таблице, и как их разбирать
@@ -515,7 +516,7 @@ def create_lead(s: Session, data: dict, user: User | None, channel: str, at: dat
                      .order_by(Lead.created_at.desc())).first()
     if prev:
         lead.prev_lead_id = prev.id
-        for f in PREFILL_FROM_PREV:          # что клиент уже рассказывал — не спрашиваем заново
+        for f in prefill_fields(prev, at):   # что клиент уже рассказывал — не спрашиваем заново
             if not getattr(lead, f) and getattr(prev, f):
                 setattr(lead, f, getattr(prev, f))
     lead.touched_at = None
@@ -527,7 +528,18 @@ def create_lead(s: Session, data: dict, user: User | None, channel: str, at: dat
     return lead, res
 
 
-PREFILL_FROM_PREV = ("name", "child_age", "kids", "adults", "package", "contact_channel")
+# Что подтягивать из прошлой заявки клиента:
+# — имя и способ связи — всегда (это про человека, не про праздник);
+# — возраст, участники, сопровождающие, пакет — только если прошлая заявка ещё в работе и не старше 30 дней
+#   (тот же праздник обсуждаем). Закрытая (отказ, нецелевой, покататься, бронь) или старая — это другой праздник.
+PREFILL_ALWAYS = ("name", "contact_channel")
+PREFILL_SAME_PARTY = ("child_age", "kids", "adults", "package")
+SAME_PARTY_DAYS = 30
+
+
+def prefill_fields(prev: Lead, at: datetime) -> tuple[str, ...]:
+    same_party = prev.status in OPEN_STATUSES and prev.created_at >= at - timedelta(days=SAME_PARTY_DAYS)
+    return PREFILL_ALWAYS + (PREFILL_SAME_PARTY if same_party else ())
 MERGE_WINDOW = timedelta(hours=24)
 EXCURSION_TAG = "экскурсия"
 

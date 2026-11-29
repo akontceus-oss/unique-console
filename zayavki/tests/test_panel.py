@@ -957,3 +957,24 @@ def test_sound_off_only_for_staff(env):
     assert adm.patch("/api/me", json={"sound_off": True}).json()["sound_off"] is True
     assert adm.get("/api/me").json()["sound_off"] is True
     assert c.patch("/api/me", json={"sound_off": True}).json()["sound_off"] is True
+
+
+def test_repeat_client_prefill_rules(env):
+    """Из прошлой заявки всегда берём имя и связь; возраст, участников и пакет — только если тот же праздник ещё обсуждаем."""
+    from app.db import session_scope
+    from app.models import Lead
+    c = login(env)
+    old = c.post("/api/leads", json={"phone": "+79261230001", "name": "Анна", "contact_channel": "WhatsApp", "child_age": "8", "package": "Премиум"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{old}", json={"status": "нецелевой лид"})
+    with session_scope() as s:
+        s.get(Lead, old).created_at -= timedelta(days=3)
+    new = c.post("/api/leads", json={"phone": "+79261230001"}).json()["lead"]
+    assert new["name"] == "Анна" and new["contact_channel"] == "WhatsApp"
+    assert not new["child_age"] and not new["package"]                       # закрытая — другой праздник
+    assert new["prev"]["copied"] == ["name", "contact_channel"]
+    open_ = c.post("/api/leads", json={"phone": "+79261230002", "name": "Олег", "child_age": "9", "package": "Медиум"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{open_}", json={"status": "думает"})
+    with session_scope() as s:
+        s.get(Lead, open_).created_at -= timedelta(days=5)
+    new2 = c.post("/api/leads", json={"phone": "+79261230002"}).json()["lead"]
+    assert new2["child_age"] == "9" and new2["package"] == "Медиум"           # тот же праздник ещё обсуждаем

@@ -695,9 +695,8 @@ async function openLead(id) {
   $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub">${whenText(l.created_at)} · ${esc(l.manager || "без менеджера")}${l.employee_id ? " · оставил(а): " + esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}</span>`;
   const utm = Object.entries(l.utm).filter(([, v]) => v).map(([k, v]) => `utm_${k}=${esc(v)}`).join(" · ");
   $("#l-body").innerHTML = `
-    ${data.duplicates.length ? `<div class="note">Этот номер уже был: ${data.duplicates.map((d) => `${fmtDate(d.created_at)} у ${esc(d.manager || "—")} (${esc(d.status)})`).join("; ")}</div>` : ""}
+    ${repeatNote(l, data.duplicates)}
     ${l.channel !== "manual" ? `<p class="muted small">${esc(siteLabel(l.channel))}${(state.meta.site_urls || {})[l.channel] ? " · " + esc(state.meta.site_urls[l.channel]) : ""}${utm ? " · " + utm : ""}</p>` : utm ? `<p class="muted small">${utm}</p>` : ""}
-    ${l.prev ? `<div class="note prev-note">🔁 Клиент уже обращался ${fmtDate(l.prev.created_at)}${l.prev.manager ? " — вёл(а) <b>" + esc(l.prev.manager) + "</b>" : ""}, статус «${esc(l.prev.status)}». Имя, возраст, пакет и связь подтянуты оттуда. <a href="#" id="l-prev">Открыть прошлую заявку</a></div>` : ""}
     ${l.merged_count ? `<div class="note merged-note">⧉ В эту заявку объединены ${l.merged_count + 1} заявки клиента за сутки — подробности в комментарии администратора и в истории.</div>` : ""}
     <div class="card-top">
       <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
@@ -867,7 +866,7 @@ async function openLead(id) {
   state.flushLead = async () => { clearTimeout(typing); await save(); };
   // удаление заявки (тестовой, дубля): первое нажатие спрашивает, второе удаляет; вернуть — фильтр «Удалённые заявки»
   const pv = $("#l-prev");
-  if (pv) pv.onclick = (e) => { e.preventDefault(); openLead(l.prev.id); };
+  if (pv) pv.onclick = (e) => { e.preventDefault(); openLead(+pv.dataset.id); };
   $("#l-exc").onchange = async (e) => {
     const tags = (l.tags || []).filter((t) => t !== "экскурсия").concat(e.target.checked ? ["экскурсия"] : []);
     try { const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { tags: tags.join(",") } }); Object.assign(l, r.lead); updateRow(r.lead); $("#l-saved").textContent = "✓ Сохранено"; }
@@ -964,6 +963,18 @@ function boardSource(l) {
   return `<div class="b-src">${esc(top)}</div>${utm ? `<div class="b-utm">utm: ${esc(utm)}</div>` : ""}`;
 }
 const boardLast = (l) => (l.last_action ? `<div class="b-last">✓ ${fmtDT(l.last_action.at)} · ${esc(ACT_SHORT[l.last_action.kind] || "")} · ${esc(resultText(l.last_action.kind, l.last_action.result))}${l.actions_count > 1 ? ` · попыток ${l.actions_count}` : ""}</div>` : "");
+
+// одно уведомление о прошлых обращениях клиента: последнее, сколько всего, что подтянуто, ссылка
+const COPIED_NAMES = { name: "имя", contact_channel: "связь", child_age: "возраст", kids: "участники", adults: "сопровождающие", package: "пакет" };
+function repeatNote(l, dups) {
+  const last = l.prev || dups[0];
+  if (!last) return "";
+  const more = dups.length > 1 ? ` · всего обращений: ${dups.length}` : "";
+  const copied = (l.prev?.copied || []).map((k) => COPIED_NAMES[k]).filter(Boolean);
+  return `<div class="note prev-note"><b>🔁 Повторное обращение</b> · ${fmtDate(last.created_at)} · ${esc(last.manager || "—")} · «${esc(last.status)}»${more}
+    ${copied.length ? `<div class="muted small">Подтянуто из прошлой заявки: ${copied.join(", ")}</div>` : ""}
+    <a href="#" id="l-prev" data-id="${last.id}">Открыть прошлую заявку</a></div>`;
+}
 
 function boardCard(l) {
   return `<article class="b-card ${l.alert ? "b-alert" : ""}" data-id="${l.id}">
