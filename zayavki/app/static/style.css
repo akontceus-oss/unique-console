@@ -1352,19 +1352,23 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
   #l-refusal .seg-tab span { padding: 0 14px !important; }
 }
 
-/* ================= единый стиль выбора во всех окнах =================
-   форма: скруглённый прямоугольник 12px, контур 1.5px; выбранное — заливка по смыслу:
-   жёлтый — ждём клиента, красный — отказ/нецелевой, синий — покататься, зелёный — оплата, фиолетовый — обычный выбор */
-:root { --sel-pick: #5b4be8; --sel-paid: #34c759; }
+/* ================= единый стиль выбора — палитра и скругления панели =================
+   форма — таблетка (как на компьютере); выбранное: сиреневый — ждём клиента, розовый — отказ/нецелевой,
+   персиковый — покататься, зелёный — оплата, чёрный — обычный выбор (причина, шоу, действие) */
+:root { --sel-pick: #111114; --sel-paid: #8fd3a8; }
 #l-body .seg-tab input:checked + span { background: var(--sel-pick); border-color: var(--sel-pick); color: #fff; }
 #l-body .seg-tab.colored input:checked + span { background: var(--c) !important; border-color: var(--c) !important; color: var(--cf) !important; }
-#l-body .prepaid-box .seg-tab input:checked + span, .prepaid-box .seg .seg-tab input:checked + span { background: var(--sel-paid) !important; border-color: var(--sel-paid) !important; color: #fff !important; }
+#l-body .prepaid-box .seg-tab input:checked + span, .prepaid-box .seg .seg-tab input:checked + span { background: var(--sel-paid) !important; border-color: var(--sel-paid) !important; color: #111114 !important; }
 #l-refusal .seg-tab input:checked + span { background: var(--sel-pick) !important; border-color: var(--sel-pick) !important; color: #fff !important; }
 .multi-tabs .m-tab.on:not(.dot) { background: var(--sel-pick) !important; border-color: var(--sel-pick) !important; color: #fff !important; }
-.act-btn.on { background: var(--sel-pick); border-color: var(--sel-pick); }
+.act-btn.on { background: var(--sel-pick); border-color: var(--sel-pick); color: #fff; }
 @media (max-width: 760px) {
-  #l-body .multi-tabs .m-tab, .act-btn { border-radius: 12px !important; }
-  #l-body .multi-tabs .m-tab.on:not(.dot)::before { content: "✓ "; }
+  /* все кнопки выбора — таблетки, как в остальной панели */
+  #l-body .seg-tab span, #l-body .prepaid-box .seg-tab span, #l-body .status-bar > .seg-wrap .seg-tab span, #l-refusal .seg-tab span,
+  #l-body .multi-tabs .m-tab, .act-btn, #l-body .prepaid-box .inl-input, #l-body .pb-date-text { border-radius: 999px !important; }
+  #l-body .multi-tabs .m-tab.on:not(.dot)::before { content: none; }
+  #l-body .seg-tab span, #l-body .multi-tabs .m-tab, .act-btn { border-color: var(--line, #e4e4de) !important; }
+  #l-body .seg-tab input:checked + span, #l-body .multi-tabs .m-tab.on, .act-btn.on { border-color: transparent !important; }
   /* нижняя группа статусов (покататься, отказ, нецелевой) — три в ряд */
   #l-body .status-bar > .seg-wrap:last-of-type .seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
