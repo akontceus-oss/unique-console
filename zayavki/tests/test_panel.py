@@ -921,3 +921,27 @@ def test_table_view_allowed_only_by_developer(env):
     assert login(env, "dir11", "pass123").patch(f"/api/users/{mid}", json={"allow_table": True}).status_code == 403
     assert c.patch(f"/api/users/{mid}", json={"allow_table": True}).status_code == 200
     assert m.get("/api/me").json()["allow_table"] is True
+
+
+def test_settings_toggle_telegram_alerts(env):
+    """Вкладка «Настройки»: только разработчик; выключенные напоминания не отправляются."""
+    from app import tg_alerts
+    from app.db import session_scope
+    from app.models import Lead
+    c = login(env)
+    c.post("/api/users", json={"login": "dir12", "name": "Дир", "role": "director", "password": "pass123"})
+    assert login(env, "dir12", "pass123").get("/api/settings").status_code == 403
+    assert all(x["on"] for x in c.get("/api/settings").json())
+    assert c.put("/api/settings", json={"nope": True}).status_code == 422
+    assert {x["key"]: x["on"] for x in c.put("/api/settings", json={"tg_overdue": False}).json()}["tg_overdue"] is False
+    lid = c.post("/api/leads", json={"phone": "+79268111212"}).json()["lead"]["id"]
+    with session_scope() as s:
+        s.get(Lead, lid).created_at = datetime(2026, 11, 29, 8, 0)
+    sent = []
+    with session_scope() as s:
+        tg_alerts.check_leads(s, datetime(2026, 11, 29, 12, 0), lambda m, **kw: sent.append(kw) or {"message_id": 1})
+    assert not sent
+    c.put("/api/settings", json={"tg_overdue": True})
+    with session_scope() as s:
+        tg_alerts.check_leads(s, datetime(2026, 11, 29, 12, 0), lambda m, **kw: sent.append(kw) or {"message_id": 1})
+    assert len(sent) == 1

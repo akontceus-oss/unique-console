@@ -35,6 +35,7 @@
       <button data-tab="users" class="tab owner-only">Менеджеры</button>
       <button data-tab="sources" class="tab owner-only">Источники</button>
       <button data-tab="employees" class="tab staff-only">Сотрудники</button>
+      <button data-tab="settings" class="tab dev-only hidden">Настройки</button>
       <button data-tab="team" class="tab">Сводка</button>
     </nav>
     <div class="top-right">
@@ -128,6 +129,13 @@
       <table class="list" id="users-table"></table>
     </section>
 
+    <section id="tab-settings" class="tab-body hidden">
+      <div class="card settings-card">
+        <h3>Оповещения в Telegram</h3>
+        <p class="muted small">Бот пишет в чат броней. Выключенное оповещение не отправляется, пока его снова не включат.</p>
+        <div id="settings-list"></div>
+      </div>
+    </section>
     <section id="tab-employees" class="tab-body hidden">
       <form id="employee-form" class="card inline-form">
         <strong>Новый сотрудник</strong>
