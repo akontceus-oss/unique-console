@@ -1325,6 +1325,8 @@ $$("#tabs .tab").forEach((b) => (b.onclick = () => {
 const cal = { byDay: {}, days: [], painting: null, touched: new Set() };
 
 function calManager() { return canSchedule() ? +$("#cal-manager").value || null : null; }   // смотреть могут все, править — кто ведёт расписание
+// прошедшие дни меняют только директор и разработчик
+const canEditDay = (day) => isOwner() || day >= isoDay(serverNow());
 function hasShift(day, mid) { return (cal.byDay[day] || []).some((s) => s.manager_id === mid); }
 
 async function renderCalendar() {
@@ -1347,9 +1349,9 @@ async function renderCalendar() {
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const key = isoDay(d), inMonth = d.getMonth() === m0.getMonth();
-    if (inMonth) cal.days.push({ key, dow: (d.getDay() + 6) % 7 });
+    if (inMonth && canEditDay(key)) cal.days.push({ key, dow: (d.getDay() + 6) % 7 });
     const list = cal.byDay[key] || [];
-    cells.push(`<div class="d ${inMonth ? "" : "out"} ${key === isoDay(now) ? "today" : ""}" data-day="${key}">
+    cells.push(`<div class="d ${inMonth ? "" : "out"} ${key === isoDay(now) ? "today" : ""} ${canEditDay(key) ? "" : "locked"}" data-day="${key}" ${canEditDay(key) ? "" : 'title="Прошедший день: менять могут директор и разработчик"'}>
       <div class="n">${d.getDate()}</div>${list.map((s) => `<div class="sh" style="background:${esc(s.color)}">${esc(s.manager)}</div>`).join("")}</div>`);
     if (i >= 34 && !inMonth && d.getDay() === 0) break;
   }
@@ -1373,7 +1375,7 @@ async function setDays(days, on) {
 
 // нажатие или протяжка по дням: первый день решает, ставим или снимаем
 function paintCell(el) {
-  if (!el || !cal.painting || cal.touched.has(el.dataset.day)) return;
+  if (!el || !cal.painting || cal.touched.has(el.dataset.day) || el.classList.contains("locked")) return;
   cal.touched.add(el.dataset.day);
   el.classList.toggle("mine", cal.painting === "on");
   el.classList.add("pending");
@@ -1381,6 +1383,7 @@ function paintCell(el) {
 $("#calendar").addEventListener("pointerdown", (e) => {
   const el = e.target.closest(".d");
   if (!el || !calManager()) return;
+  if (el.classList.contains("locked")) return toast("Прошедшие дни меняют только директор и разработчик");
   e.preventDefault();
   cal.painting = hasShift(el.dataset.day, calManager()) ? "off" : "on";
   cal.touched = new Set();
