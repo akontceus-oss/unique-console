@@ -1040,3 +1040,13 @@ def test_developer_can_hide_table_for_himself(env):
     assert c.get("/api/me").json()["allow_table"] is False
     c.patch(f"/api/users/{me['id']}", json={"allow_table": True})
     assert c.get("/api/me").json()["allow_table"] is True
+
+
+def test_adult_fee_waiver_resets_when_adults_change(env):
+    """Доплату за сопровождающих убрали крестиком (метка) — при новом числе сопровождающих метка снимается."""
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79260000311", "adults": "9"}).json()["lead"]["id"]
+    tag = "без доплаты за сопровождающих"
+    assert tag in c.patch(f"/api/leads/{lid}", json={"tags": tag}).json()["lead"]["tags"]
+    assert tag in c.patch(f"/api/leads/{lid}", json={"kids": "8"}).json()["lead"]["tags"]     # другие поля метку не трогают
+    assert tag not in c.patch(f"/api/leads/{lid}", json={"adults": "8"}).json()["lead"]["tags"]

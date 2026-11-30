@@ -1383,3 +1383,6 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 .j-ghost.we:hover { background: #c0264b; border-color: #c0264b; color: #fff; }
 /* «Исполняется лет», «Участников», «Сопровождающих»: пустое поле без подсказки, стрелка справа */
 .pick-btn::after { margin-left: auto; }
+/* калькулятор: красный крестик — не брать доплату за сопровождающих */
+.calc-x { margin-left: 6px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: #c0264b; color: #fff; font-size: 11px; line-height: 20px; padding: 0; cursor: pointer; vertical-align: 1px; }
+.calc-x:hover { background: #9d1c3b; }

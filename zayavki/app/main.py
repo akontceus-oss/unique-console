@@ -480,6 +480,9 @@ def apply_changes(s: Session, lead: Lead, data: dict, user: User | None, at: dat
             lead.taken_at = at
     if "status" in changed and lead.status != "отказ":
         lead.refusal_reason = ""
+    # доплату за сопровождающих убрали крестиком в калькуляторе; поменяли их число — доплата снова считается
+    if "adults" in changed and NO_ADULT_FEE in (lead.tags or "").split(","):
+        lead.tags = ",".join(t for t in lead.tags.split(",") if t and t != NO_ADULT_FEE)
     # отказ, нецелевой, удалена — время в журнале освобождается, бронь — в «Удалённые»
     if "status" in changed and lead.status in CLOSED_STATUSES - {DELETED_STATUS} and release_booking(s, lead, user, at):
         changed.append("booking_released")
@@ -546,6 +549,9 @@ def prefill_fields(prev: Lead, at: datetime) -> tuple[str, ...]:
 MERGE_WINDOW = timedelta(hours=24)
 REPEAT_WINDOW = timedelta(days=30)        # повторное обращение: объединение и пометка о прошлой — в течение 30 дней
 EXCURSION_TAG = "экскурсия"
+
+
+NO_ADULT_FEE = "без доплаты за сопровождающих"   # метка заявки: доплату за сопровождающих в калькуляторе не берём
 
 
 def has_excursion(*texts: str) -> bool:
