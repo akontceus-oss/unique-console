@@ -880,9 +880,23 @@ def register(app: FastAPI) -> None:
         if "manager_id" in changed:
             lead.taken_at = None
             lead.late = False
-        tg_booking.sync(lead)
+        # в Telegram — не на каждое нажатие (поставили 5 000 и сразу сняли — ничего не уйдёт),
+        # а когда карточку закрыли (POST …/tg-flush) или через 3 минуты после последней правки
+        if changed:
+            lead.tg_dirty_at = at
         s.flush()
         return {"lead": lead_out(lead, at), "changed": changed}
+
+    @app.post("/api/leads/{lead_id}/tg-flush")
+    def tg_flush(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
+        """Карточку закрыли — отправить в Telegram итог по брони, если он поменялся."""
+        lead = s.get(Lead, lead_id)
+        if not lead or not can_see(user, lead):
+            raise HTTPException(404, "Заявка не найдена")
+        if lead.tg_dirty_at:
+            tg_booking.sync(lead)
+            lead.tg_dirty_at = None
+        return {"ok": True}
 
     # --- удаление заявки (тестовой, дубля): статус «удалена», прежний статус — в истории; можно вернуть
 
