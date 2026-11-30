@@ -329,7 +329,7 @@ function columns() {
     { k: "source_id", t: "Канал", type: "source", need: (l) => !l.source_id && !isSite(l), show: channelCell },
     { k: "contact_channel", t: "Связь", type: "select", opts: m.contact_channels },
     { k: "status", t: "Статус", type: "select", opts: m.statuses, show: (l) => statusPill(l.status) },
-    { k: "refusal_reason", t: "Причина отказа", type: "select", opts: m.refusal_reasons },
+    { k: "refusal_reason", t: "Причина отказа", type: "select", opts: [...(m.refusal_reasons || []), ...(m.nontarget_reasons || [])] },
     { k: "package", t: "Пакет", type: "select", opts: m.packages, free: true },
     { k: "next_contact_at", t: "Следующий контакт", type: "datetime", show: (l) => esc(fmtDT(l.next_contact_at)) },
     { k: "manager_comment", t: "Комментарий банкетного менеджера", type: "textarea" },
@@ -559,6 +559,8 @@ const TOP_FIELDS = [["contact_channel", "Связь", "contact"]];
 // с клиентом работаем (кроме «покататься» — жёлтые, переносятся на следующую смену менеджера) | больше не работаем
 // верхняя группа — с клиентом ещё работаем; нижняя — заявка закрыта (уходит в колонку «Закрыты»)
 const STATUS_POS = ["информация отправлена", "обсуждаем", "думает", "назначена экскурсия", "Перестал отвечать"];
+const REASON_ST = new Set(["отказ", "нецелевой лид"]);
+const reasonList = (st) => (st === "нецелевой лид" ? state.meta.nontarget_reasons : state.meta.refusal_reasons) || [];
 const STATUS_NEG = ["просто покататься", "отказ", "нецелевой лид"];
 const STATUS_TABS = ["не дозвонились", "обсуждаем", "информация отправлена", "думает", "назначена экскурсия",
   "просто покататься", "отказ", "Далеко", "нецелевой лид", "Перестал отвечать", "другое"];
@@ -712,7 +714,7 @@ async function openLead(id) {
         <span class="st-sep"></span>${segTabs("l-status", pos, pos.includes(v) ? v : "", STATUS_SHORT, o)}
         <span class="st-sep"></span>${segTabs("l-status", neg, neg.includes(v) ? v : "", STATUS_SHORT, o)}</div>`;
     }
-    else if (type === "reason") input = segTabs("l-reason", m.refusal_reasons, v);
+    else if (type === "reason") input = segTabs("l-reason", reasonList(l.status), v);
     else if (type === "age") input = segTabs("l-age", AGES, String(v).match(/^\d+$/) ? String(v) : v);
     else if (type === "contact") input = channelTabs(m.contact_channels, v, "l-contact");
     // комнаты, время и длительность выбираются только в журнале; в карточке — показ и скрытые поля
@@ -745,10 +747,11 @@ async function openLead(id) {
     ${l.merged_count ? `<div class="note merged-note">⧉ В эту заявку объединены ${l.merged_count + 1} заявки клиента за сутки — подробности в комментарии администратора и в истории.</div>` : ""}
     <div class="card-top">
       ${field(["status", "Статус", "statuses"])}
-      <div class="${l.status === "отказ" ? "" : "hidden"}" id="l-refusal">${field(["refusal_reason", "Причина отказа", "reason"])}</div>
+      <div class="${REASON_ST.has(l.status) ? "" : "hidden"} ${l.status === "нецелевой лид" ? "nt" : ""}" id="l-refusal">${field(["refusal_reason", "Причина", "reason"])}
+        <label class="wide refusal-note ${l.refusal_note ? "" : "need"}" data-k="refusal_note" data-type="text"><span class="f-cap">Подробнее — обязательно</span><input type="text" value="${esc(l.refusal_note || "")}" placeholder="${l.status === "нецелевой лид" ? "Что именно: спам, чей номер, что искали" : "Куда ушли, что не устроило — словами клиента"}"></label></div>
       <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
         <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label>
-        <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "", data.next_shift)}</div></div>
+        <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "")}</div></div>
 </div>
     <section class="card-main">
       <div class="cm-row cm-3">${["name", "phone", "source_id"].map((k) => field(DETAIL[k])).join("")}</div>
@@ -916,8 +919,17 @@ async function openLead(id) {
           bar.querySelector(".seg-other-box, .prepaid-box .seg-other")?.classList.add("hidden");
         }
         const st = bar.querySelector('input[name="l-status"]:checked')?.value;
-        $("#l-refusal").classList.toggle("hidden", st !== "отказ");
-        if (st !== "отказ") $$('#l-refusal input[type=radio]').forEach((i) => (i.checked = false));   // не отказ — причины нет
+        // отказ и нецелевой — у каждого свой список причин; другой статус — причины нет
+        const rf = $("#l-refusal"), was = rf.dataset.st || l.status;
+        rf.classList.toggle("hidden", !REASON_ST.has(st));
+        if (st !== was) {
+          rf.dataset.st = st || "";
+          const box = rf.querySelector("[data-k=refusal_reason]");
+          box.querySelector(".seg, .seg-group")?.remove();
+          box.insertAdjacentHTML("beforeend", segTabs("l-reason", reasonList(st), ""));
+          rf.querySelector(".refusal-note input").placeholder = st === "нецелевой лид" ? "Что именно: спам, чей номер, что искали" : "Куда ушли, что не устроило — словами клиента";
+          if (!REASON_ST.has(st)) { rf.querySelector(".refusal-note input").value = ""; rf.querySelector(".refusal-note").classList.add("need"); }
+        }
       }
       save();
     }, 0);
@@ -927,6 +939,8 @@ async function openLead(id) {
   const pv = $("#l-prev");
   if (pv) pv.onclick = (e) => { e.preventDefault(); openLead(+pv.dataset.id); };
   // экскурсия включена — появляется обязательное «Дата и время экскурсии», окно выбора открывается сразу
+  const rNote = $("#l-body .refusal-note");
+  rNote?.addEventListener("input", () => rNote.classList.toggle("need", !rNote.querySelector("input").value.trim()));
   const excWhen = $("#l-body .exc-when");
   excWhen.addEventListener("change", () => excWhen.classList.toggle("need", !excWhen.querySelector("input[type=hidden]").value));
   $("#l-exc").onchange = async (e) => {
@@ -1062,7 +1076,7 @@ function boardStrip(l) {
     ${open ? `<div class="b-strip-body">
       <div>${esc(l.phone)}${l.manager ? ` · ${esc(l.manager)}` : ""}</div>
       ${book ? `<div>${esc(book)}${l.package ? " · " + esc(l.package) : ""}</div>` : ""}
-      ${l.refusal_reason ? `<div>Причина: ${esc(l.refusal_reason)}</div>` : ""}
+      ${l.refusal_reason ? `<div>Причина: ${esc(l.refusal_reason)}${l.refusal_note ? " — " + esc(l.refusal_note) : ""}</div>` : ""}
       ${l.manager_comment ? `<div class="b-note">${esc(l.manager_comment)}</div>` : ""}
       <button type="button" class="btn small" data-open="${l.id}">Открыть карточку</button></div>` : ""}
   </article>`;

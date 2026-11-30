@@ -1074,3 +1074,19 @@ def test_prepaid_toggled_off_before_close_sends_nothing(env, monkeypatch):
     c.patch(f"/api/leads/{lid}", json={"status": "думает", "prepaid_amount": ""})
     c.post(f"/api/leads/{lid}/tg-flush")
     assert sent == []
+
+
+def test_refusal_and_nontarget_reasons(env):
+    """Причина и «Подробнее» — у отказа и нецелевого, каждый из своего списка; другой статус — стираются."""
+    c = login(env)
+    meta = c.get("/api/meta").json()
+    assert "не устроили условия" in meta["refusal_reasons"] and "спам, номер не работает" in meta["nontarget_reasons"]
+    lid = c.post("/api/leads", json={"phone": "+79629311680", "name": "Анна"}).json()["lead"]["id"]
+    r = c.patch(f"/api/leads/{lid}", json={"status": "отказ", "refusal_reason": "выбрали другое место", "refusal_note": "аквапарк"}).json()["lead"]
+    assert (r["refusal_reason"], r["refusal_note"]) == ("выбрали другое место", "аквапарк")
+    r = c.patch(f"/api/leads/{lid}", json={"status": "нецелевой лид"}).json()["lead"]
+    assert r["refusal_reason"] == "" and r["refusal_note"] == "аквапарк"          # причина из чужого списка — стёрта
+    r = c.patch(f"/api/leads/{lid}", json={"refusal_reason": "спам, номер не работает", "refusal_note": "номер не обслуживается"}).json()["lead"]
+    assert r["refusal_reason"] == "спам, номер не работает"
+    r = c.patch(f"/api/leads/{lid}", json={"status": "думает"}).json()["lead"]
+    assert r["refusal_reason"] == "" and r["refusal_note"] == ""

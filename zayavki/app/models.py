@@ -73,7 +73,13 @@ PROCESSED_FIELDS = ("name", "phone", "status", "source_id", "child_age")
 # Качество карточки: что должно быть заполнено; поля брони — только у забронированных
 QUALITY_FIELDS = ("status", "source_id", "holiday_date", "child_age", "kids", "adults", "manager_comment")
 QUALITY_BOOKING_FIELDS = ("booking_date", "booking_room", "booking_time", "package", "booking_show")   # пакет выбирается вместе с бронью
-REFUSAL_REASONS = ["дорого", "далеко", "не подошло время", "выбрали другое место", "другое"]
+# причины отказа (по комментариям менеджеров в таблице «Брони», 30.11.2026)
+REFUSAL_REASONS = ["дорого", "далеко", "не подошло время", "выбрали другое место", "не устроили условия",
+                   "не подходит формат", "передумали, отменили праздник", "были у нас, не понравилось", "другое"]
+# причины «нецелевого лида» — то же поле refusal_reason
+NONTARGET_REASONS = ["спам, номер не работает", "ошиблись номером, заявку не оставляли",
+                     "взрослые, корпоратив, профкартинг", "другая услуга (сертификат и т. п.)"]
+REASON_STATUSES = {"отказ": REFUSAL_REASONS, "нецелевой лид": NONTARGET_REASONS}
 PACKAGES = ["Мини", "Стандарт", "Медиум", "Премиум"]
 CONTACT_CHANNELS = ["МАКС", "Telegram", "WhatsApp", "звонок", "СМС"]
 # С какого сайта пришла заявка: метка site в адресе приёма → название в таблице
@@ -248,6 +254,7 @@ class Lead(Base):
 
     status: Mapped[str] = mapped_column(String(32), default="новая")
     refusal_reason: Mapped[str] = mapped_column(String(64), default="")
+    refusal_note: Mapped[str] = mapped_column(Text, default="")      # «Подробнее»: куда ушли, что не устроило
     contact_channel: Mapped[str] = mapped_column(String(32), default="")
     child_age: Mapped[str] = mapped_column(String(16), default="")
     kids: Mapped[str] = mapped_column(String(16), default="")
