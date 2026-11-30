@@ -480,6 +480,9 @@ def apply_changes(s: Session, lead: Lead, data: dict, user: User | None, at: dat
             lead.taken_at = at
     if "status" in changed and lead.status != "отказ":
         lead.refusal_reason = ""
+    # доплату за сопровождающих убрали крестиком в калькуляторе; поменяли их число — доплата снова считается
+    if "adults" in changed and NO_ADULT_FEE in (lead.tags or "").split(","):
+        lead.tags = ",".join(t for t in lead.tags.split(",") if t and t != NO_ADULT_FEE)
     # отказ, нецелевой, удалена — время в журнале освобождается, бронь — в «Удалённые»
     if "status" in changed and lead.status in CLOSED_STATUSES - {DELETED_STATUS} and release_booking(s, lead, user, at):
         changed.append("booking_released")
@@ -546,6 +549,9 @@ def prefill_fields(prev: Lead, at: datetime) -> tuple[str, ...]:
 MERGE_WINDOW = timedelta(hours=24)
 REPEAT_WINDOW = timedelta(days=30)        # повторное обращение: объединение и пометка о прошлой — в течение 30 дней
 EXCURSION_TAG = "экскурсия"
+
+
+NO_ADULT_FEE = "без доплаты за сопровождающих"   # метка заявки: доплату за сопровождающих в калькуляторе не берём
 
 
 def has_excursion(*texts: str) -> bool:
@@ -911,7 +917,7 @@ def register(app: FastAPI) -> None:
     BOOKING_SLOT = ("booking_date", "booking_time", "booking_room", "booking_hours", "booking_room_hours", "booking_room_packages")
 
     @app.post("/api/leads/{lead_id}/booking/delete")
-    def delete_booking(lead_id: int, user: User = Depends(staff), s: Session = Depends(db)):
+    def delete_booking(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
         lead = s.get(Lead, lead_id)
         if not lead or not can_see(user, lead):
             raise HTTPException(404, "Заявка не найдена")
@@ -937,7 +943,7 @@ def register(app: FastAPI) -> None:
         return out
 
     @app.get("/api/bookings/deleted")
-    def deleted_bookings(user: User = Depends(staff), s: Session = Depends(db)):
+    def deleted_bookings(user: User = Depends(current_user), s: Session = Depends(db)):
         out = []
         for e in _deleted_events(s, user)[:200]:
             lead, b = s.get(Lead, e.lead_id), json.loads(e.old or "{}")
@@ -949,7 +955,7 @@ def register(app: FastAPI) -> None:
         return out
 
     @app.post("/api/bookings/deleted/{event_id}/restore")
-    def restore_booking(event_id: int, force: bool = False, user: User = Depends(staff), s: Session = Depends(db)):
+    def restore_booking(event_id: int, force: bool = False, user: User = Depends(current_user), s: Session = Depends(db)):
         e = s.get(LeadEvent, event_id)
         if not e or e.field != "booking_deleted" or e not in _deleted_events(s, user):
             raise HTTPException(404, "Удалённая бронь не найдена")

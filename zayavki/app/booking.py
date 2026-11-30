@@ -7,7 +7,7 @@
 - Центр открыт с 10:00 до 22:00.
 - Выходные: у каждой комнаты «цепочка» с шагом 4 часа — 10:00/14:00/18:00, 10:30/14:30/18:30
   или 11:00/15:00/19:00. Первая бронь дня в комнате закрепляет цепочку, у разных комнат цепочки разные.
-- Будни: время свободное, предупреждаем о «мёртвом окне», куда не влезет ещё один праздник.
+- Будни: время свободное, предупреждений о пустых окнах нет. Подсказки сетки в журнале — серым.
 """
 import json
 import re
@@ -166,7 +166,8 @@ def check(bookings: list[Booking], day: date, room: str, start: int, minutes: in
         # комнаты этой же брони (одна компания, один старт) сетку друг другу не занимают
         used = {o: r for r, o in chains.items() if r != room and r not in own_rooms}
         if off is None:
-            yellow("Выходной: время вне сетки (10:00/10:30/11:00, +4 ч), в комнате не поместится 3 праздника")
+            yellow(f"Бронь {room}, {day.strftime('%d.%m')}, {hm(start)} — вне сетки выходного дня. В субботу и воскресенье "
+                   f"праздники начинаются в 10:00, 10:30 или 11:00 и дальше через 4 часа, иначе в комнате не поместятся 3 праздника")
         elif mine is not None and off != mine and not any("Перерыв" in w["text"] or "занята" in w["text"] for w in warn):
             # про короткий перерыв или занятую комнату уже сказано выше — второй раз не пугаем
             t = " / ".join(hm(OPEN + mine + CHAIN_STEP * k) for k in range(3))
@@ -176,15 +177,6 @@ def check(bookings: list[Booking], day: date, room: str, start: int, minutes: in
             t = " / ".join(hm(OPEN + off + CHAIN_STEP * k) for k in range(3))
             yellow(f"Выходной: {used[off]} уже занимает время {t}. Если {room} тоже начнёт в {hm(start)}, "
                    f"следующие праздники в этих комнатах будут стартовать одновременно. Удобнее {' или '.join(hm(OPEN + o) for o in CHAIN_OFFSETS if o not in used.keys() and o != off) or 'другое время'}")
-    elif not any(w["level"] == "red" for w in warn):
-        # будни: свободное время рядом с бронью, куда уже не влезет ещё один праздник (с часовыми перерывами)
-        prev = max((b for b in same if b.end <= start), key=lambda b: b.end, default=None)
-        nxt = min((b for b in same if b.start >= end), key=lambda b: b.start, default=None)
-        before = (prev.end + ROOM_GAP) if prev else OPEN
-        after = (nxt.start - ROOM_GAP) if nxt else CLOSE
-        for a, b in ((before, start), (end, after)):
-            if ROOM_GAP <= b - a < PARTY + ROOM_GAP:
-                yellow(f"Останется {b - a} мин свободного времени ({hm(a)}–{hm(b)}): ещё один праздник туда не влезет")
     return warn
 
 
@@ -204,13 +196,16 @@ SLOT_TIMES = range(OPEN, CLOSE - PARTY + 1, 30)
 
 
 def slots(bookings: list[Booking], day: date, room: str, minutes: int = PARTY) -> list[dict]:
-    """Все старты с шагом 30 мин для комнаты: уровень предупреждения и входит ли время в сетку выходного."""
+    """Все старты с шагом 30 мин для комнаты: уровень предупреждения, входит ли время в сетку выходного (grid)
+    и показывать ли его подсказкой «+ 14:30» в журнале (hint — в любой день)."""
     weekend = day.weekday() in WEEKEND
     out = []
     for t in range(OPEN, CLOSE - minutes + 1, 30):
         w = check(bookings, day, room, t, minutes)
         level = "red" if any(x["level"] == "red" for x in w) else ("yellow" if w else None)
-        out.append({"time": hm(t), "level": level, "grid": weekend and _offset(t) is not None and level is None})
+        fits = _offset(t) is not None and level is None
+        # grid — сетка выходного (правила и подсказки в карточке); hint — те же времена подсказкой в журнале каждый день
+        out.append({"time": hm(t), "level": level, "grid": weekend and fits, "hint": fits})
     return out
 
 
