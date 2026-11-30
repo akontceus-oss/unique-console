@@ -1225,6 +1225,8 @@ $("#btn-new").onclick = async () => {
   $("#new-form").reset();
   fillNewForm();
   $("#n-dups").classList.add("hidden");
+  newAssign = "";
+  showAssign();
   $("#n-booking").classList.add("hidden");
   for (const k of ["booking_date", "booking_time", "booking_room"]) $("#new-form").elements[k].value = "";
   $("#n-err").textContent = "";
@@ -1274,10 +1276,19 @@ phoneInput.addEventListener("blur", async (e) => {
   const s = r.suggested;
   const reasons = { repeat: "повторный клиент", shift: "на смене", next_shift: "следующая смена, заявка поздняя", none: "смен нет" };
   if (r.merge_into) parts.push(`⧉ Клиент оставлял заявку за последние сутки (№${r.merge_into.day_no} от ${fmtDate(r.merge_into.created_at)} ${fmtTime(r.merge_into.created_at)}${r.merge_into.manager ? ", " + esc(r.merge_into.manager) : ""}) — новая <b>объединится с ней</b>.`);
-  else parts.push(s.manager ? `Заявка уйдёт: <b>${esc(s.manager)}</b> (${reasons[s.reason]})` : "Сейчас нет смен в расписании: выберите менеджера вручную.");
+  newAssign = r.merge_into ? "" : (s.manager ? `Заявка уйдёт: <b>${esc(s.manager)}</b> (${reasons[s.reason]})` : "Сейчас нет смен в расписании: выберите менеджера вручную.");
   box.innerHTML = parts.join("<br>");
-  box.classList.remove("hidden");
+  box.classList.toggle("hidden", !parts.length);
+  showAssign();
 });
+// «Заявка уйдёт: …» — только когда менеджер «Автоматически»; выбрали менеджера вручную — плашка уходит
+let newAssign = "";
+function showAssign() {
+  const auto = !$("#n-manager").value;
+  $("#n-assign").innerHTML = newAssign;
+  $("#n-assign").classList.toggle("hidden", !auto || !newAssign);
+}
+$("#n-manager").addEventListener("change", showAssign);
 
 $("#new-form").addEventListener("submit", async (e) => {
   if (e.submitter?.value !== "ok") return;
