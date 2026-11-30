@@ -1391,3 +1391,15 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 /* перетаскивание брони: блок перескакивает по клеткам сетки с короткой плавностью, колонка-цель подсвечена */
 .j-b.dragging { transition: transform .09s ease-out !important; }
 #j-grid .j-col.drop { background: rgba(91,75,232,.06); }
+
+/* «Следующий контакт»: календарь + ползунок времени */
+.dates.nc .dates-field { width: 100%; text-align: left; }
+.dp-time { margin: 10px 2px 6px; }
+.dp-tlab { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); }
+.dp-tlab b { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+.dp-time input[type=range] { width: 100%; accent-color: var(--brand, #5b4be8); margin: 6px 0 0; height: 28px; }
+.dp-tscale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.dp-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dp-quick button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; color: var(--text); }
+.dp-quick button:hover { background: var(--day, #f1f1ee); }
+.dates.nc + .dp-foot [data-clear] { display: inline-flex; }
