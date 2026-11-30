@@ -1051,7 +1051,8 @@ function repeatNote(l, dups) {
 }
 
 function boardCard(l) {
-  return `<article class="b-card ${l.alert ? "b-alert" : ""}" data-id="${l.id}">
+  const paid = l.status === "бронь оплачена";
+  return `<article class="b-card ${l.alert ? "b-alert" : ""} ${paid ? "b-paid" : ""}" data-id="${l.id}">
     <div class="b-top"><strong>${esc(l.name || "Без имени")}</strong><span>${whenText(l.created_at)}${isStaff() && l.manager ? `<em>${esc(l.manager)}</em>` : ""}</span></div>
     <div class="b-phone">${esc(l.phone)}</div>
     ${movedNote(l)}
@@ -1059,6 +1060,7 @@ function boardCard(l) {
     ${boardSource(l)}
     ${l.holiday_dates?.length ? `<div class="b-date">Праздник: ${esc(l.holiday_dates.map((d) => fmtDate(d)).join(", "))}</div>` : ""}
     <div class="b-tags"><span class="b-st ${STATUS_CLASS[l.status] || ""}">${esc(l.status)}</span>${l.next_contact_at ? `<span class="b-next">Связаться ${fmtDT(l.next_contact_at)}</span>` : ""}</div>
+    ${paid && l.booking_missing?.length ? `<div class="b-missing">Дозаполнить: ${esc(l.booking_missing.join(", "))}</div>` : ""}
     ${boardLast(l)}
   </article>`;
 }
@@ -1067,7 +1069,7 @@ function boardCard(l) {
 function boardStrip(l) {
   const open = boardOpen.has(l.id);
   const book = l.booking_date ? `Бронь ${fmtDate(l.booking_date).slice(0, 5)}${l.booking_time ? " " + l.booking_time : ""}${l.booking_room ? ", " + l.booking_room : ""}` : "";
-  return `<article class="b-strip ${open ? "open" : ""}" data-strip="${l.id}">
+  return `<article class="b-strip ${open ? "open" : ""} ${l.status === "бронь оплачена" ? "b-paid" : ""}" data-strip="${l.id}">
     <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}</strong><span>${esc(l.status)}</span></div>
     ${open ? `<div class="b-strip-body">
       <div>${esc(l.phone)}${l.manager ? ` · ${esc(l.manager)}` : ""}</div>
@@ -2145,7 +2147,7 @@ $("#dlg-lead").addEventListener("close", async () => {
   // поработал с карточкой, а действие не отметил — спрашиваем один раз при закрытии
   if (!v || !v.can || v.acted || v.sec < 10) return;
   const l = (await api(`/api/leads/${v.id}`).catch(() => null))?.lead;
-  if (l && (l.group === "new" || l.group === "act")) askAction(l, true); else loadLeads();
+  if (l && (l.group === "new" || l.group === "act") && l.status !== "бронь оплачена") askAction(l, true); else loadLeads();
 });
 
 
