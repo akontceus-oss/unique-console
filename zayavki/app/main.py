@@ -911,7 +911,7 @@ def register(app: FastAPI) -> None:
     BOOKING_SLOT = ("booking_date", "booking_time", "booking_room", "booking_hours", "booking_room_hours", "booking_room_packages")
 
     @app.post("/api/leads/{lead_id}/booking/delete")
-    def delete_booking(lead_id: int, user: User = Depends(staff), s: Session = Depends(db)):
+    def delete_booking(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
         lead = s.get(Lead, lead_id)
         if not lead or not can_see(user, lead):
             raise HTTPException(404, "Заявка не найдена")
@@ -937,7 +937,7 @@ def register(app: FastAPI) -> None:
         return out
 
     @app.get("/api/bookings/deleted")
-    def deleted_bookings(user: User = Depends(staff), s: Session = Depends(db)):
+    def deleted_bookings(user: User = Depends(current_user), s: Session = Depends(db)):
         out = []
         for e in _deleted_events(s, user)[:200]:
             lead, b = s.get(Lead, e.lead_id), json.loads(e.old or "{}")
@@ -949,7 +949,7 @@ def register(app: FastAPI) -> None:
         return out
 
     @app.post("/api/bookings/deleted/{event_id}/restore")
-    def restore_booking(event_id: int, force: bool = False, user: User = Depends(staff), s: Session = Depends(db)):
+    def restore_booking(event_id: int, force: bool = False, user: User = Depends(current_user), s: Session = Depends(db)):
         e = s.get(LeadEvent, event_id)
         if not e or e.field != "booking_deleted" or e not in _deleted_events(s, user):
             raise HTTPException(404, "Удалённая бронь не найдена")

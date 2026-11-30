@@ -714,7 +714,7 @@ async function openLead(id) {
     <div class="form-grid">${["admin_comment", "manager_comment", "review"].map((k) => field(DETAIL[k])).join("")}</div>
     <p class="err" id="l-err"></p>
     <div class="actions"><span class="muted small" id="l-saved">Изменения сохраняются сами</span></div>
-    ${isStaff() && (l.booking_date || l.booking_room || l.booking_time) ? `<div class="del-booking" id="l-del">
+    ${(isStaff() || isManager()) && (l.booking_date || l.booking_room || l.booking_time) ? `<div class="del-booking" id="l-del">
       <button type="button" class="btn danger" id="l-del-1">Удалить бронирование</button></div>` : ""}
     ${isOwner() ? (l.status === "удалена"
       ? `<div class="note del-lead">🗑 Заявка удалена: её не видно в таблице, журнале и сводке. <button type="button" class="btn" id="l-restore">Вернуть заявку</button></div>`
@@ -1663,14 +1663,14 @@ async function renderJournalDay() {
         b.manager && esc(b.manager),
       ].filter(Boolean).map((x) => `<div>${x}</div>`).join("") : `<div>${esc(b.manager || "")}</div>`;
       const who = b.own ? `<div class="j-who"><b>${esc(b.name || "")}</b> ${esc(b.phone || "")}</div>` : "";
-      return `<div class="j-b ${b.paid ? "paid" : b.hold?.expired ? "unpaid expired" : "unpaid hold"} ${b.own ? "" : "foreign"} ${n > 1 ? "clash" : ""}" data-id="${b.id}" data-own="${b.own ? 1 : ""}" title="${n > 1 ? "Пересекается с другой бронью в этой комнате" : ""}" style="top:${y(s)}px;height:${len * J_PX - 2}px;${pos}">
+      return `<div class="j-b ${b.paid ? "paid" : b.hold?.expired ? "unpaid expired" : "unpaid hold"} ${b.own ? "" : "foreign"} ${n > 1 ? "clash" : ""}" data-id="${b.id}" data-own="${b.own ? 1 : ""}" data-start="${b.start}" data-len="${len}" title="${n > 1 ? "Пересекается с другой бронью в этой комнате" : ""}" style="top:${y(s)}px;height:${len * J_PX - 2}px;${pos}">
           <div class="j-h">${b.start} – ${b.end}${b.rooms && b.rooms.length > 1 ? ` · ${b.rooms.length} комн.` : ""}<span>${b.paid ? "✓" : ""}</span></div>${holdBadge(b.hold)}
           ${b.package ? `<div class="j-p">ПАКЕТ «${esc(b.package.toUpperCase())}»</div>` : ""}${info}${who}</div>
         <div class="j-clean" style="top:${y(e)}px;height:${j.cleaning_minutes * J_PX}px">уборка ${fromMin(e)}–${fromMin(e + j.cleaning_minutes)}</div>
         <div class="j-gap" style="top:${y(e + j.cleaning_minutes)}px;height:${(j.gap_minutes - j.cleaning_minutes) * J_PX}px"></div>`;
     }).join("");
-    // выходной: свободные слоты сетки подсказкой «+ 14:30»
-    const ghosts = j.weekend ? j.slots[room].filter((x) => x.grid).map((x) => `<button type="button" class="j-ghost" data-time="${x.time}" style="top:${y(toMin(x.time))}px">+ ${x.time}</button>`).join("") : "";
+    // свободные времена сетки (10:00 / 10:30 / 11:00 и через 4 часа) подсказкой «+ 14:30»: в субботу и воскресенье — красные, в будни — серые
+    const ghosts = j.slots[room].filter((x) => x.hint ?? x.grid).map((x) => `<button type="button" class="j-ghost ${j.weekend ? "we" : ""}" data-time="${x.time}" style="top:${y(toMin(x.time))}px">+ ${x.time}</button>`).join("");
     return `<div class="j-col" data-room="${esc(room)}" style="height:${H}px">${ghosts}${blocks}${pickPreview(room, key, j, y)}</div>`;
   });
   const now = serverNow();
@@ -1696,6 +1696,7 @@ $("#j-mprev").onclick = () => { journal.month.setMonth(journal.month.getMonth() 
 $("#j-mnext").onclick = () => { journal.month.setMonth(journal.month.getMonth() + 1); renderJournalMonth(); };
 
 $("#j-grid").addEventListener("click", (e) => {
+  if (jDragged) return;
   const blk = e.target.closest(".j-b");
   const act = e.target.closest("[data-act]");
   if (journal.pick && act) return pickAct(act.dataset.act, act.closest(".j-col").dataset.room, act.dataset.p);
@@ -1713,6 +1714,77 @@ $("#j-grid").addEventListener("click", (e) => {
   }
   if (journal.pick) return pickAdd(isoDay(journal.day), time, col.dataset.room);
   openNewLead({ booking_date: isoDay(journal.day), booking_time: time, booking_room: col.dataset.room });
+});
+
+// Перетаскивание брони захватом: вверх-вниз — время (шаг 30 минут), вправо-влево — другая комната.
+// В окне выбора брони тянется бронь этой заявки; в журнале — свои брони. Правила проверяются как при нажатии:
+// красное нарушение — бронь возвращается на место с объяснением.
+let jDrag = null, jDragged = false;
+function jDropTarget(e, d) {
+  const col = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList?.contains("j-col"));
+  const min = Math.round((d.start + (e.clientY - d.y) / J_PX) / 30) * 30;
+  return { col, room: col?.dataset.room, time: fromMin(Math.max(J_OPEN, Math.min(J_CLOSE - d.len, min))) };
+}
+// сдвинуть выбор брони: комнату from заменить на to, время — для всех комнат брони
+function moveSel(sel, from, to, time) {
+  if (to !== from) {
+    if (sel.rooms.includes(to)) return "В этой комнате уже стоит эта же бронь";
+    sel.rooms = (state.meta.rooms || []).filter((r) => r === to || (r !== from && sel.rooms.includes(r)));
+    if (sel.rh[from]) { sel.rh[to] = sel.rh[from]; delete sel.rh[from]; }
+    if (sel.pk[from]) { sel.pk[to] = sel.pk[from]; delete sel.pk[from]; }
+  }
+  sel.time = time;
+  return "";
+}
+async function moveOwnBooking(id, from, to, time) {
+  const lead = (await api(`/api/leads/${id}`)).lead, sel = pickFromLead(lead);
+  if (!sel) return renderJournalDay();
+  const err = moveSel(sel, from, to, time);
+  if (err) { toast(err); return renderJournalDay(); }
+  const rh = Object.fromEntries(sel.rooms.map((r) => [r, sel.rh[r] || 3])), room = sel.rooms.join(MULTI_SEP);
+  const { warnings } = await api(`/api/bookings/check?date=${sel.date}&room=${encodeURIComponent(room)}&time=${sel.time}&hours=${encodeURIComponent(hoursParam(rh))}&exclude_id=${id}`);
+  const red = warnings.filter((w) => w.level === "red");
+  if (red.length) { toast("Не перенесено: " + red.map((w) => w.text).join("; ")); return renderJournalDay(); }
+  const r = await api(`/api/leads/${id}`, { method: "PATCH", body: { booking_date: sel.date, booking_time: sel.time, booking_room: room,
+    booking_hours: Math.max(...Object.values(rh)), booking_room_hours: rh, booking_room_packages: Object.fromEntries(sel.rooms.filter((x) => sel.pk[x]).map((x) => [x, sel.pk[x]])) } });
+  if (typeof updateRow === "function") updateRow(r.lead);
+  toast(`Бронь перенесена: ${sel.rooms.join(", ")}, ${sel.time}` + (warnings.length ? ". " + warnings.map((w) => w.text).join("; ") : ""));
+  renderJournal();
+}
+$("#j-grid").addEventListener("pointerdown", (e) => {
+  const blk = e.target.closest(".j-b");
+  if (!blk || e.button !== 0 || e.target.closest("button, .j-pkgpop") || !blk.dataset.start) return;
+  const mine = !!journal.pick && blk.classList.contains("mine");
+  if (journal.pick ? !mine : !blk.dataset.own) return;
+  jDrag = { blk, mine, x: e.clientX, y: e.clientY, room: blk.closest(".j-col").dataset.room, start: toMin(blk.dataset.start), len: +blk.dataset.len, on: false };
+});
+window.addEventListener("pointermove", (e) => {
+  const d = jDrag;
+  if (!d) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.on && Math.hypot(dx, dy) < 6) return;
+  if (!d.on) { d.on = true; d.blk.classList.add("dragging"); }
+  e.preventDefault();
+  d.blk.style.transform = `translate(${dx}px, ${dy}px)`;
+  const t = jDropTarget(e, d);
+  $$("#j-grid .j-col").forEach((c) => c.classList.toggle("drop", c === t.col));
+  d.blk.dataset.to = t.col ? `${t.room}, ${t.time}` : "";
+});
+window.addEventListener("pointerup", (e) => {
+  const d = jDrag;
+  jDrag = null;
+  if (!d || !d.on) return;
+  jDragged = true; setTimeout(() => { jDragged = false; }, 0);
+  const t = jDropTarget(e, d);
+  $$("#j-grid .j-col.drop").forEach((c) => c.classList.remove("drop"));
+  d.blk.classList.remove("dragging"); d.blk.style.transform = "";
+  if (!t.col || (t.room === d.room && toMin(t.time) === d.start)) return;
+  if (d.mine) {
+    const err = moveSel(journal.pick.sel, d.room, t.room, t.time);
+    if (err) return pickWarn(err);
+    return pickSave();
+  }
+  moveOwnBooking(+d.blk.dataset.id, d.room, t.room, t.time).catch((err) => { toast(err.message); renderJournalDay(); });
 });
 
 // Дата брони из карточки: журнал записи поверх карточки. Каждое нажатие сохраняется сразу, кнопки «Готово» нет:
@@ -1775,7 +1847,6 @@ async function pickSave() {
   try {
     if (!sel) {                                   // убрали последнюю комнату — снять бронь (уходит в «Удалённые»)
       if (!p.lead.booking_date) { p.saved = true; return; }
-      if (!isStaff()) { toast("Снять бронь может администратор. При статусе «отказ» или «нецелевой» она снимется сама."); p.sel = pickFromLead(p.lead); return; }
       const r = await api(`/api/leads/${p.leadId}/booking/delete`, { method: "POST" });
       p.lead = r.lead; p.saved = true; p.warnings = []; p.onSaved(r.lead);
       toast("Бронь снята — её можно вернуть из «Удалённых» в журнале");
@@ -1821,7 +1892,7 @@ function pickPreview(room, key, j, y) {
     l.prepaid_amount ? `Предоплата ${(+l.prepaid_amount).toLocaleString("ru-RU")} ₽` : "", l.manager && esc(l.manager)]
     .filter(Boolean).map((x) => `<div>${x}</div>`).join("");
   const cls = !p.saved ? "draft" : paid ? "paid" : l.hold?.expired ? "unpaid expired" : "unpaid hold";
-  return `<div class="j-b own mine ${cls}" style="top:${y(s0)}px;height:${len * J_PX - 2}px">
+  return `<div class="j-b own mine ${cls}" data-start="${sel.time}" data-len="${len}" style="top:${y(s0)}px;height:${len * J_PX - 2}px">
       <div class="j-h">${sel.time} – ${fromMin(s0 + len)}${sel.rooms.length > 1 ? ` · ${sel.rooms.length} комн.` : ""}<span class="j-hr">${paid ? "✓ " : ""}${hrs} ч<span class="j-acts">${hrs % 3 ? '<button type="button" data-act="minus1" title="Убрать час продления">−1 ч</button>' : ""}${hrs >= 6 ? '<button type="button" data-act="minus" title="Убрать пакет (3 часа)">−3 ч</button>' : ""}<button type="button" data-act="plus1" title="Продлить на час, +5 000 ₽">+1 ч</button><button type="button" data-act="plus" title="Ещё пакет (3 часа)">+3 ч</button><button type="button" data-act="del" title="Убрать эту комнату">✕</button></span></span></div>
 ${!paid ? holdBadge(l.hold) : ""}
       <button type="button" class="j-pkg ${sel.pk[room] ? "" : "none"}" data-act="askpkg">${sel.pk[room] ? "Пакет «" + esc(sel.pk[room]) + "»" : "Выбрать пакет"} ▾</button>${info}

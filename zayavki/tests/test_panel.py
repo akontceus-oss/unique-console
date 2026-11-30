@@ -344,9 +344,14 @@ def test_delete_and_restore_booking(env):
     # чужой менеджер не видит и не удаляет
     c.post("/api/users", json={"login": "lena2", "name": "Лена", "role": "manager", "password": "pass123"})
     lena = login(env, "lena2", "pass123")
-    assert lena.get("/api/bookings/deleted").status_code == 403 and lena.post(f"/api/leads/{a}/booking/delete").status_code == 403
-    # менеджер не удаляет брони, даже свои — только администратор и владелец
-    assert login(env, "olga2", "pass123").post(f"/api/leads/{a}/booking/delete").status_code == 403
+    assert lena.get("/api/bookings/deleted").json() == [] and lena.post(f"/api/leads/{b}/booking/delete").status_code == 404
+    # банкетный менеджер снимает и возвращает бронь своей заявки
+    ol = login(env, "olga2", "pass123")
+    r = ol.post(f"/api/leads/{a}/booking/delete")
+    assert r.status_code == 200 and r.json()["lead"]["booking_date"] is None
+    mine = [x for x in ol.get("/api/bookings/deleted").json() if x["lead_id"] == a]
+    assert len(mine) == 1
+    assert ol.post(f"/api/bookings/deleted/{mine[0]['event_id']}/restore").json()["lead"]["booking_time"] == "11:00"
 
 
 def test_waiting_leads_carry_to_managers_next_shift(env):

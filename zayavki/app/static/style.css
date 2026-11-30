@@ -1373,3 +1373,11 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
   #l-body .status-bar > .seg-wrap:last-of-type .seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .prev-note a { color: var(--brand, #5b4be8); font-weight: 600; text-decoration: none; display: inline-block; margin-top: 4px; }
+/* журнал: бронь можно взять и перетащить — вверх-вниз время, вправо-влево комната */
+.j-b.mine, .j-b[data-own="1"] { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.j-b.dragging { cursor: grabbing; z-index: 20; opacity: .9; box-shadow: 0 12px 30px rgba(0,0,0,.25); transition: none; }
+.j-b.dragging[data-to]:not([data-to=""])::after { content: "→ " attr(data-to); position: absolute; top: 6px; right: 8px; background: #1d1d1f; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.j-col.drop { background: rgba(47,125,225,.07); }
+/* подсказки сетки «+ 14:30»: суббота и воскресенье — красные, будни — серые */
+.j-ghost.we { border-color: #c0264b; color: #c0264b; }
+.j-ghost.we:hover { background: #c0264b; border-color: #c0264b; color: #fff; }

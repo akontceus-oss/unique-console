@@ -182,9 +182,17 @@ def check(bookings: list[Booking], day: date, room: str, start: int, minutes: in
         nxt = min((b for b in same if b.start >= end), key=lambda b: b.start, default=None)
         before = (prev.end + ROOM_GAP) if prev else OPEN
         after = (nxt.start - ROOM_GAP) if nxt else CLOSE
-        for a, b in ((before, start), (end, after)):
+        for a, b, early in ((before, start, True), (end, after, False)):
             if ROOM_GAP <= b - a < PARTY + ROOM_GAP:
-                yellow(f"Останется {b - a} мин свободного времени ({hm(a)}–{hm(b)}): ещё один праздник туда не влезет")
+                # понятным языком: где окно, почему пропадёт и как его не потерять; это подсказка, не запрет
+                if early:
+                    where = f"с открытия в {hm(a)} до начала праздника в {hm(b)}" if not prev else f"между прошлым праздником и этим, с {hm(a)} до {hm(b)},"
+                else:
+                    where = f"после праздника, с {hm(a)} до {hm(b)}," if nxt else f"после праздника, с {hm(a)} до закрытия в {hm(b)},"
+                move = hm(a if early else start + (b - a))
+                yellow(f"{room}: {where} останется {b - a} мин. Ещё один праздник туда не поместится "
+                       f"(нужно 3 ч и час перерыва), и это время пропадёт. Если клиенту удобно, начните в {move}. "
+                       f"Если нет — можно оставить так")
     return warn
 
 
@@ -204,13 +212,16 @@ SLOT_TIMES = range(OPEN, CLOSE - PARTY + 1, 30)
 
 
 def slots(bookings: list[Booking], day: date, room: str, minutes: int = PARTY) -> list[dict]:
-    """Все старты с шагом 30 мин для комнаты: уровень предупреждения и входит ли время в сетку выходного."""
+    """Все старты с шагом 30 мин для комнаты: уровень предупреждения, входит ли время в сетку выходного (grid)
+    и показывать ли его подсказкой «+ 14:30» в журнале (hint — в любой день)."""
     weekend = day.weekday() in WEEKEND
     out = []
     for t in range(OPEN, CLOSE - minutes + 1, 30):
         w = check(bookings, day, room, t, minutes)
         level = "red" if any(x["level"] == "red" for x in w) else ("yellow" if w else None)
-        out.append({"time": hm(t), "level": level, "grid": weekend and _offset(t) is not None and level is None})
+        fits = _offset(t) is not None and level is None
+        # grid — сетка выходного (правила и подсказки в карточке); hint — те же времена подсказкой в журнале каждый день
+        out.append({"time": hm(t), "level": level, "grid": weekend and fits, "hint": fits})
     return out
 
 
