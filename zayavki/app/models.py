@@ -252,6 +252,7 @@ class Lead(Base):
     adults: Mapped[str] = mapped_column(String(16), default="")
     package: Mapped[str] = mapped_column(String(64), default="")
     next_contact_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    excursion_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)   # когда экскурсия (+10 минут катания)
     manager_comment: Mapped[str] = mapped_column(Text, default="")
     review: Mapped[str] = mapped_column(Text, default="")
 

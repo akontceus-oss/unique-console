@@ -1403,3 +1403,14 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 .dp-quick button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; color: var(--text); }
 .dp-quick button:hover { background: var(--day, #f1f1ee); }
 .dates.nc + .dp-foot [data-clear] { display: inline-flex; }
+/* ползунок времени — по часам, с подписями каждого часа */
+.dp-tscale span { width: 0; display: flex; justify-content: center; font-variant-numeric: tabular-nums; }
+.dp-tscale { padding: 0 9px; font-size: 10.5px; }
+/* дата и время экскурсии — под переключателем, обязательное */
+.exc-when { margin-top: 10px; }
+.exc-when .f-cap { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.exc-when .dates-field { width: 100%; text-align: left; min-height: 44px; border-radius: 12px; }
+.exc-when.need .dates-field { box-shadow: 0 0 0 2px #e5484d inset; }
+.exc-when.need .f-cap { color: #c4232d; font-weight: 600; }
+.exc-when.need .f-cap::after { content: " — обязательно"; }
+.exc-when .dates-field { background: #f5f5f2 !important; border: 0; padding: 0 14px; font-size: 15px; }

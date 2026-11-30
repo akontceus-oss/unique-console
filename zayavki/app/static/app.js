@@ -205,8 +205,8 @@ function ncText(v) {
   const word = d === isoDay(now) ? "Сегодня" : d === isoDay(tm) ? "Завтра" : WEEKDAYS_SHORT[parseISO(d).getDay()];
   return `${word}, ${fmtDate(d).slice(0, 5)} · <b>${v.slice(11, 16)}</b>`;
 }
-function contactPicker(v) {
-  return `<div class="dates nc" data-time="1" data-dates="${esc(v ? v.slice(0, 10) : "")}"><button type="button" class="dates-field">${ncText(v)}</button><input type="hidden" value="${esc(v)}"></div>`;
+function contactPicker(v, next) {
+  return `<div class="dates nc" data-time="1" data-next="${esc(next || "")}" data-dates="${esc(v ? v.slice(0, 10) : "")}"><button type="button" class="dates-field">${ncText(v)}</button><input type="hidden" value="${esc(v)}"></div>`;
 }
 function pickedDates(root) {
   const box = root.matches?.(".dates") ? root : root.querySelector(".dates");
@@ -229,7 +229,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && datesPop
 function openDatesPop(box, onClose) {
   closeDatesPop();
   const timed = !!box.dataset.time, hid = box.querySelector("input[type=hidden]");
-  let tmin = timed && hid.value ? toMin(hid.value.slice(11, 16)) : 900;   // по умолчанию 15:00
+  let tmin = timed && hid.value ? Math.round(toMin(hid.value.slice(11, 16)) / 60) * 60 : 900;   // по умолчанию 15:00, шаг — час
   const sel = new Set(pickedDates(box));
   const first = [...sel].sort()[0];
   const base = first ? new Date(first + "T12:00") : serverNow();
@@ -263,8 +263,11 @@ function openDatesPop(box, onClose) {
     el.innerHTML = `<div class="dp-head"><button type="button" data-nav="-1">‹</button><b>${MONTHS[cur.getMonth()]} ${cur.getFullYear()}</b><button type="button" data-nav="1">›</button></div>
       <div class="dp-grid">${["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((x) => `<span>${x}</span>`).join("")}${cells}</div>
       ${timed ? `<div class="dp-time"><div class="dp-tlab"><span>Время</span><b>${fromMin(tmin)}</b></div>
-        <input type="range" min="${J_OPEN}" max="${J_CLOSE}" step="30" value="${tmin}"><div class="dp-tscale"><span>10:00</span><span>16:00</span><span>22:00</span></div>
-        <div class="dp-quick">${[["Сегодня", 0], ["Завтра", 1], ["Через 2 дня", 2], ["Через неделю", 7]].map(([t, n]) => `<button type="button" data-plus="${n}">${t}</button>`).join("")}</div></div>`
+        <input type="range" min="${J_OPEN}" max="${J_CLOSE}" step="60" value="${tmin}" list="dp-hours">
+        <datalist id="dp-hours">${Array.from({ length: 13 }, (_, i) => `<option value="${J_OPEN + i * 60}"></option>`).join("")}</datalist>
+        <div class="dp-tscale">${Array.from({ length: 13 }, (_, i) => `<span>${10 + i}</span>`).join("")}</div>
+        <div class="dp-quick"><button type="button" data-plus="0">Сегодня</button><button type="button" data-plus="1">Завтра</button>${box.dataset.next
+          ? `<button type="button" data-day="${box.dataset.next}">Следующая смена · ${WEEKDAYS_SHORT[parseISO(box.dataset.next).getDay()]} ${fmtDate(box.dataset.next).slice(0, 5)}</button>` : ""}</div></div>`
         : `<div class="dp-sel">${esc(fmtDateList([...sel])) || "Нажимайте на дни, можно несколько"}</div>`}
       <div class="dp-foot"><button type="button" class="btn small ghost" data-clear>Очистить</button><button type="button" class="btn small primary" data-done>Готово</button></div>`;
   };
@@ -286,6 +289,7 @@ function openDatesPop(box, onClose) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.nav) { cur.setMonth(cur.getMonth() + +b.dataset.nav); draw(); place(); return; }
+    if (b.dataset.day) { sel.clear(); sel.add(b.dataset.day); sync(); draw(); return; }
     if (b.dataset.plus) { const d = serverNow(); d.setDate(d.getDate() + +b.dataset.plus); sel.clear(); sel.add(isoDay(d)); sync(); draw(); return; }
     if (b.dataset.d && timed) { const was = sel.has(b.dataset.d); sel.clear(); if (!was) sel.add(b.dataset.d); sync(); draw(); return; }
     if (b.dataset.d) { sel.has(b.dataset.d) ? sel.delete(b.dataset.d) : sel.add(b.dataset.d); sync(); draw(); return; }
@@ -681,7 +685,7 @@ async function openLead(id) {
     // число из вертикального списка; пока не выбрано — поле пустое (список при открытии встаёт на 7)
     else if (type === "pick") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="pick-btn ${v ? "" : "def"}" data-def="${PICK_DEFAULT}">${esc(v)}</button>`;
     else if (type === "bookdate") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="book-btn" id="l-bookdate"></button>`;
-    else if (type === "datetime") input = contactPicker(v ? v.slice(0, 16) : "");
+    else if (type === "datetime") input = contactPicker(v ? v.slice(0, 16) : "", data.next_shift);
     else if (type === "source") input = sourceSelect(v);
     else if (type === "status") input = sel(m.statuses, v).replace("<select>", `<select class="st-select ${STATUS_CLASS[v] || ""}">`);
     else if (type === "statuses") {
@@ -730,7 +734,8 @@ async function openLead(id) {
     ${l.merged_count ? `<div class="note merged-note">⧉ В эту заявку объединены ${l.merged_count + 1} заявки клиента за сутки — подробности в комментарии администратора и в истории.</div>` : ""}
     <div class="card-top">
       <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
-        <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label></div>
+        <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label>
+        <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "", data.next_shift)}</div></div>
       ${field(["status", "Статус", "statuses"])}
       <div class="${l.status === "отказ" ? "" : "hidden"}" id="l-refusal">${field(["refusal_reason", "Причина отказа", "reason"])}</div></div>
     <section class="card-main">
@@ -909,7 +914,12 @@ async function openLead(id) {
   // удаление заявки (тестовой, дубля): первое нажатие спрашивает, второе удаляет; вернуть — фильтр «Удалённые заявки»
   const pv = $("#l-prev");
   if (pv) pv.onclick = (e) => { e.preventDefault(); openLead(+pv.dataset.id); };
+  // экскурсия включена — появляется обязательное «Дата и время экскурсии», окно выбора открывается сразу
+  const excWhen = $("#l-body .exc-when");
+  excWhen.addEventListener("change", () => excWhen.classList.toggle("need", !excWhen.querySelector("input[type=hidden]").value));
   $("#l-exc").onchange = async (e) => {
+    excWhen.classList.toggle("hidden", !e.target.checked);
+    if (e.target.checked && !excWhen.querySelector("input[type=hidden]").value) setTimeout(() => openDatesPop(excWhen.querySelector(".dates")), 0);
     const tags = (l.tags || []).filter((t) => t !== "экскурсия").concat(e.target.checked ? ["экскурсия"] : []);
     try { const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { tags: tags.join(",") } }); Object.assign(l, r.lead); updateRow(r.lead); $("#l-saved").textContent = "✓ Сохранено"; }
     catch (err) { $("#l-err").textContent = "Не сохранилось: " + err.message; }
