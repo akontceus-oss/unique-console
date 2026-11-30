@@ -1090,3 +1090,22 @@ def test_refusal_and_nontarget_reasons(env):
     assert r["refusal_reason"] == "спам, номер не работает"
     r = c.patch(f"/api/leads/{lid}", json={"status": "думает"}).json()["lead"]
     assert r["refusal_reason"] == "" and r["refusal_note"] == ""
+
+
+def test_manual_lead_telegram(env, monkeypatch):
+    """Заявку завели вручную — сообщение в чат; ползунок в «Настройках» выключает; повтор (слияние) и сайт — без сообщения."""
+    from app import tg_booking
+    sent = []
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "_bg", lambda text: sent.append(text))
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    olga = make_manager(c, "olga11", "Лиана")
+    c.post("/api/leads", json={"phone": "+79629311670", "name": "Марина", "manager_id": olga, "admin_comment": "ДР 12 декабря, 9 детей"})
+    assert len(sent) == 1 and "добавлена вручную" in sent[0] and "Марина" in sent[0] and "Лиана" in sent[0] and "9 детей" in sent[0]
+    c.post("/api/leads", json={"phone": "+79629311670", "name": "Марина"})              # тот же клиент — слияние
+    assert len(sent) == 1
+    c.put("/api/settings", json={"tg_manual": False})
+    c.post("/api/leads", json={"phone": "+79629311671", "name": "Ирина", "manager_id": olga})
+    assert len(sent) == 1

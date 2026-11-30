@@ -801,6 +801,8 @@ def register(app: FastAPI) -> None:
         lead.employee_id = emp.id if emp else None
         if has_excursion(_str(body.get("admin_comment"))):
             add_tag(lead, EXCURSION_TAG)
+        s.flush()
+        tg_booking.manual(lead, user, emp)
         tg_booking.sync(lead)
         return {"lead": lead_out(lead, at), "assignment": res}
 

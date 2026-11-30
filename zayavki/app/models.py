@@ -191,6 +191,7 @@ class Setting(Base):
 SETTINGS = {
     "tg_overdue": "Напоминания о непринятых заявках",
     "tg_bookings": "Брони в Telegram",
+    "tg_manual": "Заявки, добавленные вручную",
     "tg_schedule": "Напоминание о расписании по воскресеньям",
 }
 
