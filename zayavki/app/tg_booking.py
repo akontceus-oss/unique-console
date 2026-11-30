@@ -113,6 +113,42 @@ def send(lead_id: int, text: str | None, old_id: int | None = None, old_text: st
     threading.Thread(target=_post, args=(lead_id, text, old_id, old_text, cancel), daemon=True).start()
 
 
+def _bg(text: str) -> None:
+    try:
+        _api("sendMessage", text=text, parse_mode="HTML", disable_web_page_preview="true")
+    except Exception as e:                          # Telegram недоступен — не мешаем работе панели
+        log.warning("Telegram: заявка не отправлена: %s", type(e).__name__)
+
+
+def manual_text(lead: Lead, author, employee=None) -> str:
+    """Сообщение о заявке, которую завели вручную в панели."""
+    from .tg_alerts import mention
+    who = escape(author.name) + (f" (со слов: {escape(employee.name)})" if employee else "")
+    rows = ["📝 <b>Новая заявка — добавлена вручную</b>",
+            " · ".join(x for x in (f"№{lead.id}", format_phone(lead.phone_norm) or escape(lead.phone or ""), escape(lead.name or "")) if x),
+            f"Добавил(а): {who}",
+            f"Менеджер: {mention(lead.manager) if lead.manager else '—'}"]
+    if lead.source:
+        rows.append(f"Канал: {escape(lead.source.name)}")
+    if lead.holiday_date:
+        rows.append(f"Дата праздника: {_day(lead.holiday_date)}")
+    if (lead.admin_comment or "").strip():
+        c = lead.admin_comment.strip()
+        rows.append(f"Комментарий: {escape(c[:300] + ('…' if len(c) > 300 else ''))}")
+    return "\n".join(rows)
+
+
+def manual(lead: Lead, author, employee=None) -> None:
+    """Заявку добавили вручную — сообщение в чат (ползунок «Заявки, добавленные вручную» в «Настройках»)."""
+    if not os.environ.get("ZAYAVKI_TG_BOT_TOKEN") or not os.environ.get("ZAYAVKI_TG_BOOKING_CHAT"):
+        return
+    from .models import setting_on
+    s = object_session(lead)
+    if s is not None and not setting_on(s, "tg_manual"):
+        return
+    threading.Thread(target=_bg, args=(manual_text(lead, author, employee),), daemon=True).start()
+
+
 def sync(lead: Lead) -> None:
     """Вызывать после любых изменений заявки. В чате на каждую бронь одно живое сообщение:
     новая бронь — сообщение; изменили — старое удаляется, приходит «Бронь изменена»;
