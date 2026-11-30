@@ -1449,3 +1449,8 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 #l-refusal .refusal-note input { width: 100%; }
 #l-refusal .refusal-note.need input { border-color: #e8232f; background: #fff6f6; }
 #l-refusal .refusal-note.need .f-cap { color: #c4161f; }
+
+/* оплаченная бронь — всегда зелёная: в «Нужно действие», пока не дозаполнена, и в «Закрыты» */
+.b-board .b-card.b-paid, .b-act .b-card.b-paid, .b-card.b-paid { background: #e3f5ea !important; border-left-color: #8fd3a8 !important; }
+.b-strip.b-paid { background: #e3f5ea; }
+.b-missing { font-size: 12.5px; color: #1f6b3d; font-weight: 600; }
