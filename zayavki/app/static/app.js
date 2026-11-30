@@ -1743,10 +1743,24 @@ $("#j-grid").addEventListener("click", (e) => {
 // В окне выбора брони тянется бронь этой заявки; в журнале — свои брони. Правила проверяются как при нажатии:
 // красное нарушение — бронь возвращается на место с объяснением.
 let jDrag = null, jDragged = false;
+// Перетаскивание брони «по сетке», как в календарях-CRM:
+// по вертикали — шаг 30 минут (блок прыгает по получасам, а не плывёт);
+// по горизонтали — остаётся в своей комнате, пока палец/мышь не зайдёт в соседнюю колонку дальше чем на треть её ширины
+// (небольшой сдвиг вбок ничего не меняет), тогда блок прилипает к соседней комнате.
+const J_SWITCH = 0.33;
 function jDropTarget(e, d) {
-  const col = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList?.contains("j-col"));
-  const min = Math.round((d.start + (e.clientY - d.y) / J_PX) / 30) * 30;
-  return { col, room: col?.dataset.room, time: fromMin(Math.max(J_OPEN, Math.min(J_CLOSE - d.len, min))) };
+  const cur = d.cols[d.ci], x = e.clientX;
+  let ci = d.ci;
+  d.cols.forEach((r, i) => {
+    if (i === d.ci) return;
+    const into = i > d.ci ? (x - r.left) / r.width : (r.right - x) / r.width;   // насколько зашли в колонку
+    if (x >= r.left && x <= r.right && into >= J_SWITCH) ci = i;
+  });
+  if (x < d.cols[0].left || x > d.cols[d.cols.length - 1].right) ci = x < cur.left ? 0 : d.cols.length - 1;
+  const steps = Math.round((e.clientY - d.y) / J_PX / 30);
+  const min = Math.max(J_OPEN, Math.min(J_CLOSE - d.len, d.start + steps * 30));
+  const col = d.colEls[ci];
+  return { col, ci, room: col?.dataset.room, time: fromMin(min), dx: d.cols[ci].left - cur.left, dy: (min - d.start) * J_PX };
 }
 // сдвинуть выбор брони: комнату from заменить на to, время — для всех комнат брони
 function moveSel(sel, from, to, time) {
@@ -1779,7 +1793,9 @@ $("#j-grid").addEventListener("pointerdown", (e) => {
   if (!blk || e.button !== 0 || e.target.closest("button, .j-pkgpop") || !blk.dataset.start) return;
   const mine = !!journal.pick && blk.classList.contains("mine");
   if (journal.pick ? !mine : !blk.dataset.own) return;
-  jDrag = { blk, mine, x: e.clientX, y: e.clientY, room: blk.closest(".j-col").dataset.room, start: toMin(blk.dataset.start), len: +blk.dataset.len, on: false };
+  const colEls = $$("#j-grid .j-col"), ci = colEls.indexOf(blk.closest(".j-col"));
+  jDrag = { blk, mine, x: e.clientX, y: e.clientY, room: blk.closest(".j-col").dataset.room, start: toMin(blk.dataset.start), len: +blk.dataset.len, on: false,
+    colEls, ci, cols: colEls.map((c) => c.getBoundingClientRect()) };
 });
 window.addEventListener("pointermove", (e) => {
   const d = jDrag;
@@ -1788,8 +1804,8 @@ window.addEventListener("pointermove", (e) => {
   if (!d.on && Math.hypot(dx, dy) < 6) return;
   if (!d.on) { d.on = true; d.blk.classList.add("dragging"); }
   e.preventDefault();
-  d.blk.style.transform = `translate(${dx}px, ${dy}px)`;
   const t = jDropTarget(e, d);
+  d.blk.style.transform = `translate(${t.dx}px, ${t.dy}px)`;      // блок стоит ровно в клетке сетки
   $$("#j-grid .j-col").forEach((c) => c.classList.toggle("drop", c === t.col));
   d.blk.dataset.to = t.col ? `${t.room}, ${t.time}` : "";
 });
