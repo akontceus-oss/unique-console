@@ -47,9 +47,25 @@ def lead_flag(lead: Lead, at: datetime) -> str | None:
     return None
 
 
+# что должно быть заполнено у оплаченной брони, чтобы она ушла в «Закрыты» (Андрей, 30.11.2026)
+BOOKING_REQUIRED = (("name", "имя"), ("source_id", "канал"), ("child_age", "возраст"), ("kids", "участники"),
+                    ("adults", "сопровождающие"), ("booking_date", "дата"), ("booking_time", "время"),
+                    ("booking_room", "комната"), ("package", "пакет"), ("booking_show", "шоу"))
+
+
+def booking_missing(lead: Lead) -> list[str]:
+    """Чего не хватает оплаченной брони (пусто — бронь заполнена)."""
+    if lead.status != BOOKED_STATUS:
+        return []
+    return [t for k, t in BOOKING_REQUIRED if not getattr(lead, k)]
+
+
 def board_group(lead: Lead, at: datetime) -> str:
-    """Колонка доски заявок: new — новая, act — нужно действие, wait — отработана, ждём клиента, closed — бронь или отказ."""
-    if lead.status == BOOKED_STATUS or lead.status in CLOSED_STATUSES:
+    """Колонка доски заявок: new — новая, act — нужно действие, wait — отработана, ждём клиента, closed — бронь или отказ.
+    Оплаченная бронь, где заполнено не всё, — в «Нужно действие», пока не дозаполнят."""
+    if lead.status == BOOKED_STATUS:
+        return "act" if booking_missing(lead) else "closed"
+    if lead.status in CLOSED_STATUSES:
         return "closed"
     if lead.bumped_at and (lead.touched_at is None or lead.touched_at < lead.bumped_at):
         return "act"                                   # клиент написал ещё раз

@@ -18,7 +18,7 @@ from .db import get_session, init_engine
 from . import tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, prev_month
-from .flags import FLAG_ORDER, FLAGS, board_group, is_alert, is_stale, lead_flag
+from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, is_alert, is_stale, lead_flag
 from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, Setting, setting_on
 from .models import (
     BOOKING_TIMES,
@@ -29,7 +29,7 @@ from .models import (
     PACKAGES,
     PRICES,
     PREPAID_PRESETS,
-    REFUSAL_REASONS, NONTARGET_REASONS, REASON_STATUSES,
+    REFUSAL_REASONS, NONTARGET_REASONS, REASON_STATUSES, REASON_RENAMES,
     ROLES,
     MANAGER_ROLES,
     SCHEDULE_ROLES,
@@ -64,6 +64,8 @@ def create_app(database_url: str | None = None) -> FastAPI:
         seed_sources(s)
         for old, new in OLD_STATUS_RENAMES.items():          # «не дозвонились» → «не отвечает»
             s.execute(update(Lead).where(Lead.status == old).values(status=new))
+        for old, new in REASON_RENAMES.items():              # переименованные причины отказа
+            s.execute(update(Lead).where(Lead.refusal_reason == old).values(refusal_reason=new))
         tg_booking.mark_existing(s)
         backfill_booking_at(s)
         release_closed_bookings(s)
@@ -324,6 +326,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "moved_from": _user_name(lead, lead.moved_from_id) if lead.moved_at else None,
         "moved_at": d(lead.moved_at),
         "group": board_group(lead, at),
+        "booking_missing": booking_missing(lead),
         "last_action": {"at": d(lead.last_action_at), "kind": lead.last_action_kind, "result": lead.last_action_result}
                        if lead.last_action_at and lead.last_action_kind else None,
         "actions_count": lead.actions_count or 0,
@@ -831,7 +834,9 @@ def register(app: FastAPI) -> None:
         df, dt = parse_date(date_from), parse_date(date_to)
         lo = datetime.combine(df, datetime.min.time()) if df else datetime.min
         hi = datetime.combine(dt + timedelta(days=1), datetime.min.time()) if dt else datetime.max
-        query = select(Lead).where(or_(Lead.status.notin_(done), (Lead.created_at >= lo) & (Lead.created_at < hi)))
+        # оплаченные брони — все: недозаполненные висят в «Нужно действие» за любое время
+        query = select(Lead).where(or_(Lead.status.notin_(done), Lead.status == BOOKED_STATUS,
+                                       (Lead.created_at >= lo) & (Lead.created_at < hi)))
         query = query.where(Lead.status == status) if status else query.where(Lead.status != DELETED_STATUS)
         if user.role in MANAGER_ROLES:
             query = query.where(Lead.manager_id == user.id)

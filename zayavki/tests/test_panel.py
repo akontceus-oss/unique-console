@@ -1109,3 +1109,16 @@ def test_manual_lead_telegram(env, monkeypatch):
     c.put("/api/settings", json={"tg_manual": False})
     c.post("/api/leads", json={"phone": "+79629311671", "name": "Ирина", "manager_id": olga})
     assert len(sent) == 1
+
+
+def test_booked_incomplete_needs_action(env):
+    """Оплаченная бронь, где заполнено не всё, — в «Нужно действие»; заполнили всё — в «Закрыты»."""
+    c = login(env)
+    src = c.get("/api/meta").json()["sources"][0]["id"]
+    lid = c.post("/api/leads", json={"phone": "+79629311690", "name": "Ольга"}).json()["lead"]["id"]
+    r = c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000}).json()["lead"]
+    assert r["group"] == "act" and "дата" in r["booking_missing"] and "шоу" in r["booking_missing"]
+    assert any(x["id"] == lid and x["group"] == "act" for x in c.get("/api/board").json()["leads"])
+    r = c.patch(f"/api/leads/{lid}", json={"source_id": src, "child_age": "7", "kids": "9", "adults": "7", "booking_date": "2026-12-12",
+                                           "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт", "booking_show": "Игровой бум"}).json()["lead"]
+    assert r["group"] == "closed" and r["booking_missing"] == []
