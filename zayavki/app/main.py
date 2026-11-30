@@ -29,7 +29,7 @@ from .models import (
     PACKAGES,
     PRICES,
     PREPAID_PRESETS,
-    REFUSAL_REASONS, NONTARGET_REASONS, REASON_STATUSES,
+    REFUSAL_REASONS, NONTARGET_REASONS, REASON_STATUSES, REASON_RENAMES,
     ROLES,
     MANAGER_ROLES,
     SCHEDULE_ROLES,
@@ -64,6 +64,8 @@ def create_app(database_url: str | None = None) -> FastAPI:
         seed_sources(s)
         for old, new in OLD_STATUS_RENAMES.items():          # «не дозвонились» → «не отвечает»
             s.execute(update(Lead).where(Lead.status == old).values(status=new))
+        for old, new in REASON_RENAMES.items():              # переименованные причины отказа
+            s.execute(update(Lead).where(Lead.refusal_reason == old).values(refusal_reason=new))
         tg_booking.mark_existing(s)
         backfill_booking_at(s)
         release_closed_bookings(s)

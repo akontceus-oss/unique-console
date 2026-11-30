@@ -748,7 +748,7 @@ async function openLead(id) {
     <div class="card-top">
       ${field(["status", "Статус", "statuses"])}
       <div class="${REASON_ST.has(l.status) ? "" : "hidden"} ${l.status === "нецелевой лид" ? "nt" : ""}" id="l-refusal">${field(["refusal_reason", "Причина", "reason"])}
-        <label class="wide refusal-note ${l.refusal_note ? "" : "need"}" data-k="refusal_note" data-type="text"><span class="f-cap">Подробнее — обязательно</span><input type="text" value="${esc(l.refusal_note || "")}" placeholder="${l.status === "нецелевой лид" ? "Что именно: спам, чей номер, что искали" : "Куда ушли, что не устроило — словами клиента"}"></label></div>
+        </div>
       <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
         <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label>
         <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "")}</div></div>
@@ -927,8 +927,6 @@ async function openLead(id) {
           const box = rf.querySelector("[data-k=refusal_reason]");
           box.querySelector(".seg, .seg-group")?.remove();
           box.insertAdjacentHTML("beforeend", segTabs("l-reason", reasonList(st), ""));
-          rf.querySelector(".refusal-note input").placeholder = st === "нецелевой лид" ? "Что именно: спам, чей номер, что искали" : "Куда ушли, что не устроило — словами клиента";
-          if (!REASON_ST.has(st)) { rf.querySelector(".refusal-note input").value = ""; rf.querySelector(".refusal-note").classList.add("need"); }
         }
       }
       save();
@@ -939,8 +937,6 @@ async function openLead(id) {
   const pv = $("#l-prev");
   if (pv) pv.onclick = (e) => { e.preventDefault(); openLead(+pv.dataset.id); };
   // экскурсия включена — появляется обязательное «Дата и время экскурсии», окно выбора открывается сразу
-  const rNote = $("#l-body .refusal-note");
-  rNote?.addEventListener("input", () => rNote.classList.toggle("need", !rNote.querySelector("input").value.trim()));
   const excWhen = $("#l-body .exc-when");
   excWhen.addEventListener("change", () => excWhen.classList.toggle("need", !excWhen.querySelector("input[type=hidden]").value));
   $("#l-exc").onchange = async (e) => {
