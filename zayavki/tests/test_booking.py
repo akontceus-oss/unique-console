@@ -66,14 +66,10 @@ def test_weekend_chain_set_by_first_booking():
     assert levels(w) == ["yellow"] and "вне сетки" in w[0]["text"]
 
 
-def test_weekday_dead_window():
-    # бронь в 13:00 оставляет утром 3 часа (10:00–13:00): праздник с часом перерыва не влезет
-    w = check([], WED, "Монако", parse_hm("13:00"))
-    assert levels(w) == ["yellow"] and "с открытия в 10:00 до начала праздника в 13:00" in w[0]["text"] and "начните в 10:00" in w[0]["text"]
-    # 11:00 и 19:00 — между ними ровно место под праздник 15:00–18:00 с часом перерыва с обеих сторон
-    assert check([B("Монако", "11:00")], WED, "Монако", parse_hm("19:00")) == []
-    # 11:00 и 18:00 — праздник 15:00 уже не влезает
-    assert "yellow" in levels(check([B("Монако", "11:00")], WED, "Монако", parse_hm("18:00")))
+def test_weekday_free_time():
+    # будни: время свободное — пустой кусок до или после праздника не предупреждаем
+    assert check([], WED, "Монако", parse_hm("13:00")) == []
+    assert check([B("Монако", "11:00")], WED, "Монако", parse_hm("18:00")) == []
 
 
 def test_slots_mark_grid_and_busy():
