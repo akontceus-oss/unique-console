@@ -94,7 +94,7 @@ BOOKING_TIMES = [("Утро", ["10:00", "10:30", "11:00"]), ("Обед", ["14:00
 ROOMS = ["Монако", "Сингапур", "Барселона"]
 # шоу-программы как на сайте happy-birthday-msk.ru (src/data/site.ts). «ЧВК» — то же, что «Что в коробке?»
 SHOWS = ["Что в коробке?", "Шариковая дискотека", "Усатая вечеринка", "Игровой бум", "Мафия", "Тесла-шоу"]
-PREPAID_PRESETS = [5000, 10000]
+PREPAID_PRESETS = [5000]   # 10 000 убрали (Андрей, 30.11): иначе — своя сумма
 
 # Источники «Как узнали» из разбора чата Битрикс24. По ним консоль (pult.drozdgid.ru) считает
 # заявки и брони по источникам, когда у заявки нет UTM-метки и звонка через колтрекинг.
@@ -221,6 +221,8 @@ class Lead(Base):
     # перенесена с прошлой смены: от кого и когда
     moved_from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     moved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # бронь в карточке менялась, а в Telegram ещё не отправляли: уйдёт при закрытии карточки (или через 3 минуты)
+    tg_dirty_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     phone: Mapped[str] = mapped_column(String(32), default="")
     phone_norm: Mapped[str] = mapped_column(String(16), default="", index=True)
@@ -252,6 +254,7 @@ class Lead(Base):
     adults: Mapped[str] = mapped_column(String(16), default="")
     package: Mapped[str] = mapped_column(String(64), default="")
     next_contact_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    excursion_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)   # когда экскурсия (+10 минут катания)
     manager_comment: Mapped[str] = mapped_column(Text, default="")
     review: Mapped[str] = mapped_column(Text, default="")
 

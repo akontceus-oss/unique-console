@@ -164,6 +164,14 @@ def check_schedule(s, at: datetime, api=_api) -> None:
         log.warning("Telegram: напоминание о расписании не отправлено: %s", type(e).__name__)
 
 
+def flush_bookings(s, at: datetime) -> None:
+    """Брони, которые правили больше 3 минут назад и не отправили (карточку не закрыли), — в Telegram."""
+    from .tg_booking import sync
+    for lead in s.scalars(select(Lead).where(Lead.tg_dirty_at.is_not(None), Lead.tg_dirty_at <= at - timedelta(minutes=3))):
+        sync(lead)
+        lead.tg_dirty_at = None
+
+
 def _loop() -> None:
     from .db import session_scope
     while True:
@@ -172,6 +180,7 @@ def _loop() -> None:
                 at = now()
                 check_leads(s, at)
                 check_schedule(s, at)
+                flush_bookings(s, at)
         except Exception as e:
             log.warning("Напоминания: %s", type(e).__name__)
         time.sleep(60)

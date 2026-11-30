@@ -551,8 +551,11 @@ def test_booking_telegram_one_live_message(env, monkeypatch):
     olga = make_manager(c, "olga10", "Лиана")
     lid = c.post("/api/leads", json={"phone": "+79629311665", "name": "Константин", "manager_id": olga}).json()["lead"]["id"]
     c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "package": "Премиум"})
+    c.post(f"/api/leads/{lid}/tg-flush")
     assert sent == []                                                              # даты и комнаты ещё нет
     c.patch(f"/api/leads/{lid}", json={"booking_date": "2026-12-05", "booking_time": "14:30", "booking_room": "Барселона"})
+    assert sent == []                                                              # пока карточка открыта — не шлём
+    c.post(f"/api/leads/{lid}/tg-flush")                                           # закрыли карточку
     text = sent[-1][0]
     assert "🎉 Бронь" in text and "Менеджер: Лиана" in text and "Дата: 5 декабря" in text and "Время: 14:30–17:30" in text
     assert "Шоу: выбирают" in text and "Оплачено ✅ 5 000 ₽" in text and "Заказчик: Константин" in text and "Номер: +7 962 931-16-65" in text
@@ -561,8 +564,10 @@ def test_booking_telegram_one_live_message(env, monkeypatch):
     with session_scope() as s:                                                     # будто Telegram вернул id сообщения
         s.get(Lead, lid).booking_msg_id = 77
     c.patch(f"/api/leads/{lid}", json={"admin_comment": "просто комментарий", "name": "Костя"})
+    c.post(f"/api/leads/{lid}/tg-flush")
     assert len(sent) == 1                                                          # не бронь — молчим
     c.patch(f"/api/leads/{lid}", json={"booking_time": "16:00"})
+    c.post(f"/api/leads/{lid}/tg-flush")
     text, old_id, cancel = sent[-1]
     assert old_id == 77 and not cancel and "✏️ Бронь изменена" in text and "(было: 14:30–17:30)" in text
     c.post(f"/api/leads/{lid}/booking/delete")
@@ -715,8 +720,10 @@ def test_short_gap_goes_to_telegram(env, monkeypatch):
     b = c.post("/api/leads", json={"phone": "+79260002002"}).json()["lead"]["id"]
     c.patch(f"/api/leads/{b}", json={"booking_date": "2026-12-10", "booking_time": "13:30", "booking_room": "Монако",
                                      "status": "бронь оплачена", "prepaid_amount": 5000})
+    c.post(f"/api/leads/{b}/tg-flush")
     assert "Перерыв между праздниками: 30 мин (согласовано с Татьяной)" in sent[-1]
     c.patch(f"/api/leads/{a}", json={"status": "бронь оплачена", "prepaid_amount": 5000})
+    c.post(f"/api/leads/{a}/tg-flush")
     assert "Перерыв между праздниками" in sent[-1]                                 # и у соседней брони
 
 
@@ -1050,3 +1057,20 @@ def test_adult_fee_waiver_resets_when_adults_change(env):
     assert tag in c.patch(f"/api/leads/{lid}", json={"tags": tag}).json()["lead"]["tags"]
     assert tag in c.patch(f"/api/leads/{lid}", json={"kids": "8"}).json()["lead"]["tags"]     # другие поля метку не трогают
     assert tag not in c.patch(f"/api/leads/{lid}", json={"adults": "8"}).json()["lead"]["tags"]
+
+
+
+def test_prepaid_toggled_off_before_close_sends_nothing(env, monkeypatch):
+    """Поставили 5 000 и сразу сняли, не закрывая карточку, — в Telegram ничего не уходит."""
+    from app import tg_booking
+    sent = []
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "send", lambda *a, **kw: sent.append(a))
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79629310001", "name": "Тест"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"booking_date": "2026-12-12", "booking_time": "12:00", "booking_room": "Монако"})
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000})
+    c.patch(f"/api/leads/{lid}", json={"status": "думает", "prepaid_amount": ""})
+    c.post(f"/api/leads/{lid}/tg-flush")
+    assert sent == []

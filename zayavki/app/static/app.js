@@ -198,6 +198,20 @@ function fmtDates(l) {
 function datesPicker(list) {
   return `<div class="dates" data-dates="${esc(list.join(","))}"><button type="button" class="dates-field">${esc(fmtDateList(list)) || '<span class="muted">Выбрать даты</span>'}</button></div>`;
 }
+// «Следующий контакт»: выбор нажатием — календарь (один день) и ползунок времени 10:00–22:00 с шагом 30 минут
+function ncText(v) {
+  if (!v) return '<span class="muted">Выбрать дату и время</span>';
+  const d = v.slice(0, 10), now = serverNow(), tm = new Date(now); tm.setDate(tm.getDate() + 1);
+  const word = d === isoDay(now) ? "Сегодня" : d === isoDay(tm) ? "Завтра" : WEEKDAYS_SHORT[parseISO(d).getDay()];
+  return `${word}, ${fmtDate(d).slice(0, 5)} · <b>${v.slice(11, 16)}</b>`;
+}
+function contactPicker(v, next) {
+  return `<div class="dates nc" data-time="1" data-next="${esc(next || "")}" data-dates="${esc(v ? v.slice(0, 10) : "")}"><button type="button" class="dates-field">${ncText(v)}</button><input type="hidden" value="${esc(v)}"></div>`;
+}
+// одна дата без маски: пустое поле с календариком справа, выбор — нажатием
+function datePickOne(v) {
+  return `<div class="dates one" data-one="1" data-dates="${esc(v)}"><button type="button" class="dates-field"><span>${v ? fmtDate(v) : ""}</span>${CAL_ICON}</button><input type="hidden" value="${esc(v)}"></div>`;
+}
 function pickedDates(root) {
   const box = root.matches?.(".dates") ? root : root.querySelector(".dates");
   return box && box.dataset.dates ? box.dataset.dates.split(",") : [];
@@ -218,6 +232,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && datesPop
 
 function openDatesPop(box, onClose) {
   closeDatesPop();
+  const timed = !!box.dataset.time, one = !!box.dataset.one, hid = box.querySelector("input[type=hidden]");
+  let tmin = timed && hid.value ? Math.round(toMin(hid.value.slice(11, 16)) / 60) * 60 : 900;   // по умолчанию 15:00, шаг — час
   const sel = new Set(pickedDates(box));
   const first = [...sel].sort()[0];
   const base = first ? new Date(first + "T12:00") : serverNow();
@@ -229,6 +245,18 @@ function openDatesPop(box, onClose) {
   const sync = () => {
     const list = [...sel].sort();
     box.dataset.dates = list.join(",");
+    if (one) {
+      const v = list[0] || "";
+      if (hid.value !== v) { hid.value = v; hid.dispatchEvent(new Event("change", { bubbles: true })); }
+      box.querySelector(".dates-field span").textContent = v ? fmtDate(v) : "";
+      return;
+    }
+    if (timed) {
+      const v = list[0] ? `${list[0]}T${fromMin(tmin)}` : "";
+      if (hid.value !== v) { hid.value = v; hid.dispatchEvent(new Event("change", { bubbles: true })); }   // карточка сохранит сама
+      box.querySelector(".dates-field").innerHTML = ncText(v);
+      return;
+    }
     box.querySelector(".dates-field").innerHTML = esc(fmtDateList(list)) || '<span class="muted">Выбрать даты</span>';
   };
   const draw = () => {
@@ -244,7 +272,13 @@ function openDatesPop(box, onClose) {
     }
     el.innerHTML = `<div class="dp-head"><button type="button" data-nav="-1">‹</button><b>${MONTHS[cur.getMonth()]} ${cur.getFullYear()}</b><button type="button" data-nav="1">›</button></div>
       <div class="dp-grid">${["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((x) => `<span>${x}</span>`).join("")}${cells}</div>
-      <div class="dp-sel">${esc(fmtDateList([...sel])) || "Нажимайте на дни, можно несколько"}</div>
+      ${timed ? `<div class="dp-time"><div class="dp-tlab"><span>Время</span><b>${fromMin(tmin)}</b></div>
+        <input type="range" min="${J_OPEN}" max="${J_CLOSE}" step="60" value="${tmin}" list="dp-hours">
+        <datalist id="dp-hours">${Array.from({ length: 13 }, (_, i) => `<option value="${J_OPEN + i * 60}"></option>`).join("")}</datalist>
+        <div class="dp-tscale">${Array.from({ length: 13 }, (_, i) => `<span>${10 + i}</span>`).join("")}</div>
+        <div class="dp-quick"><button type="button" data-plus="0">Сегодня</button><button type="button" data-plus="1">Завтра</button>${box.dataset.next
+          ? `<button type="button" data-day="${box.dataset.next}">Следующая смена · ${WEEKDAYS_SHORT[parseISO(box.dataset.next).getDay()]} ${fmtDate(box.dataset.next).slice(0, 5)}</button>` : ""}</div></div>`
+        : one ? "" : `<div class="dp-sel">${esc(fmtDateList([...sel])) || "Нажимайте на дни, можно несколько"}</div>`}
       <div class="dp-foot"><button type="button" class="btn small ghost" data-clear>Очистить</button><button type="button" class="btn small primary" data-done>Готово</button></div>`;
   };
   const place = () => {
@@ -253,11 +287,22 @@ function openDatesPop(box, onClose) {
     el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
     el.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + "px";
   };
-  el.addEventListener("mousedown", (e) => e.preventDefault());
+  el.addEventListener("mousedown", (e) => { if (!e.target.matches("input[type=range]")) e.preventDefault(); });
+  el.addEventListener("input", (e) => {          // ползунок времени
+    if (!e.target.matches("input[type=range]")) return;
+    tmin = +e.target.value;
+    el.querySelector(".dp-tlab b").textContent = fromMin(tmin);
+    if (!sel.size) sel.add(isoDay(serverNow()));
+    sync();
+  });
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.nav) { cur.setMonth(cur.getMonth() + +b.dataset.nav); draw(); place(); return; }
+    if (b.dataset.day) { sel.clear(); sel.add(b.dataset.day); sync(); draw(); return; }
+    if (b.dataset.plus) { const d = serverNow(); d.setDate(d.getDate() + +b.dataset.plus); sel.clear(); sel.add(isoDay(d)); sync(); draw(); return; }
+    if (b.dataset.d && one) { const was = sel.has(b.dataset.d); sel.clear(); if (!was) sel.add(b.dataset.d); sync(); closeDatesPop(); return; }
+    if (b.dataset.d && timed) { const was = sel.has(b.dataset.d); sel.clear(); if (!was) sel.add(b.dataset.d); sync(); draw(); return; }
     if (b.dataset.d) { sel.has(b.dataset.d) ? sel.delete(b.dataset.d) : sel.add(b.dataset.d); sync(); draw(); return; }
     if ("clear" in b.dataset) { sel.clear(); sync(); draw(); return; }
     if ("done" in b.dataset) closeDatesPop();
@@ -651,7 +696,7 @@ async function openLead(id) {
     // число из вертикального списка; пока не выбрано — поле пустое (список при открытии встаёт на 7)
     else if (type === "pick") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="pick-btn ${v ? "" : "def"}" data-def="${PICK_DEFAULT}">${esc(v)}</button>`;
     else if (type === "bookdate") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="book-btn" id="l-bookdate"></button>`;
-    else if (type === "datetime") input = `<input type="datetime-local" value="${esc(v ? v.slice(0, 16) : "")}">`;
+    else if (type === "datetime") input = contactPicker(v ? v.slice(0, 16) : "", data.next_shift);
     else if (type === "source") input = sourceSelect(v);
     else if (type === "status") input = sel(m.statuses, v).replace("<select>", `<select class="st-select ${STATUS_CLASS[v] || ""}">`);
     else if (type === "statuses") {
@@ -662,8 +707,8 @@ async function openLead(id) {
       const pre = (m.prepaid_presets || []).map(String);
       const fmt = Object.fromEntries(pre.map((x) => [x, (+x).toLocaleString("ru-RU") + " ₽"]));
       const pv = l.prepaid_amount ?? "";
-      input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»"><span class="pb-cap">Предоплата</span>${segTabs("l-prepaid", pre, pv, fmt, { other: "другая", inline: true, placeholder: "сумма ₽", inputmode: "numeric" })}</div>
-        <label class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить"><input type="date" value="${esc(l.prepaid_at || "")}"><span class="pb-date-text">${l.prepaid_at ? fmtDate(l.prepaid_at).replace(/\.(\d{2})(\d{2})$/, ".$2") : "дата"}</span></label>
+      input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»">${segTabs("l-prepaid", pre, pv, fmt, { other: "сумма, ₽", inline: true, placeholder: "сумма, ₽", inputmode: "numeric" })}</div>
+        <div class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить">${datePickOne(l.prepaid_at || "")}</div>
         <span class="st-sep"></span>${segTabs("l-status", pos, pos.includes(v) ? v : "", STATUS_SHORT, o)}
         <span class="st-sep"></span>${segTabs("l-status", neg, neg.includes(v) ? v : "", STATUS_SHORT, o)}</div>`;
     }
@@ -699,10 +744,12 @@ async function openLead(id) {
     ${l.channel !== "manual" ? `<p class="muted small">${esc(siteLabel(l.channel))}${(state.meta.site_urls || {})[l.channel] ? " · " + esc(state.meta.site_urls[l.channel]) : ""}${utm ? " · " + utm : ""}</p>` : utm ? `<p class="muted small">${utm}</p>` : ""}
     ${l.merged_count ? `<div class="note merged-note">⧉ В эту заявку объединены ${l.merged_count + 1} заявки клиента за сутки — подробности в комментарии администратора и в истории.</div>` : ""}
     <div class="card-top">
-      <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
-        <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label></div>
       ${field(["status", "Статус", "statuses"])}
-      <div class="${l.status === "отказ" ? "" : "hidden"}" id="l-refusal">${field(["refusal_reason", "Причина отказа", "reason"])}</div></div>
+      <div class="${l.status === "отказ" ? "" : "hidden"}" id="l-refusal">${field(["refusal_reason", "Причина отказа", "reason"])}</div>
+      <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
+        <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label>
+        <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "", data.next_shift)}</div></div>
+</div>
     <section class="card-main">
       <div class="cm-row cm-3">${["name", "phone", "source_id"].map((k) => field(DETAIL[k])).join("")}</div>
       <div class="cm-row cm-people">${["child_age", "kids", "adults"].map((k) => field(DETAIL[k])).join("")}<div id="l-calc" class="calc"></div></div>
@@ -710,7 +757,7 @@ async function openLead(id) {
       ${field(DETAIL.booking_show)}
       <div id="l-bwarn"></div>
     </section>
-    <section class="card-more">${["holiday_dates", "next_contact_at", "source_text"].map((k) => field(DETAIL[k])).join("")}</section>
+    <section class="card-more">${["holiday_dates", "next_contact_at"].map((k) => field(DETAIL[k])).join("")}</section>
     <div class="form-grid">${["admin_comment", "manager_comment", "review"].map((k) => field(DETAIL[k])).join("")}</div>
     <p class="err" id="l-err"></p>
     <div class="actions"><span class="muted small" id="l-saved">Изменения сохраняются сами</span></div>
@@ -832,9 +879,9 @@ async function openLead(id) {
       }
       bookBtn(); calcRender(l);
       refreshCountersSoon();
-      if ("prepaid_at" in body) {
-        const d = $("#l-body [data-k=prepaid_at] input"); if (d) d.value = r.lead.prepaid_at || "";
-        const tx = $("#l-body .pb-date-text"); if (tx) tx.textContent = r.lead.prepaid_at ? fmtDate(r.lead.prepaid_at).replace(/\.(\d{2})(\d{2})$/, ".$2") : "дата";
+      if ("prepaid_at" in body) {        // дату предоплаты ставит сервер — показываем её в поле
+        const box = $("#l-body [data-k=prepaid_at] .dates"), v = r.lead.prepaid_at || "";
+        if (box) { box.dataset.dates = v; box.querySelector("input").value = v; box.querySelector(".dates-field span").textContent = v ? fmtDate(v) : ""; }
       }
       $("#l-saved").textContent = "✓ Сохранено";
       $("#l-err").textContent = "";
@@ -879,7 +926,12 @@ async function openLead(id) {
   // удаление заявки (тестовой, дубля): первое нажатие спрашивает, второе удаляет; вернуть — фильтр «Удалённые заявки»
   const pv = $("#l-prev");
   if (pv) pv.onclick = (e) => { e.preventDefault(); openLead(+pv.dataset.id); };
+  // экскурсия включена — появляется обязательное «Дата и время экскурсии», окно выбора открывается сразу
+  const excWhen = $("#l-body .exc-when");
+  excWhen.addEventListener("change", () => excWhen.classList.toggle("need", !excWhen.querySelector("input[type=hidden]").value));
   $("#l-exc").onchange = async (e) => {
+    excWhen.classList.toggle("hidden", !e.target.checked);
+    if (e.target.checked && !excWhen.querySelector("input[type=hidden]").value) setTimeout(() => openDatesPop(excWhen.querySelector(".dates")), 0);
     const tags = (l.tags || []).filter((t) => t !== "экскурсия").concat(e.target.checked ? ["экскурсия"] : []);
     try { const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { tags: tags.join(",") } }); Object.assign(l, r.lead); updateRow(r.lead); $("#l-saved").textContent = "✓ Сохранено"; }
     catch (err) { $("#l-err").textContent = "Не сохранилось: " + err.message; }
@@ -1785,6 +1837,7 @@ async function moveOwnBooking(id, from, to, time) {
   const r = await api(`/api/leads/${id}`, { method: "PATCH", body: { booking_date: sel.date, booking_time: sel.time, booking_room: room,
     booking_hours: Math.max(...Object.values(rh)), booking_room_hours: rh, booking_room_packages: Object.fromEntries(sel.rooms.filter((x) => sel.pk[x]).map((x) => [x, sel.pk[x]])) } });
   if (typeof updateRow === "function") updateRow(r.lead);
+  api(`/api/leads/${id}/tg-flush`, { method: "POST" }).catch(() => {});   // перенос в журнале — сразу в Telegram
   toast(`Бронь перенесена: ${sel.rooms.join(", ")}, ${sel.time}` + (warnings.length ? ". " + warnings.map((w) => w.text).join("; ") : ""));
   renderJournal();
 }
@@ -2075,6 +2128,8 @@ $("#dlg-lead").addEventListener("click", (e) => {
 });
 $("#dlg-lead").addEventListener("close", async () => {
   if (state.flushLead) { const f = state.flushLead; state.flushLead = null; await f(); }
+  const lid = +$("#l-body").dataset.lead;
+  if (lid) api(`/api/leads/${lid}/tg-flush`, { method: "POST" }).catch(() => {});   // итог брони — в Telegram
   const v = await endView();
   // поработал с карточкой, а действие не отметил — спрашиваем один раз при закрытии
   if (!v || !v.can || v.acted || v.sec < 10) return;

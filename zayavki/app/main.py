@@ -348,6 +348,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "adults": lead.adults,
         "package": lead.package,
         "next_contact_at": d(lead.next_contact_at),
+        "excursion_at": d(lead.excursion_at),
         "manager_comment": lead.manager_comment,
         "review": lead.review,
         "booking_date": d(lead.booking_date),
@@ -391,7 +392,7 @@ EDITABLE = {
     "holiday_date": parse_date, "holiday_text": _str, "admin_comment": _str,
     "status": _str, "refusal_reason": _str, "contact_channel": _str,
     "child_age": _str, "kids": _str, "adults": _str, "package": _str,
-    "next_contact_at": parse_dt, "manager_comment": _str, "review": _str,
+    "next_contact_at": parse_dt, "excursion_at": parse_dt, "manager_comment": _str, "review": _str,
     "booking_date": parse_date, "booking_time": _str, "booking_room": _str, "booking_show": _str, "tags": _str,
     "booking_hours": lambda v: max(3, min(12, _int(v) or 3)),
     "booking_room_hours": lambda v: _room_hours(v),
@@ -807,7 +808,10 @@ def register(app: FastAPI) -> None:
             raise HTTPException(404, "Заявка не найдена")
         at = now()
         events = s.scalars(select(LeadEvent).where(LeadEvent.lead_id == lead_id).order_by(LeadEvent.at, LeadEvent.id)).all()
+        nxt = s.scalar(select(Shift.day).where(Shift.manager_id == lead.manager_id, Shift.day > shift_day(at)).order_by(Shift.day)) \
+            if lead.manager_id else None
         return {"lead": lead_out(lead, at), "duplicates": duplicates(s, lead.phone_norm, exclude=lead.id),
+                "next_shift": nxt.isoformat() if nxt else None,   # следующая смена менеджера заявки — для «Следующего контакта»
                 "history": [{"at": e.at.isoformat(), "user": e.user.name if e.user else "система", "field": e.field,
                              "old": e.old, "new": e.new} for e in events]}
 
@@ -876,9 +880,23 @@ def register(app: FastAPI) -> None:
         if "manager_id" in changed:
             lead.taken_at = None
             lead.late = False
-        tg_booking.sync(lead)
+        # в Telegram — не на каждое нажатие (поставили 5 000 и сразу сняли — ничего не уйдёт),
+        # а когда карточку закрыли (POST …/tg-flush) или через 3 минуты после последней правки
+        if changed:
+            lead.tg_dirty_at = at
         s.flush()
         return {"lead": lead_out(lead, at), "changed": changed}
+
+    @app.post("/api/leads/{lead_id}/tg-flush")
+    def tg_flush(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
+        """Карточку закрыли — отправить в Telegram итог по брони, если он поменялся."""
+        lead = s.get(Lead, lead_id)
+        if not lead or not can_see(user, lead):
+            raise HTTPException(404, "Заявка не найдена")
+        if lead.tg_dirty_at:
+            tg_booking.sync(lead)
+            lead.tg_dirty_at = None
+        return {"ok": True}
 
     # --- удаление заявки (тестовой, дубля): статус «удалена», прежний статус — в истории; можно вернуть
 

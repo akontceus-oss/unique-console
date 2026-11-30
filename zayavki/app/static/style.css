@@ -1395,4 +1395,50 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 .j-dropghost { position: absolute; border: 2px dashed var(--brand, #5b4be8); background: rgba(91,75,232,.06); border-radius: 16px; z-index: 25; pointer-events: none; transition: transform .08s ease-out; box-sizing: border-box; }
 .j-dropghost::after { content: "→ " attr(data-to); position: absolute; top: 6px; left: 8px; background: #1d1d1f; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 #j-grid .j-col.drop { background: rgba(91,75,232,.06); }
+
+/* «Следующий контакт»: календарь + ползунок времени */
+.dates.nc .dates-field { width: 100%; text-align: left; }
+.dp-time { margin: 10px 2px 6px; }
+.dp-tlab { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); }
+.dp-tlab b { font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
+.dp-time input[type=range] { width: 100%; accent-color: var(--brand, #5b4be8); margin: 6px 0 0; height: 28px; }
+.dp-tscale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.dp-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dp-quick button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; color: var(--text); }
+.dp-quick button:hover { background: var(--day, #f1f1ee); }
+.dates.nc + .dp-foot [data-clear] { display: inline-flex; }
+/* ползунок времени — по часам, с подписями каждого часа */
+.dp-tscale span { width: 0; display: flex; justify-content: center; font-variant-numeric: tabular-nums; }
+.dp-tscale { padding: 0 9px; font-size: 10.5px; }
+/* дата и время экскурсии — под переключателем, обязательное */
+.exc-when { margin-top: 10px; }
+.exc-when .f-cap { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.exc-when .dates-field { width: 100%; text-align: left; min-height: 44px; border-radius: 12px; }
+.exc-when.need .dates-field { box-shadow: 0 0 0 2px #e5484d inset; }
+.exc-when.need .f-cap { color: #c4232d; font-weight: 600; }
+.exc-when.need .f-cap::after { content: " — обязательно"; }
+.exc-when .dates-field { background: #f5f5f2 !important; border: 0; padding: 0 14px; font-size: 15px; }
+
+/* ---------- блок «Статус»: наверху карточки, одной строкой в фиолетовом контуре (как кнопка брони) ---------- */
+.pb-date .dates.one .dates-field { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 132px; height: 40px; padding: 0 12px;
+  border: 1.5px solid var(--line, #e4e4de); border-radius: 999px; background: var(--panel); cursor: pointer; color: var(--text); font: inherit; }
+.pb-date .dates.one .dates-field svg { color: var(--muted); flex: none; }
+.pb-date .dates.one .dates-field span:empty::before { content: ""; }
+@media (min-width: 761px) {
+  #dlg-lead.wide-dlg { width: min(1240px, calc(100vw - 40px)) !important; max-width: none !important; }
+  #l-body [data-k=status] .status-bar { display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 6px; padding: 8px 10px;
+    border: 1.5px solid var(--brand, #5b4be8); background: #f3f1fe; border-radius: 16px; overflow-x: auto; }
+  #l-body [data-k=status] .status-bar .seg { flex-wrap: nowrap !important; }
+  #l-body [data-k=status] .status-bar .seg-tab span { font-size: 15.5px !important; padding: 7px 9px !important; white-space: nowrap; }
+  #l-body [data-k=status] .status-bar > * { flex: none; }
+  #l-body [data-k=status] .status-bar .st-sep { width: 1.5px; align-self: stretch; background: #d9d3fb; margin: 2px 2px; flex: none; }
+  #l-body [data-k=status] .status-bar .inl-input { width: 96px; height: 38px; font-size: 15px; }
+  #l-body [data-k=status] .pb-date .dates-field { height: 38px; min-width: 124px; font-size: 15px; }
+}
+@media (max-width: 760px) {
+  /* телефон: 5 000 ₽ и «сумма, ₽» пополам, дата справа */
+  #l-body .prepaid-box .seg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #l-body .pb-date { pointer-events: auto !important; }
+  #l-body .pb-date .dates.one .dates-field { height: 44px; min-width: 120px; font-size: 14px; }
+}
 #j-grid.drag-on .j-ghost { opacity: 0; pointer-events: none; }
