@@ -29,7 +29,7 @@ from .models import (
     PACKAGES,
     PRICES,
     PREPAID_PRESETS,
-    REFUSAL_REASONS,
+    REFUSAL_REASONS, NONTARGET_REASONS, REASON_STATUSES,
     ROLES,
     MANAGER_ROLES,
     SCHEDULE_ROLES,
@@ -341,7 +341,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "late": lead.late,
         "taken_at": d(lead.taken_at),
         "status": lead.status,
-        "refusal_reason": lead.refusal_reason,
+        "refusal_reason": lead.refusal_reason, "refusal_note": lead.refusal_note,
         "contact_channel": lead.contact_channel,
         "child_age": lead.child_age,
         "kids": lead.kids,
@@ -390,7 +390,7 @@ def _prev_info(lead: Lead) -> dict | None:
 EDITABLE = {
     "name": _str, "phone": _str, "source_id": _int, "source_text": _str,
     "holiday_date": parse_date, "holiday_text": _str, "admin_comment": _str,
-    "status": _str, "refusal_reason": _str, "contact_channel": _str,
+    "status": _str, "refusal_reason": _str, "refusal_note": _str, "contact_channel": _str,
     "child_age": _str, "kids": _str, "adults": _str, "package": _str,
     "next_contact_at": parse_dt, "excursion_at": parse_dt, "manager_comment": _str, "review": _str,
     "booking_date": parse_date, "booking_time": _str, "booking_room": _str, "booking_show": _str, "tags": _str,
@@ -479,8 +479,11 @@ def apply_changes(s: Session, lead: Lead, data: dict, user: User | None, at: dat
         lead.touched_at = at
         if lead.taken_at is None and user and user.id == lead.manager_id:
             lead.taken_at = at
-    if "status" in changed and lead.status != "отказ":
-        lead.refusal_reason = ""
+    if "status" in changed:                            # причина — только у отказа и нецелевого, и из своего списка
+        if lead.refusal_reason not in REASON_STATUSES.get(lead.status, []):
+            lead.refusal_reason = ""
+        if lead.status not in REASON_STATUSES:
+            lead.refusal_note = ""
     # доплату за сопровождающих убрали крестиком в калькуляторе; поменяли их число — доплата снова считается
     if "adults" in changed and NO_ADULT_FEE in (lead.tags or "").split(","):
         lead.tags = ",".join(t for t in lead.tags.split(",") if t and t != NO_ADULT_FEE)
@@ -683,7 +686,7 @@ def register(app: FastAPI) -> None:
         on_shift = shifts_now(s, at)
         return {
             "now": at.isoformat(),
-            "statuses": STATUSES, "packages": PACKAGES, "refusal_reasons": REFUSAL_REASONS,
+            "statuses": STATUSES, "packages": PACKAGES, "refusal_reasons": REFUSAL_REASONS, "nontarget_reasons": NONTARGET_REASONS,
             "contact_channels": CONTACT_CHANNELS, "flags": FLAGS, "flag_order": FLAG_ORDER,
             "action_kinds": ACTION_KINDS, "action_results": ACTION_RESULTS,
             "booking_times": [{"group": g, "times": t} for g, t in BOOKING_TIMES],

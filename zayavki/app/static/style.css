@@ -1442,3 +1442,10 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
   #l-body .pb-date .dates.one .dates-field { height: 44px; min-width: 120px; font-size: 14px; }
 }
 #j-grid.drag-on .j-ghost { opacity: 0; pointer-events: none; }
+
+/* причина отказа / нецелевого + «Подробнее» */
+#l-refusal { display: grid; gap: 10px; margin-top: 4px; }
+#l-refusal.hidden { display: none; }
+#l-refusal .refusal-note input { width: 100%; }
+#l-refusal .refusal-note.need input { border-color: #e8232f; background: #fff6f6; }
+#l-refusal .refusal-note.need .f-cap { color: #c4161f; }

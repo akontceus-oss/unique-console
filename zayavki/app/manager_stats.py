@@ -130,8 +130,9 @@ def month_stats(s: Session, month: date, today: date) -> dict:
                for k, v in sorted(src.items(), key=lambda kv: -len(kv[1]))]
     reasons: dict[str, int] = {}
     for l in leads:
-        if l.status == "отказ":
-            reasons[l.refusal_reason or "не указана"] = reasons.get(l.refusal_reason or "не указана", 0) + 1
+        if l.status in ("отказ", "нецелевой лид"):
+            k = (l.refusal_reason or "не указана") if l.status == "отказ" else "нецелевой: " + (l.refusal_reason or "не указана")
+            reasons[k] = reasons.get(k, 0) + 1
     return {"month": start.date().isoformat(), "total": total, "managers": rows,
             "sources": sources, "refusals": sorted(reasons.items(), key=lambda kv: -kv[1]),
             "rules": {"unqualified": sorted(UNQUALIFIED_STATUSES - {DELETED_STATUS}),
