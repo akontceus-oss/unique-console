@@ -1865,45 +1865,57 @@ $("#j-grid").addEventListener("pointerdown", (e) => {
   jDrag = { blk, mine, x: e.clientX, y: e.clientY, room: blk.closest(".j-col").dataset.room, start: toMin(blk.dataset.start), len: +blk.dataset.len, on: false,
     colEls, ci, cols: colEls.map((c) => c.getBoundingClientRect()) };
 });
-// Блок едет за мышью/пальцем плавно, без рывков; пунктирная «тень» показывает клетку сетки, куда он встанет
-// (шаг 30 минут, соседняя комната — после трети её ширины). Отпустили — блок мягко садится в тень и там остаётся.
+// Блок прилипает к сетке: прыгает по клеткам (шаг 30 минут, соседняя комната — после трети её ширины),
+// без «свободного плавания» и без контура. На блоке подпись «Монако · 14:30» — куда встанет.
+// Перерисовка — не чаще одного раза за кадр и только когда клетка сменилась: перетаскивание не тормозит.
+let jRaf = 0, jLastEv = null;
+function jDragFrame() {
+  jRaf = 0;
+  const d = jDrag, e = jLastEv;
+  if (!d || !e) return;
+  const t = jDropTarget(e, d), key = t.ci + "|" + t.time;
+  d.t = t;
+  if (key === d.key) return;                                       // та же клетка — ничего не трогаем
+  d.key = key;
+  d.blk.style.transform = `translate3d(${t.dx}px, ${t.dy}px, 0)`;
+  d.tag.textContent = `${t.room} · ${t.time}`;
+  if (d.col !== t.col) { d.col?.classList.remove("drop"); t.col?.classList.add("drop"); d.col = t.col; }
+}
 window.addEventListener("pointermove", (e) => {
   const d = jDrag;
   if (!d) return;
-  const dx = e.clientX - d.x, dy = e.clientY - d.y;
-  if (!d.on && Math.hypot(dx, dy) < 6) return;
+  if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
   if (!d.on) {
     d.on = true;
     try { d.blk.setPointerCapture(e.pointerId); } catch { /* старые браузеры */ }
-    d.ghost = document.createElement("div");
-    d.ghost.className = "j-dropghost";
-    Object.assign(d.ghost.style, { top: d.blk.offsetTop + "px", height: d.blk.offsetHeight + "px", left: d.blk.offsetLeft + "px", width: d.blk.offsetWidth + "px" });
-    d.blk.parentElement.appendChild(d.ghost);
+    d.tag = document.createElement("span");
+    d.tag.className = "j-dragtag";
+    d.blk.appendChild(d.tag);
     d.blk.classList.add("dragging");
     $("#j-grid").classList.add("drag-on");                      // пока тащим — кнопки «+ 14:00» не мешают
   }
   e.preventDefault();
-  d.blk.style.transform = `translate(${dx}px, ${dy}px)`;              // за указателем — без привязки
-  const t = jDropTarget(e, d);
-  d.t = t;
-  d.ghost.style.transform = `translate(${t.dx}px, ${t.dy}px)`;        // тень — ровно по сетке
-  d.ghost.dataset.to = `${t.room}, ${t.time}`;
-  $$("#j-grid .j-col").forEach((c) => c.classList.toggle("drop", c === t.col));
+  jLastEv = e;
+  if (!jRaf) jRaf = requestAnimationFrame(jDragFrame);
 }, { passive: false });
+function jDragEnd(d) {
+  cancelAnimationFrame(jRaf); jRaf = 0; jLastEv = null;
+  d.tag?.remove();
+  d.col?.classList.remove("drop");
+  d.blk.classList.remove("dragging");
+  $("#j-grid").classList.remove("drag-on");
+}
 window.addEventListener("pointerup", (e) => {
   const d = jDrag;
   jDrag = null;
   if (!d || !d.on) return;
   jDragged = true; setTimeout(() => { jDragged = false; }, 0);
+  if (jRaf) { jLastEv = e; jDrag = d; jDragFrame(); jDrag = null; }    // последнее положение — без ожидания кадра
   const t = d.t || jDropTarget(e, d);
-  $$("#j-grid .j-col.drop").forEach((c) => c.classList.remove("drop"));
-  d.ghost?.remove();
-  d.blk.classList.remove("dragging");
-  $("#j-grid").classList.remove("drag-on");
+  jDragEnd(d);
   const same = !t.col || (t.room === d.room && toMin(t.time) === d.start);
-  // садимся в клетку плавно и не возвращаемся назад, пока журнал не перерисуется
-  d.blk.classList.add("landing");
-  d.blk.style.transform = same ? "" : `translate(${t.dx}px, ${t.dy}px)`;
+  // блок остаётся там, куда его поставили; при запрете правилами — вернётся с объяснением
+  d.blk.style.transform = same ? "" : `translate3d(${t.dx}px, ${t.dy}px, 0)`;
   if (same) return;
   if (d.mine) {
     const err = moveSel(journal.pick.sel, d.room, t.room, t.time);
@@ -1916,8 +1928,8 @@ window.addEventListener("pointercancel", () => {
   const d = jDrag;
   jDrag = null;
   if (!d) return;
-  d.ghost?.remove(); d.blk.classList.remove("dragging"); d.blk.style.transform = ""; $("#j-grid").classList.remove("drag-on");
-  $$("#j-grid .j-col.drop").forEach((c) => c.classList.remove("drop"));
+  jDragEnd(d);
+  d.blk.style.transform = "";
 });
 
 // Дата брони из карточки: журнал записи поверх карточки. Каждое нажатие сохраняется сразу, кнопки «Готово» нет:
