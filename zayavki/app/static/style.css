@@ -1376,7 +1376,7 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 /* журнал: бронь можно взять и перетащить — вверх-вниз время, вправо-влево комната */
 .j-b.mine, .j-b[data-own="1"] { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .j-b.dragging { cursor: grabbing; z-index: 20; opacity: .9; box-shadow: 0 12px 30px rgba(0,0,0,.25); transition: none; }
-.j-b.dragging[data-to]:not([data-to=""])::after { content: "→ " attr(data-to); position: absolute; top: 6px; right: 8px; background: #1d1d1f; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.j-b.dragging[data-to]:not([data-to=""])::before { content: "→ " attr(data-to); position: absolute; top: 6px; right: 8px; background: #1d1d1f; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
 .j-col.drop { background: rgba(47,125,225,.07); }
 /* подсказки сетки «+ 14:30»: суббота и воскресенье — красные, будни — серые */
 .j-ghost.we { border-color: #c0264b; color: #c0264b; }
@@ -1389,5 +1389,10 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 /* новая заявка: менеджер «Автоматически» — красная плашка, кому уйдёт заявка */
 #n-assign.assign-auto { background: var(--c-late); box-shadow: inset 0 0 0 2px #c0264b; margin-top: 10px; }
 /* перетаскивание брони: блок перескакивает по клеткам сетки с короткой плавностью, колонка-цель подсвечена */
-.j-b.dragging { transition: transform .09s ease-out !important; }
+.j-b.dragging { transition: none !important; opacity: .85; pointer-events: none; }
+.j-b.landing { transition: transform .14s ease-out !important; }
+/* тень — куда встанет бронь: пунктир по сетке */
+.j-dropghost { position: absolute; border: 2px dashed var(--brand, #5b4be8); background: rgba(91,75,232,.06); border-radius: 16px; z-index: 25; pointer-events: none; transition: transform .08s ease-out; box-sizing: border-box; }
+.j-dropghost::after { content: "→ " attr(data-to); position: absolute; top: 6px; left: 8px; background: #1d1d1f; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 #j-grid .j-col.drop { background: rgba(91,75,232,.06); }
+#j-grid.drag-on .j-ghost { opacity: 0; pointer-events: none; }
