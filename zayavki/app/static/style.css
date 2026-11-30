@@ -1381,3 +1381,5 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 /* подсказки сетки «+ 14:30»: суббота и воскресенье — красные, будни — серые */
 .j-ghost.we { border-color: #c0264b; color: #c0264b; }
 .j-ghost.we:hover { background: #c0264b; border-color: #c0264b; color: #fff; }
+/* «Исполняется лет», «Участников», «Сопровождающих»: пустое поле без подсказки, стрелка справа */
+.pick-btn::after { margin-left: auto; }

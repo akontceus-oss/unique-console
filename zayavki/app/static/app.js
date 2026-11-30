@@ -648,8 +648,8 @@ async function openLead(id) {
     if (type === "textarea") input = `<textarea rows="3" ${canEdit(k) ? "" : 'readonly title="Эту колонку заполняет другая роль"'}>${esc(v)}</textarea>`;
     else if (type === "dates") input = datesPicker(v || []);
     else if (type === "date") input = `<input type="date" value="${esc(v)}">`;
-    // число из вертикального списка; пока не выбрано — серая подсказка 7 (в базу не пишется)
-    else if (type === "pick") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="pick-btn ${v ? "" : "def"}" data-def="${PICK_DEFAULT}">${esc(v || PICK_DEFAULT)}</button>`;
+    // число из вертикального списка; пока не выбрано — поле пустое (список при открытии встаёт на 7)
+    else if (type === "pick") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="pick-btn ${v ? "" : "def"}" data-def="${PICK_DEFAULT}">${esc(v)}</button>`;
     else if (type === "bookdate") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="book-btn" id="l-bookdate"></button>`;
     else if (type === "datetime") input = `<input type="datetime-local" value="${esc(v ? v.slice(0, 16) : "")}">`;
     else if (type === "source") input = sourceSelect(v);
@@ -762,13 +762,17 @@ async function openLead(id) {
     });
     $("#l-body").insertAdjacentHTML("afterbegin", '<div class="note ro-note">Заявка другого менеджера: можно только посмотреть и написать комментарий администратора</div>');
   }
-  // журнал сохраняет бронь сам — карточке остаётся показать новые значения
-  $("#l-bookdate").onclick = () => ro ? toast("Бронь другого менеджера: переносить её нельзя") : pickBooking(l, bval(), (lead) => {
-    Object.assign(l, lead); updateRow(lead);
+  // поля брони в карточке — по заявке с сервера (её меняют журнал и сам сервер: при отказе бронь снимается)
+  const syncBooking = (lead) => {
     $("#l-body [data-k=booking_date] input").value = lead.booking_date || "";
     $("#l-body [data-k=booking_room] input").value = lead.booking_room || "";
     $("#l-body [data-k=booking_time] input").value = lead.booking_time || "";
     $("#l-body [data-k=booking_hours] input").value = lead.booking_hours || 3;
+  };
+  // журнал сохраняет бронь сам — карточке остаётся показать новые значения
+  $("#l-bookdate").onclick = () => ro ? toast("Бронь другого менеджера: переносить её нельзя") : pickBooking(l, bval(), (lead) => {
+    Object.assign(l, lead); updateRow(lead);
+    syncBooking(lead);
     bookBtn(); bcheck(); calcRender(l);
     $("#l-saved").textContent = "✓ Сохранено";
   });
@@ -815,9 +819,17 @@ async function openLead(id) {
     }
     if (!Object.keys(body).length) return;
     try {
+      const hadBooking = !!l.booking_date;
       const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body });
       Object.assign(l, r.lead);
       updateRow(r.lead);
+      // отказ, нецелевой и т. п. — сервер снимает бронь сам; показываем это, иначе следующее сохранение поставит её обратно
+      const released = hadBooking && !r.lead.booking_date && !bk.some((k) => k in body);
+      if (released) {
+        syncBooking(r.lead); bcheck(); $("#l-del")?.remove();
+        toast("Бронь снята: время в журнале освободилось. Вернуть — журнал → «Удалённые»");
+        if (!$("#tab-journal").classList.contains("hidden")) renderJournal();
+      }
       bookBtn(); calcRender(l);
       refreshCountersSoon();
       if ("prepaid_at" in body) {
