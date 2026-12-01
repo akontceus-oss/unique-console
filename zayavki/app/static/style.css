@@ -1520,3 +1520,12 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .b-closed-btn.on { background: #111114; color: #fff; }
 .b-closed-btn svg { flex: none; }
 .b-col.b-closed h3 { color: var(--muted); }
+
+/* «Брони»: шапка разрезана — заголовок и отдельный островок с кнопкой «Закрыты», между ними вогнутый угол */
+.b-col.b-split { background: none; padding: 0; }
+.b-split-top { display: flex; align-items: stretch; gap: 8px; }
+.b-split-title { flex: 1; min-width: 0; position: relative; margin: 0 !important; background: var(--soft); border-radius: 18px 18px 0 0; padding: 14px 16px 10px; }
+.b-split-title::after { content: ""; position: absolute; left: 100%; bottom: 0; width: 16px; height: 16px;
+  background: radial-gradient(circle at 100% 0, transparent 15.5px, var(--soft) 16px); }
+.b-island { flex: none; background: var(--soft); border-radius: 16px; padding: 6px; margin-bottom: 8px; display: flex; align-items: center; }
+.b-split-body { background: var(--soft); border-radius: 0 18px 18px 18px; padding: 2px 12px 12px; }
