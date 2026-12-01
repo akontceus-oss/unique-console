@@ -1,5 +1,5 @@
 """Подсветка строк: что менеджеру нужно сделать по заявке прямо сейчас."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from .config import get_settings
 from .assign import shift_day
@@ -47,17 +47,39 @@ def lead_flag(lead: Lead, at: datetime) -> str | None:
     return None
 
 
-# что должно быть заполнено у оплаченной брони, чтобы она ушла в «Закрыты» (Андрей, 30.11.2026)
+# что должно быть заполнено у оплаченной брони, чтобы она ушла в «Закрыты» (Андрей, 30.11.2026).
+# Шоу сюда не входит: его уточняют позже — см. show_due (Андрей, 01.12.2026)
 BOOKING_REQUIRED = (("name", "имя"), ("source_id", "канал"), ("child_age", "возраст"), ("kids", "участники"),
                     ("adults", "сопровождающие"), ("booking_date", "дата"), ("booking_time", "время"),
-                    ("booking_room", "комната"), ("package", "пакет"), ("booking_show", "шоу"))
+                    ("booking_room", "комната"), ("package", "пакет"))
 
 
-def booking_missing(lead: Lead) -> list[str]:
-    """Чего не хватает оплаченной брони (пусто — бронь заполнена)."""
+def show_due_day(lead: Lead) -> date | None:
+    """День, когда пора уточнить шоу: последняя смена менеджера заявки перед праздником.
+    Смен до праздника нет (или менеджера нет) — накануне праздника."""
+    if not lead.booking_date:
+        return None
+    from sqlalchemy import func, select
+    from sqlalchemy.orm import object_session
+    from .models import Shift
+    s = object_session(lead)
+    last = None
+    if s is not None and lead.manager_id:
+        last = s.scalar(select(func.max(Shift.day)).where(Shift.manager_id == lead.manager_id, Shift.day < lead.booking_date))
+    return last or lead.booking_date - timedelta(days=1)
+
+
+def booking_missing(lead: Lead, at: datetime | None = None) -> list[str]:
+    """Чего не хватает оплаченной брони (пусто — бронь заполнена). Шоу — только с последней смены
+    менеджера перед праздником и до дня праздника: тогда бронь возвращается в «Нужно действие»."""
     if lead.status != BOOKED_STATUS:
         return []
-    return [t for k, t in BOOKING_REQUIRED if not getattr(lead, k)]
+    miss = [t for k, t in BOOKING_REQUIRED if not getattr(lead, k)]
+    if not lead.booking_show and at is not None and lead.booking_date:
+        due = show_due_day(lead)
+        if due and due <= shift_day(at) <= lead.booking_date:
+            miss.append("шоу")
+    return miss
 
 
 def is_again(lead: Lead) -> bool:
@@ -69,7 +91,7 @@ def board_group(lead: Lead, at: datetime) -> str:
     """Колонка доски заявок: new — новая, act — нужно действие, wait — отработана, ждём клиента, closed — бронь или отказ.
     Оплаченная бронь, где заполнено не всё, — в «Нужно действие», пока не дозаполнят."""
     if lead.status == BOOKED_STATUS:
-        return "act" if booking_missing(lead) else "closed"
+        return "act" if booking_missing(lead, at) else "closed"
     if lead.status in CLOSED_STATUSES:
         return "closed"
     if is_again(lead):

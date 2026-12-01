@@ -342,7 +342,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "moved_from": _user_name(lead, lead.moved_from_id) if lead.moved_at else None,
         "moved_at": d(lead.moved_at),
         "group": board_group(lead, at),
-        "booking_missing": booking_missing(lead),
+        "booking_missing": booking_missing(lead, at),
         "last_action": {"at": d(lead.last_action_at), "kind": lead.last_action_kind, "result": lead.last_action_result}
                        if lead.last_action_at and lead.last_action_kind else None,
         "actions_count": lead.actions_count or 0,
