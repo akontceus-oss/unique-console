@@ -1011,7 +1011,10 @@ async function openLead(id) {
 
 // ------------------------------------------------------------ доска заявок
 // Четыре колонки слева направо по важности. Карточка сама переезжает: отметил действие — ушла вниз «Ждём клиента».
-const BOARD = [["new", "Новые"], ["act", "Нужно действие"], ["wait", "Отработаны, ждём клиента"], ["closed", "Закрыты"]];
+// «Брони» — оплаченные брони; «Закрыты» (отказ, нецелевой, покататься) спрятаны за кнопкой-архивом в шапке «Брони»
+const BOARD = [["new", "Новые"], ["act", "Нужно действие"], ["wait", "Отработаны, ждём клиента"], ["booked", "Брони"], ["closed", "Закрыты"]];
+let showClosed = false;
+const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v9.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V8"/><path d="M10 12h4"/></svg>';
 const boardOpen = new Set();   // раскрытые полоски закрытых заявок
 try { state.view = localStorage.getItem("zv-view") || "board"; } catch { state.view = "board"; }
 const fmtDur = (s) => (s >= 60 ? `${Math.floor(s / 60)} мин ${s % 60} с` : `${s} с`);
@@ -1037,12 +1040,14 @@ $$("#f-view [data-v]").forEach((b) => (b.onclick = () => {
 applyView();
 
 function renderBoard() {
-  const by = { new: [], act: [], wait: [], closed: [] };
-  state.leads.forEach((l) => by[l.group]?.push(l));
-  for (const g in by) by[g].sort(byGroup[g]);
-  $("#board").innerHTML = BOARD.map(([g, title]) => `
-    <section class="b-col b-${g}"><h3>${title}<b>${by[g].length}</b></h3>
-      <div class="b-list">${by[g].map(g === "closed" ? boardStrip : boardCard).join("") || '<p class="b-empty">Пусто</p>'}</div>
+  const by = { new: [], act: [], wait: [], booked: [], closed: [] };
+  state.leads.forEach((l) => by[l.group === "closed" && l.status === "бронь оплачена" ? "booked" : l.group]?.push(l));
+  for (const g in by) by[g].sort(byGroup[g === "booked" ? "closed" : g]);
+  $("#board").classList.toggle("with-closed", showClosed);
+  $("#board").innerHTML = BOARD.filter(([g]) => g !== "closed" || showClosed).map(([g, title]) => `
+    <section class="b-col b-${g}"><h3>${title}<span class="b-h-right"><b>${by[g].length}</b>${g === "booked"
+      ? `<button type="button" class="b-closed-btn ${showClosed ? "on" : ""}" data-closed title="${showClosed ? "Скрыть" : "Показать"} закрытые: отказ, нецелевой, покататься">${ARCHIVE_ICON}<span>${by.closed.length}</span></button>` : ""}</span></h3>
+      <div class="b-list">${by[g].map(g === "closed" || g === "booked" ? boardStrip : boardCard).join("") || '<p class="b-empty">Пусто</p>'}</div>
     </section>`).join("");
 }
 
@@ -1103,6 +1108,9 @@ function boardStrip(l) {
 
 $("#board").addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]"), open = e.target.closest("[data-open]"), strip = e.target.closest("[data-strip]"), card = e.target.closest(".b-card");
+  if (e.target.closest("[data-closed]")) { showClosed = !showClosed; return renderBoard(); }
+  // нажали на заявку в любой колонке, кроме «Закрыты», — закрытые снова прячутся
+  if (showClosed && (strip || card || open) && !e.target.closest(".b-closed")) { showClosed = false; renderBoard(); }
   if (act) return askAction(state.byId.get(+act.dataset.act));
   if (open) return openLead(+open.dataset.open);
   if (strip) { const id = +strip.dataset.strip; boardOpen.has(id) ? boardOpen.delete(id) : boardOpen.add(id); return renderBoard(); }
