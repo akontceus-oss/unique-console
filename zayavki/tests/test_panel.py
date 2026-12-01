@@ -1169,3 +1169,20 @@ def test_booked_incomplete_needs_action(env):
     r = c.patch(f"/api/leads/{lid}", json={"source_id": src, "child_age": "7", "kids": "9", "adults": "7", "booking_date": "2026-12-12",
                                            "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт", "booking_show": "Игровой бум"}).json()["lead"]
     assert r["group"] == "closed" and r["booking_missing"] == []
+
+
+def test_site_repeat_goes_to_telegram(env, monkeypatch):
+    """Тот же номер с сайта, прежняя заявка в ожидании — заявка вливается в прежнюю, а в чат приходит «Клиент написал ещё раз»."""
+    from app import tg_booking
+    sent = []
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    h = {"x-intake-token": "in-tok"}
+    first = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-99", "name": "Тест"}).json()
+    c.patch(f"/api/leads/{first['id']}", json={"status": "Перестал отвечать"})
+    again = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-99", "name": "Тест"}).json()
+    assert again["merged"] and again["id"] == first["id"]
+    assert len(sent) == 2 and "Новая заявка" in sent[0] and "Клиент написал ещё раз" in sent[1] and "обращений: 2" in sent[1]

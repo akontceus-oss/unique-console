@@ -161,11 +161,14 @@ def manual(lead: Lead, author, employee=None) -> None:
     threading.Thread(target=_bg, args=(manual_text(lead, author, employee), lead.id), daemon=True).start()
 
 
-def site_text(lead: Lead) -> str:
-    """Сообщение о новой заявке с сайта."""
+def site_text(lead: Lead, repeat: bool = False, site: str = "") -> str:
+    """Сообщение о новой заявке с сайта (repeat — тот же клиент написал ещё раз, заявка влилась в прежнюю)."""
     from .models import SITE_LABELS
     from .tg_alerts import mention
-    rows = ["🆕 <b>Новая заявка — " + escape(SITE_LABELS.get(lead.channel, lead.channel or "сайт")) + "</b>",
+    label = escape(SITE_LABELS.get(site or lead.channel, site or lead.channel or "сайт"))
+    head = (f"🔁 <b>Клиент написал ещё раз — {label}</b>\nЗаявка влилась в прежнюю ({escape(lead.status)}), обращений: {(lead.merged_count or 0) + 1}"
+            if repeat else f"🆕 <b>Новая заявка — {label}</b>")
+    rows = [head,
             " · ".join(x for x in (f"№{lead.id}", format_phone(lead.phone_norm) or escape(lead.phone or ""), escape(lead.name or "")) if x),
             f"Менеджер: {mention(lead.manager) if lead.manager else '—'}" + (" · пришла вне смены" if lead.late else "")]
     if lead.source:
@@ -178,15 +181,15 @@ def site_text(lead: Lead) -> str:
     return "\n".join(rows)
 
 
-def site(lead: Lead) -> None:
-    """Новая заявка с сайта — сообщение в чат (ползунок «Заявки с сайтов» в «Настройках»)."""
+def site(lead: Lead, repeat: bool = False, channel: str = "") -> None:
+    """Новая заявка с сайта (или повтор, влившийся в прежнюю) — сообщение в чат (ползунок «Заявки с сайтов»)."""
     if not os.environ.get("ZAYAVKI_TG_BOT_TOKEN") or not os.environ.get("ZAYAVKI_TG_BOOKING_CHAT"):
         return
     from .models import setting_on
     s = object_session(lead)
     if s is not None and not setting_on(s, "tg_site"):
         return
-    threading.Thread(target=_bg, args=(site_text(lead), lead.id), daemon=True).start()
+    threading.Thread(target=_bg, args=(site_text(lead, repeat, channel), lead.id), daemon=True).start()
 
 
 def sync(lead: Lead) -> None:
