@@ -1269,21 +1269,23 @@ def test_site_people_become_numbers(env):
     assert (lead["kids"], lead["child_age"]) == ("7", "7")
 
 
-def test_booking_shows_in_month_of_change_and_of_party(env):
-    """Ноябрьская бронь: дозаполнили канал в декабре — она в «Закрыты» декабря; и в дне праздника тоже."""
+def test_booking_shows_in_month_of_payment_only(env):
+    """Ноябрьская бронь (оплачена 05.11, праздник 20.12): дозаполнили канал в декабре — она всё равно в ноябре,
+    ни в дне правки, ни в дне праздника её нет (Андрей, 01.12)."""
     from app import clock
     c = login(env)
     src = c.get("/api/meta").json()["sources"][0]["id"]
     lid = c.post("/api/leads", json={"phone": "+79161168431", "name": "Ирина"}).json()["lead"]["id"]          # 05.11
-    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "child_age": "7", "kids": "9", "adults": "7",
-                                       "booking_date": "2026-12-20", "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"})
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "prepaid_at": "2026-11-05", "child_age": "7",
+                                       "kids": "9", "adults": "7", "booking_date": "2026-12-20", "booking_time": "14:00",
+                                       "booking_room": "Монако", "package": "Стандарт"})
     clock.freeze(datetime(2026, 12, 1, 13, 5))
     assert c.patch(f"/api/leads/{lid}", json={"source_id": src}).json()["lead"]["group"] == "closed"
     def days(a, b):
         return [x["id"] for x in c.get("/api/board", params={"date_from": a, "date_to": b}).json()["leads"]]
-    assert lid in days("2026-12-01", "2026-12-01")        # сегодня поменяли
-    assert lid in days("2026-12-20", "2026-12-20")        # день праздника
-    assert lid not in days("2026-12-10", "2026-12-10")
+    assert lid in days("2026-11-01", "2026-11-30")        # месяц оплаты
+    assert lid not in days("2026-12-01", "2026-12-01")    # сегодня поменяли — не в счёт
+    assert lid not in days("2026-12-01", "2026-12-31")    # праздник в декабре — не в счёт
 
 
 def test_first_touch_status(env):
@@ -1387,7 +1389,7 @@ def test_backfill_first_touch_for_old_actions(env):
 
 
 def test_booked_on_board_by_prepaid_day(env):
-    """Оплаченная бронь стоит на доске в дне оплаты («Дата предоплаты») и в дне праздника; правки её не двигают.
+    """Оплаченная бронь стоит на доске только в дне (месяце) оплаты («Дата предоплаты»); правки её не двигают.
     Перенесённым до 1.12 броням дата оплаты берётся из комментария («Оплатила 29.11»), иначе — день заявки."""
     from app.db import session_scope
     from app.main import backfill_prepaid_at, paid_day_from_text
@@ -1410,7 +1412,7 @@ def test_booked_on_board_by_prepaid_day(env):
     c.patch(f"/api/leads/{lid}", json={"kids": "12"})            # правка сегодня (05.11 по часам теста)
     assert lid not in ids("2026-11-05", "2026-11-05")
     assert lid in ids("2026-11-01", "2026-11-30")               # месяц оплаты
-    assert lid in ids("2026-12-07", "2026-12-07")               # день праздника
+    assert lid not in ids("2026-12-01", "2026-12-31")           # праздник в декабре — но оплачена в ноябре
     assert lid not in ids("2026-11-28", "2026-11-28")
 
 
