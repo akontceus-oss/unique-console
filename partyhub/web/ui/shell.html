@@ -7,29 +7,24 @@
 <link rel="icon" href="data:,">
 <style>
 :root {
-  color-scheme: light dark;
-  --color-fg: #1f1e1d; --color-fg-muted: #6b6862; --color-bg: #faf9f7; --color-panel: #ffffff; --color-border-line: #e6e3dd;
-  --color-ok: #2f7d4f; --color-warn: #a86200; --color-bad: #c0392b;
-  --cds-radius: 10px; --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 16px;
-  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
-  --cds-font-size-caption: 12.5px; --cds-font-size-body: 15px; --cds-font-size-heading: 16px; --cds-font-size-title: 28px;
+  /* Тема «цветные карточки» (01.12.2026), общая с панелью заявок: тёплый фон, белые карточки, Onest */
+  color-scheme: light;
+  --color-fg: #111114; --color-fg-muted: #6a6a72; --color-bg: #f3f3ee; --color-panel: #ffffff; --color-border-line: #ebe9e2; --color-bg-subtle: #f7f6f1;
+  --color-ok: #1f7a4d; --color-warn: #b8640f; --color-bad: #b02a35; --color-accent: #5b4be8;
+  --cds-radius: 22px; --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 14px; --cds-pad-lg: 22px;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 16px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
+  --cds-font-size-caption: 12.5px; --cds-font-size-body: 15px; --cds-font-size-heading: 18px; --cds-font-size-title: 30px;
   --cds-font-weight-medium: 600;
-  --cds-chart-grid: #ece9e3; --cds-chart-axis: #bdb8ae; --cds-chart-muted: #d9d5cc; --cds-chart-reference: #9a958b; --cds-chart-status-critical: #c0392b;
-  --cds-surface-popover: #ffffff; --cds-border: #e0dcd4; --cds-shadow-popover: 0 4px 16px rgba(0, 0, 0, .08); --cds-text-secondary: #6b6862;
+  --cds-chart-grid: #f0eee8; --cds-chart-axis: #dcd9d0; --cds-chart-muted: #ece9e1; --cds-chart-reference: #a7a39a; --cds-chart-status-critical: #b02a35;
+  --cds-surface-popover: #ffffff; --cds-border: #ebe9e2; --cds-shadow-popover: 0 8px 24px rgba(17, 17, 20, .10); --cds-text-secondary: #6a6a72;
   --cds-dur-slow: .35s; --cds-ease-out: cubic-bezier(.2, .8, .2, 1);
-  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-anthropic-serif: Georgia, "Times New Roman", serif;
-  --series-1: #2f6fdb; --series-2: #d9822b; --series-3: #3a9a6a; --series-4: #8a5cc2; --series-5: #c2477a; --series-6: #3aa0b8; --series-7: #9a8a2e; --series-8: #6b6862;
+  --font-anthropic-sans: Onest, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-anthropic-serif: Onest, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --series-1: #ee7a3b; --series-2: #5b4be8; --series-3: #2ba3a0; --series-4: #e9b949; --series-5: #4f8ef7; --series-6: #e46fa0; --series-7: #8fae3c; --series-8: #8a8f98;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-fg: #ecebe8; --color-fg-muted: #a5a29b; --color-bg: #1b1b1a; --color-panel: #242422; --color-border-line: #383733;
-    --color-ok: #6cc28e; --color-warn: #e0a34a; --color-bad: #ef7b6c;
-    --cds-chart-grid: #33322f; --cds-chart-axis: #5b5953; --cds-chart-muted: #4a4844; --cds-chart-reference: #8b887f; --cds-chart-status-critical: #ef7b6c;
-    --cds-surface-popover: #2c2c2a; --cds-border: #44423e; --cds-text-secondary: #a5a29b;
-    --series-1: #6a9cf0; --series-2: #f0a35a;
-  }
-}
+@font-face { font-family: Onest; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/static/fonts/onest-cyrillic-ext-wght-normal.woff2) format("woff2"); unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F; }
+@font-face { font-family: Onest; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/static/fonts/onest-cyrillic-wght-normal.woff2) format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Onest; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/static/fonts/onest-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); }
 #dash-root { padding: 20px clamp(12px, 3vw, 32px) 48px; }
 .dash-skeleton { color: transparent !important; background: var(--color-border-line); border-radius: 4px; }
