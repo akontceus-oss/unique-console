@@ -1286,6 +1286,30 @@ def test_booking_shows_in_month_of_change_and_of_party(env):
     assert lid not in days("2026-12-10", "2026-12-10")
 
 
+def test_first_touch_status(env):
+    """Новая заявка: «Отправил СМС → жду ответа» — статус сам «написали, ждём ответа», заявка в «Ждём клиента»; «ответил» — статус не трогаем."""
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79262651166"}).json()["lead"]["id"]
+    r = c.post(f"/api/leads/{lid}/action", json={"kind": "sms", "result": "waiting"}).json()["lead"]
+    assert r["status"] == "написали, ждём ответа" and r["group"] == "wait"
+    lid2 = c.post("/api/leads", json={"phone": "+79262651167"}).json()["lead"]["id"]
+    assert c.post(f"/api/leads/{lid2}/action", json={"kind": "call", "result": "answered"}).json()["lead"]["status"] == "новая"
+
+
+def test_first_touch_from_comment(env):
+    """Новая заявка, менеджер пишет «В максе закрытый аккаунт, написала смс» — статус сам «написали, ждём ответа».
+    «Позвонила, договорились на субботу» — не трогаем. Не новая — не трогаем."""
+    c = login(env)
+    a = c.post("/api/leads", json={"phone": "+79262651170"}).json()["lead"]["id"]
+    r = c.patch(f"/api/leads/{a}", json={"manager_comment": "В максе закрытый аккаунт, написала смс, в тг была последний раз в апреле"}).json()["lead"]
+    assert r["status"] == "написали, ждём ответа"
+    b = c.post("/api/leads", json={"phone": "+79262651171"}).json()["lead"]["id"]
+    assert c.patch(f"/api/leads/{b}", json={"manager_comment": "Позвонила, договорились на субботу"}).json()["lead"]["status"] == "новая"
+    d = c.post("/api/leads", json={"phone": "+79262651172"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{d}", json={"status": "думает"})
+    assert c.patch(f"/api/leads/{d}", json={"manager_comment": "не берёт трубку"}).json()["lead"]["status"] == "думает"
+
+
 def test_reaction_on_marked_action_and_on_repeat(env, monkeypatch):
     """💯 ставится и когда статус «новая», но отметили действие («СМС · жду ответа»); повтор — новое сообщение и своя реакция."""
     from app import tg_alerts, tg_booking
