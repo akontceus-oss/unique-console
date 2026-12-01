@@ -1544,3 +1544,18 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .t-alarm li { margin: 4px 0; }
 /* дата оплаты прошедшего дня у менеджера — только чтение */
 .pb-locked { color: var(--muted); white-space: nowrap; cursor: default; }
+
+/* оплата: только галочка + зелёное поле; место под галочку есть всегда — при оплате ничего не сдвигается */
+#l-body .prepaid-box { position: relative; padding-left: 30px !important; }
+#l-body .pb-paid { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); padding: 0 !important; color: #1f6b3d; opacity: 0; transition: opacity .2s; pointer-events: none; display: inline-flex; }
+#l-body .prepaid-box:has(input:checked) .pb-paid,
+#l-body .status-bar:has(input[value="бронь оплачена"]:checked) .pb-paid { opacity: 1; display: inline-flex !important; }
+@media (min-width: 761px) {
+  /* поле даты предоплаты — постоянной ширины: пустое (значок) и с датой «01.12» занимает одно место */
+  #l-body [data-k=status] .pb-date .dates-field, #l-body [data-k=status] .pb-date .dates-field:has(span:not(:empty)) { width: 88px !important; padding: 0 10px !important; justify-content: space-between; gap: 4px; }
+  #l-body [data-k=status] .pb-date .dates-field:has(span:empty) { justify-content: center; }
+  #l-body [data-k=status] .status-bar { padding-right: 6px; }
+}
+@media (min-width: 761px) {
+  #l-body [data-k=status] .status-bar .seg-tab span { font-size: clamp(12.5px, .95vw, 14px) !important; }
+}
