@@ -68,6 +68,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             s.execute(update(Lead).where(Lead.refusal_reason == old).values(refusal_reason=new))
         tg_booking.mark_existing(s)
         backfill_booking_at(s)
+        backfill_status_at(s)
         release_closed_bookings(s)
     tg_alerts.start()                   # напоминания в Telegram (если бот настроен)
     app = FastAPI(title="Заявки CrazyDrift", docs_url=None, redoc_url=None)
@@ -130,6 +131,14 @@ def backfill_booking_at(s: Session) -> None:
         last = s.scalar(select(func.max(LeadEvent.at)).where(LeadEvent.lead_id == lead.id,
                         LeadEvent.field.in_(("booking_date", "booking_time", "booking_room"))))
         lead.booking_at = last or lead.created_at
+
+
+def backfill_status_at(s: Session) -> None:
+    """Один раз для старых заявок: когда ставили статус — из истории (последняя смена статуса), иначе время заявки."""
+    last = dict(s.execute(select(LeadEvent.lead_id, func.max(LeadEvent.at)).where(LeadEvent.field == "status")
+                          .group_by(LeadEvent.lead_id)).all())
+    for lead in s.scalars(select(Lead).where(Lead.status_at.is_(None))):
+        lead.status_at = last.get(lead.id) or lead.created_at
 
 
 def seed_sources(s: Session) -> None:
@@ -387,6 +396,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "tags": [t for t in (lead.tags or "").split(",") if t],
         "merged_count": lead.merged_count or 0,
         "bumped_at": d(lead.bumped_at),
+        "status_at": d(lead.status_at),
         # клиент написал ещё раз, а менеджер после этого заявку не трогал — поднять наверх
         "again": bool(lead.bumped_at and (lead.touched_at is None or lead.touched_at < lead.bumped_at)),
         "prev": _prev_info(lead),
@@ -492,6 +502,8 @@ def apply_changes(s: Session, lead: Lead, data: dict, user: User | None, at: dat
         s.add(LeadEvent(lead_id=lead.id, user_id=user.id if user else None, field=field,
                         old="" if old is None else str(old), new="" if value is None else str(value), at=at))
         changed.append(field)
+    if "status" in changed:
+        lead.status_at = at
     if "status" in changed and user and user.role != "admin":
         lead.last_action_at = at                       # смена статуса — тоже работа с заявкой: на доске она уходит вниз
     if set(changed) & WORK_FIELDS:
@@ -853,7 +865,8 @@ def register(app: FastAPI) -> None:
         hi = datetime.combine(dt + timedelta(days=1), datetime.min.time()) if dt else datetime.max
         # оплаченные брони — все: недозаполненные висят в «Нужно действие» за любое время
         query = select(Lead).where(or_(Lead.status.notin_(done), Lead.status == BOOKED_STATUS,
-                                       (Lead.created_at >= lo) & (Lead.created_at < hi)))
+                                       (Lead.created_at >= lo) & (Lead.created_at < hi),
+                                       (Lead.status_at >= lo) & (Lead.status_at < hi)))
         query = query.where(Lead.status == status) if status else query.where(Lead.status != DELETED_STATUS)
         if user.role in MANAGER_ROLES:
             # своё + чужие повторные, пока я на смене: клиент написал ещё раз — его видит и менеджер смены
@@ -861,8 +874,9 @@ def register(app: FastAPI) -> None:
         elif manager_id:
             query = query.where(Lead.manager_id == manager_id)
         rows = [lead_out(l, at) for l in s.scalars(query.order_by(Lead.created_at))]
+        # «Ждём клиента» и «Закрыты» — по дню последнего статуса (нет его — по дню заявки)
         return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act")
-                                                 or lo.isoformat() <= r["created_at"] < hi.isoformat()]}
+                                                 or lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat()]}
 
     @app.post("/api/leads/{lead_id}/action")
     def lead_action(lead_id: int, body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
