@@ -74,6 +74,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         backfill_booking_at(s)
         backfill_status_at(s)
         fix_people_values(s)
+        backfill_first_touch(s)
         release_closed_bookings(s)
     tg_alerts.start()                   # напоминания в Telegram (если бот настроен)
     app = FastAPI(title="Заявки CrazyDrift", docs_url=None, redoc_url=None)
@@ -136,6 +137,16 @@ def backfill_booking_at(s: Session) -> None:
         last = s.scalar(select(func.max(LeadEvent.at)).where(LeadEvent.lead_id == lead.id,
                         LeadEvent.field.in_(("booking_date", "booking_time", "booking_room"))))
         lead.booking_at = last or lead.created_at
+
+
+def backfill_first_touch(s: Session) -> None:
+    """Заявки, где действие уже отметили («позвонил / написал / СМС» → «не ответил» или «жду ответа»),
+    а статус так и остался «новая», — получают голубя «написали, ждём ответа» (Андрей, 01.12.2026)."""
+    at = now()
+    q = select(Lead).where(Lead.status == "новая", Lead.last_action_result.in_(("noanswer", "waiting")))
+    for lead in s.scalars(q):
+        s.add(LeadEvent(lead_id=lead.id, field="status", old=lead.status, new=FIRST_TOUCH, at=at))
+        lead.status, lead.status_at = FIRST_TOUCH, lead.last_action_at or at
 
 
 def backfill_status_at(s: Session) -> None:
