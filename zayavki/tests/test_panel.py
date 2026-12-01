@@ -1366,3 +1366,21 @@ def test_reaction_100_for_comment(env, monkeypatch):
         tg_alerts.react_processed(s, api)
         tg_alerts.react_processed(s, api)
     assert [x[1]["reaction"] for x in calls if x[0] == "setMessageReaction"] == ['[{"type": "emoji", "emoji": "💯"}]']
+
+
+def test_backfill_first_touch_for_old_actions(env):
+    """Старые заявки: действие «не ответил / жду ответа» отмечено, статус «новая» — при запуске ставится голубь."""
+    from app.db import session_scope
+    from app.main import backfill_first_touch
+    from app.models import Lead
+    c = login(env)
+    a = c.post("/api/leads", json={"phone": "+79262651180"}).json()["lead"]["id"]
+    b = c.post("/api/leads", json={"phone": "+79262651181"}).json()["lead"]["id"]
+    with session_scope() as s:
+        for lid, res in ((a, "waiting"), (b, "answered")):
+            l = s.get(Lead, lid)
+            l.last_action_at, l.last_action_kind, l.last_action_result, l.status = datetime(2026, 11, 5, 11, 0), "sms", res, "новая"
+    with session_scope() as s:
+        backfill_first_touch(s)
+    assert c.get(f"/api/leads/{a}").json()["lead"]["status"] == "написали, ждём ответа"
+    assert c.get(f"/api/leads/{b}").json()["lead"]["status"] == "новая"
