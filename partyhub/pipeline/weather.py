@@ -22,6 +22,7 @@ MIN_DAYS = 28  # меньше — не считаем вовсе
 ENOUGH_DAYS = 90  # меньше — пишем «предварительно»
 EVENT_MIN_DAYS = 5  # снегопадов, морозов… меньше — эффект не считаем
 EVENT_SURE_DAYS = 10  # меньше — эффект с пометкой «предварительно»
+EVENT_P = 0.05  # эффект события показываем как закономерность, только если случайно он выходит реже чем в 5% случаев
 FACTORS = [  # поле, подпись, единица
     ("temp_mean", "Температура", "°C"),
     ("precipitation", "Осадки", "мм"),
@@ -77,6 +78,19 @@ def _series(session: Session, d1: date, d2: date) -> pd.DataFrame:
     return df
 
 
+def _event_p(res: pd.Series, m: pd.Series, sims: int = 2000) -> float:
+    """Насколько часто такая же (или большая) разница получается в случайно выбранных днях того же ряда."""
+    pool = res.dropna().to_numpy()
+    sel = res[m].dropna().to_numpy()
+    n = len(sel)
+    if n == 0 or len(pool) <= n:
+        return 1.0
+    eff = abs(sel.mean())
+    rng = np.random.default_rng(12345)  # одинаковый ответ при каждом открытии дашборда
+    draws = np.array([rng.choice(pool, n, replace=False).mean() for _ in range(sims)])
+    return float((np.sum(np.abs(draws) >= eff) + 1) / (sims + 1))
+
+
 def _first_active(s: pd.Series) -> pd.Timestamp | None:
     """Первый день, начиная с которого заявки идут каждую неделю (раньше — пусто или переносы)."""
     weekly = s.fillna(0).rolling(7, min_periods=7).sum()
@@ -118,12 +132,19 @@ def _analyse(df: pd.DataFrame, target: str) -> dict | None:
             events.append({"event": label, "days": n, "effect": None, "text": "мало таких дней, чтобы судить"})
             continue
         eff = float(res[m].mean()) / mean
-        txt = ("заметной разницы нет" if abs(eff) < 0.07 else
-               f"заявок {'больше' if eff > 0 else 'меньше'} обычного на {abs(eff) * 100:.0f}%") if target == "leads" else (
-               "заметной разницы нет" if abs(eff) < 0.07 else f"заходов {'больше' if eff > 0 else 'меньше'} обычного на {abs(eff) * 100:.0f}%")
-        if n < EVENT_SURE_DAYS:
-            txt += " (предварительно: дней пока мало)"
-        events.append({"event": label, "days": n, "effect": round(eff, 3), "text": txt})
+        p = _event_p(res, m)
+        what = "заявок" if target == "leads" else "заходов"
+        if abs(eff) < 0.07:
+            txt, shown = "заметной разницы нет", None
+        elif p >= EVENT_P:
+            # разница есть, но такая же получается и в случайно выбранных днях — не закономерность
+            txt, shown = (f"{what} {'больше' if eff > 0 else 'меньше'} обычного на {abs(eff) * 100:.0f}%, "
+                          f"но это может быть случайностью"), None
+        else:
+            txt, shown = f"{what} {'больше' if eff > 0 else 'меньше'} обычного на {abs(eff) * 100:.0f}%", round(eff, 3)
+            if n < EVENT_SURE_DAYS:
+                txt += " (предварительно: дней пока мало)"
+        events.append({"event": label, "days": n, "effect": shown, "raw_effect": round(eff, 3), "p": round(p, 3), "text": txt})
     return {"n": int(len(d)), "from": d.index[0].date().isoformat(), "threshold": round(2 / np.sqrt(len(d)), 2),
             "preliminary": len(d) < ENOUGH_DAYS, "factors": factors, "events": events}
 

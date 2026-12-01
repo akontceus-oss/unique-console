@@ -90,3 +90,23 @@ def test_weather_compares_with_search_visits_not_ads(session):
     session.flush()
     w = weather(session, d1 + timedelta(days=39), today=d1 + timedelta(days=40))
     assert {x["visits"] for x in w["daily"] if x["visits"] is not None} == {30}
+
+
+def test_random_event_difference_is_not_shown_as_effect(session):
+    """Снег выпадает в случайные дни, заявки от него не зависят: разница не выдаётся за закономерность."""
+    rng = np.random.default_rng(3)
+    d1 = date(2026, 3, 1)
+    for i in range(120):
+        d = d1 + timedelta(days=i)
+        snow = 3.0 if rng.random() < 0.1 else 0.0
+        session.add(WeatherDay(date=d, temp_mean=0.0, temp_min=-2, temp_max=2, precipitation=snow, rain=0.0,
+                               snowfall=snow, pressure=1013.0, sunshine_h=3.0))
+        for k in range(int(rng.poisson(3)) + 1):
+            session.add(Lead(first_touch_at=datetime.combine(d, datetime.min.time()) + timedelta(hours=10, minutes=k),
+                             last_touch_at=datetime.combine(d, datetime.min.time()), channel="form",
+                             source_label="SEO", status="new"))
+    session.flush()
+    ev = {e["event"]: e for e in weather(session, d1 + timedelta(days=119), today=d1 + timedelta(days=120))["leads"]["events"]}
+    snow = ev["Снегопад (от 2 см)"]
+    assert snow["p"] >= 0.05 and snow["effect"] is None
+    assert "меньше обычного" not in snow["text"] or "случайностью" in snow["text"]
