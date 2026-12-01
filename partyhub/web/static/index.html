@@ -2451,7 +2451,9 @@ dash.calc('journal_counts', {
     s.textContent = `${t.arrow} ${t.short}`;
     return s;
   }
-  // разница в штуках («+3 запроса»), для Топвизора; lowerBetter — для средней позиции
+  // разница в штуках («+3 запроса»), для Топвизора; lowerBetter — для средней позиции.
+  // Стрелка показывает «лучше / хуже», а не «число больше / меньше»: позиция 37,5 → 35,6 — это ▲ (поднялись),
+  // 35,6 → 37,5 — ▼ (опустились). Так стрелка всегда совпадает с цветом.
   function stepPill(cur, prev, forms, lowerBetter, fmt) {
     const s = el('span', 'ph-trend ph-trend-sm');
     if (!isNum(num(cur)) || !isNum(num(prev))) { s.textContent = 'первая проверка'; s.dataset.tone = 'neutral'; return s; }
@@ -2459,7 +2461,10 @@ dash.calc('journal_counts', {
     const good = lowerBetter ? d < 0 : d > 0;
     s.dataset.tone = d === 0 ? 'neutral' : good ? 'good' : 'bad';
     const n = (fmt || nf1.format)(Math.abs(d));
-    s.textContent = d === 0 ? '→ без изменений' : `${d > 0 ? '▲ +' : '▼ −'}${n}${forms ? ' ' + plural(Math.abs(d), forms) : ''}`;
+    if (d === 0) s.textContent = '→ без изменений';
+    else if (lowerBetter) s.textContent = `${good ? '▲ лучше' : '▼ хуже'} на ${n}`;
+    else s.textContent = `${d > 0 ? '▲ +' : '▼ −'}${n}${forms ? ' ' + plural(Math.abs(d), forms) : ''}`;
+    s.title = lowerBetter ? `было ${one(prev)}, стало ${one(cur)}: чем меньше номер позиции, тем выше сайт в поиске` : '';
     return s;
   }
   const periodDays = () => { const r = rowsOf('kpi').find((k) => k.metric === 'period_days'); return r ? num(r.value) : null; };
