@@ -1425,7 +1425,8 @@ def register(app: FastAPI) -> None:
             merge_into(s, recent, payload, site[:32], at)
             if excursion:
                 add_tag(recent, EXCURSION_TAG)
-            s.flush()
+            s.commit()
+            tg_booking.site(recent, repeat=True, channel=site[:32])      # повтор тоже виден в Telegram
             return {"ok": True, "id": recent.id, "merged": True}
         lead, res = create_lead(s, payload, None, site[:32], at)
         if excursion:

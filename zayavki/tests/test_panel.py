@@ -1197,3 +1197,20 @@ def test_repeat_is_new_and_visible_to_shift_manager(env):
     lead = r.json()["lead"]
     assert lead["group"] != "new" and lead["manager"] == "Лиана"
     assert not [x for x in ec.get("/api/board").json()["leads"] if x["id"] == first["id"]]       # Егору больше не видна
+
+
+def test_site_repeat_goes_to_telegram(env, monkeypatch):
+    """Тот же номер с сайта, прежняя заявка в ожидании — заявка вливается в прежнюю, а в чат приходит «Клиент написал ещё раз»."""
+    from app import tg_booking
+    sent = []
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    h = {"x-intake-token": "in-tok"}
+    first = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-99", "name": "Тест"}).json()
+    c.patch(f"/api/leads/{first['id']}", json={"status": "Перестал отвечать"})
+    again = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-99", "name": "Тест"}).json()
+    assert again["merged"] and again["id"] == first["id"]
+    assert len(sent) == 2 and "Новая заявка" in sent[0] and "Клиент написал ещё раз" in sent[1] and "обращений: 2" in sent[1]
