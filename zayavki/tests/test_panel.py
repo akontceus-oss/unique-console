@@ -1171,6 +1171,34 @@ def test_booked_incomplete_needs_action(env):
     assert r["group"] == "closed" and r["booking_missing"] == []
 
 
+def test_repeat_is_new_and_visible_to_shift_manager(env):
+    """Повтор влился в заявку Лианы — заявка в «Новых»; её видит и менеджер сегодняшней смены (Егор),
+    он может отметить действие и написать комментарий, но не менять поля; после действия — уходит из «Новых», остаётся за Лианой."""
+    from app import clock
+    from datetime import datetime
+    c = login(env)
+    liana, egor = make_manager(c, "liana7", "Лиана"), make_manager(c, "egor7", "Егор")
+    c.put("/api/shifts", json={"day": "2026-11-05", "manager_id": liana})
+    c.put("/api/shifts", json={"day": "2026-11-06", "manager_id": egor})
+    h = {"x-intake-token": "in-tok"}
+    first = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-98", "name": "Тест"}).json()
+    lc = login(env, "liana7", "pass123")
+    lc.patch(f"/api/leads/{first['id']}", json={"status": "Перестал отвечать"})
+    clock.freeze(datetime(2026, 11, 6, 12, 0))
+    again = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-98"}).json()
+    assert again["merged"]
+    ec = login(env, "egor7", "pass123")
+    row = [x for x in ec.get("/api/board").json()["leads"] if x["id"] == first["id"]]
+    assert row and row[0]["group"] == "new" and row[0]["again"] and row[0]["manager"] == "Лиана"
+    assert ec.patch(f"/api/leads/{first['id']}", json={"status": "думает"}).status_code == 403
+    assert ec.patch(f"/api/leads/{first['id']}", json={"manager_comment": "перезвонил, думает"}).status_code == 200
+    r = ec.post(f"/api/leads/{first['id']}/action", json={"kind": "call", "result": "answered"})
+    assert r.status_code == 200, r.text
+    lead = r.json()["lead"]
+    assert lead["group"] != "new" and lead["manager"] == "Лиана"
+    assert not [x for x in ec.get("/api/board").json()["leads"] if x["id"] == first["id"]]       # Егору больше не видна
+
+
 def test_site_repeat_goes_to_telegram(env, monkeypatch):
     """Тот же номер с сайта, прежняя заявка в ожидании — заявка вливается в прежнюю, а в чат приходит «Клиент написал ещё раз»."""
     from app import tg_booking

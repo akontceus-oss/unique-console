@@ -60,6 +60,11 @@ def booking_missing(lead: Lead) -> list[str]:
     return [t for k, t in BOOKING_REQUIRED if not getattr(lead, k)]
 
 
+def is_again(lead: Lead) -> bool:
+    """Клиент написал ещё раз (повтор влился в заявку), а с ним после этого ещё не работали."""
+    return bool(lead.bumped_at and (lead.touched_at is None or lead.touched_at < lead.bumped_at))
+
+
 def board_group(lead: Lead, at: datetime) -> str:
     """Колонка доски заявок: new — новая, act — нужно действие, wait — отработана, ждём клиента, closed — бронь или отказ.
     Оплаченная бронь, где заполнено не всё, — в «Нужно действие», пока не дозаполнят."""
@@ -67,8 +72,8 @@ def board_group(lead: Lead, at: datetime) -> str:
         return "act" if booking_missing(lead) else "closed"
     if lead.status in CLOSED_STATUSES:
         return "closed"
-    if lead.bumped_at and (lead.touched_at is None or lead.touched_at < lead.bumped_at):
-        return "act"                                   # клиент написал ещё раз
+    if is_again(lead):
+        return "new"                                   # клиент написал ещё раз — это новое обращение (Андрей, 01.12)
     if lead.status == "новая" and lead.last_action_at is None:
         return "new"
     if lead.next_contact_at and lead.next_contact_at > at:

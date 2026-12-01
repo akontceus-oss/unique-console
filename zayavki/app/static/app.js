@@ -389,8 +389,9 @@ const whenText = (iso) => `${dayWord(iso)} ${fmtTime(iso)}`;
 
 // Один порядок для доски и таблицы: свежие сверху; в «Нужно действие» сверху — «клиент написал ещё раз»
 const newestFirst = (a, b) => (a.created_at < b.created_at ? 1 : -1);
+const cameAt = (l) => (l.again && l.bumped_at) || l.created_at;      // повторная — по времени нового обращения
 const byGroup = {
-  new: newestFirst,
+  new: (a, b) => (cameAt(a) < cameAt(b) ? 1 : -1),
   act: (a, b) => (b.again - a.again) || newestFirst(a, b),
   wait: (a, b) => ((a.last_action?.at || "") < (b.last_action?.at || "") ? -1 : 1),   // только что отработанная — внизу
   closed: (a, b) => (a.updated_at < b.updated_at ? 1 : -1),
@@ -899,6 +900,11 @@ async function openLead(id) {
   openLead.ac?.abort();
   const ac = (openLead.ac = new AbortController()), sig = { signal: ac.signal };
   body$.dataset.lead = l.id;
+  // чужая повторная заявка у менеджера смены: можно отметить действие и написать комментарий, остальное — у её менеджера
+  const foreign = isManager() && l.manager_id !== state.me?.id;
+  body$.classList.toggle("foreign-ro", foreign);
+  if (foreign) body$.querySelectorAll("input, select, textarea, button").forEach((el) => { if (!el.closest("[data-k=manager_comment]")) el.disabled = true; });
+  if (foreign) body$.insertAdjacentHTML("afterbegin", `<div class="note foreign-note"><b>🔁 Клиент написал ещё раз. Его ведёт ${esc(l.manager || "другой менеджер")}.</b> Свяжитесь с клиентом и отметьте, что сделали, — заявка уйдёт из «Новых», менеджер у неё не поменяется. Здесь можно только написать комментарий.</div>`);
   openLead.flush = () => { clearTimeout(typing); return save(); };
   body$.addEventListener("change", () => save(), sig);
   body$.addEventListener("input", (e) => {
@@ -1052,11 +1058,11 @@ function repeatNote(l, dups) {
 
 function boardCard(l) {
   const paid = l.status === "бронь оплачена";
-  return `<article class="b-card ${l.alert ? "b-alert" : ""} ${paid ? "b-paid" : ""}" data-id="${l.id}">
-    <div class="b-top"><strong>${esc(l.name || "Без имени")}</strong><span>${whenText(l.created_at)}${isStaff() && l.manager ? `<em>${esc(l.manager)}</em>` : ""}</span></div>
+  return `<article class="b-card ${l.alert ? "b-alert" : ""} ${paid ? "b-paid" : ""} ${l.again ? "b-repeat" : ""}" data-id="${l.id}">
+    <div class="b-top"><strong>${esc(l.name || "Без имени")}</strong><span>${whenText(cameAt(l))}${isStaff() && l.manager ? `<em>${esc(l.manager)}</em>` : ""}</span></div>
     <div class="b-phone">${esc(l.phone)}</div>
     ${movedNote(l)}
-    ${l.again ? '<div class="b-again">🔔 Клиент написал ещё раз</div>' : ""}
+    ${l.again ? `<div class="b-again">🔁 Повторное обращение${l.manager_id !== state.me?.id && l.manager ? ` · ведёт ${esc(l.manager)}` : ""} · ${l.merged_count + 1}-е</div>` : ""}
     ${boardSource(l)}
     ${l.holiday_dates?.length ? `<div class="b-date">Праздник: ${esc(l.holiday_dates.map((d) => fmtDate(d)).join(", "))}</div>` : ""}
     <div class="b-tags"><span class="b-st ${STATUS_CLASS[l.status] || ""}">${esc(l.status)}</span>${l.next_contact_at ? `<span class="b-next">Связаться ${fmtDT(l.next_contact_at)}</span>` : ""}</div>
@@ -1069,7 +1075,7 @@ function boardCard(l) {
 function boardStrip(l) {
   const open = boardOpen.has(l.id);
   const book = l.booking_date ? `Бронь ${fmtDate(l.booking_date).slice(0, 5)}${l.booking_time ? " " + l.booking_time : ""}${l.booking_room ? ", " + l.booking_room : ""}` : "";
-  return `<article class="b-strip ${open ? "open" : ""} ${l.status === "бронь оплачена" ? "b-paid" : ""}" data-strip="${l.id}">
+  return `<article class="b-strip ${open ? "open" : ""} ${l.status === "бронь оплачена" ? "b-paid" : ""} ${l.again ? "b-repeat" : ""}" data-strip="${l.id}">
     <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}</strong><span>${esc(l.status)}</span></div>
     ${open ? `<div class="b-strip-body">
       <div>${esc(l.phone)}${l.manager ? ` · ${esc(l.manager)}` : ""}</div>
