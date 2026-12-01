@@ -904,7 +904,7 @@ def register(app: FastAPI) -> None:
         if kind not in ACTION_KINDS or result not in ACTION_RESULTS:
             raise HTTPException(422, "Выберите действие и что получилось")
         at = now()
-        # новая заявка, написали/позвонили, а клиент ещё не ответил — статус «первое касание»
+        # новая заявка, написали/позвонили, а клиент ещё не ответил — статус «написали, ждём ответа»
         if lead.status == "новая" and result in ("waiting", "noanswer") and can_manage(user, lead):
             apply_changes(s, lead, {"status": FIRST_TOUCH}, user, at)
         lead.last_action_at, lead.last_action_kind, lead.last_action_result = at, kind, result

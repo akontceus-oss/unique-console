@@ -1288,10 +1288,10 @@ def test_booking_shows_in_month_of_change_and_of_party(env):
 
 
 def test_first_touch_status(env):
-    """Новая заявка: «Отправил СМС → жду ответа» — статус сам «первое касание», заявка в «Ждём клиента»; «ответил» — статус не трогаем."""
+    """Новая заявка: «Отправил СМС → жду ответа» — статус сам «написали, ждём ответа», заявка в «Ждём клиента»; «ответил» — статус не трогаем."""
     c = login(env)
     lid = c.post("/api/leads", json={"phone": "+79262651166"}).json()["lead"]["id"]
     r = c.post(f"/api/leads/{lid}/action", json={"kind": "sms", "result": "waiting"}).json()["lead"]
-    assert r["status"] == "первое касание" and r["group"] == "wait"
+    assert r["status"] == "написали, ждём ответа" and r["group"] == "wait"
     lid2 = c.post("/api/leads", json={"phone": "+79262651167"}).json()["lead"]["id"]
     assert c.post(f"/api/leads/{lid2}/action", json={"kind": "call", "result": "answered"}).json()["lead"]["status"] == "новая"
