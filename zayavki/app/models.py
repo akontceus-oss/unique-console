@@ -93,7 +93,7 @@ SITE_LABELS = {
 }
 # Адрес сайта — ссылкой под названием
 # реакция бота на сообщение о заявке, когда менеджер проставил статус
-PROCESSED_REACTION = "👌"
+PROCESSED_REACTION = "💯"      # заявку взяли в работу: взяли, статус, действие, комментарий или любое поле (Андрей, 01.12)
 SITE_URLS = {"site": "happy-birthday-msk.ru", "hbmsk": "happy-birthday-msk.ru", "tilda-hbmsk": "happy-birthday-msk.ru",
              "tilda-vnukovo": "vnukovo-crazydrift.ru"}
 # Вкладки карточки заявки. Значение вне списка можно вписать вручную («Другое»).
@@ -261,7 +261,9 @@ class Lead(Base):
     booking_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # id этого сообщения в чате
     # сообщение «Новая заявка» в чате (с сайта или вручную): id и поставлена ли реакция «обработана»
     new_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    new_msg_reacted: Mapped[bool] = mapped_column(Boolean, default=False)
+    new_msg_reacted: Mapped[bool] = mapped_column(Boolean, default=False)   # реакция стоит — больше не трогаем
+    new_msg_reaction: Mapped[str] = mapped_column(String(8), default="")     # какая реакция стоит сейчас
+    new_msg_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)   # когда ушло сообщение (повтор — новое сообщение и новая реакция)
 
     status: Mapped[str] = mapped_column(String(32), default="новая")
     refusal_reason: Mapped[str] = mapped_column(String(64), default="")
