@@ -217,7 +217,7 @@ function contactPicker(v, next) {
 }
 // одна дата без маски: пустое поле с календариком справа, выбор — нажатием
 function datePickOne(v) {
-  return `<div class="dates one" data-one="1" data-dates="${esc(v)}"><button type="button" class="dates-field"><span>${v ? fmtDate(v) : ""}</span>${CAL_ICON}</button><input type="hidden" value="${esc(v)}"></div>`;
+  return `<div class="dates one" data-one="1" data-dates="${esc(v)}"><button type="button" class="dates-field"><span>${v ? fmtDate(v).slice(0, 5) : ""}</span>${CAL_ICON}</button><input type="hidden" value="${esc(v)}"></div>`;
 }
 function pickedDates(root) {
   const box = root.matches?.(".dates") ? root : root.querySelector(".dates");
@@ -255,7 +255,7 @@ function openDatesPop(box, onClose) {
     if (one) {
       const v = list[0] || "";
       if (hid.value !== v) { hid.value = v; hid.dispatchEvent(new Event("change", { bubbles: true })); }
-      box.querySelector(".dates-field span").textContent = v ? fmtDate(v) : "";
+      box.querySelector(".dates-field span").textContent = v ? fmtDate(v).slice(0, 5) : "";
       return;
     }
     if (timed) {
@@ -724,7 +724,7 @@ async function openLead(id) {
       const pre = (m.prepaid_presets || []).map(String);
       const fmt = Object.fromEntries(pre.map((x) => [x, (+x).toLocaleString("ru-RU") + " ₽"]));
       const pv = l.prepaid_amount ?? "";
-      input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»">${paidNoSum ? '<span class="pb-paid" title="Бронь оплачена, сумма не указана"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>оплачено</span>' : ""}${segTabs("l-prepaid", pre, pv, fmt, { other: "сумма, ₽", inline: true, placeholder: "сумма, ₽", inputmode: "numeric" })}</div>
+      input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»"><span class="pb-paid" title="Бронь оплачена"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></span>${segTabs("l-prepaid", pre, pv, fmt, { other: "сумма, ₽", inline: true, placeholder: "сумма, ₽", inputmode: "numeric" })}</div>
         ${paidDayLocked(l) ? `<div class="pb-date pb-locked" title="День оплаты прошёл — изменить может только руководитель">🔒 ${fmtDayShort(l.prepaid_at)}</div>`
           : `<div class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить">${datePickOne(l.prepaid_at || "")}</div>`}
         <span class="st-sep"></span>${segTabs("l-status", pos, pos.includes(v) ? v : "", STATUS_SHORT, o)}
@@ -906,7 +906,7 @@ async function openLead(id) {
       refreshCountersSoon();
       if ("prepaid_at" in body) {        // дату предоплаты ставит сервер — показываем её в поле
         const box = $("#l-body [data-k=prepaid_at] .dates"), v = r.lead.prepaid_at || "";
-        if (box) { box.dataset.dates = v; box.querySelector("input").value = v; box.querySelector(".dates-field span").textContent = v ? fmtDate(v) : ""; }
+        if (box) { box.dataset.dates = v; box.querySelector("input").value = v; box.querySelector(".dates-field span").textContent = v ? fmtDate(v).slice(0, 5) : ""; }
       }
       $("#l-saved").textContent = "✓ Сохранено";
       $("#l-err").textContent = "";
