@@ -1495,3 +1495,10 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #l-body .prepaid-box:has(input:checked), #l-body .status-bar:has(input[value="бронь оплачена"]:checked) .prepaid-box { border-radius: 14px; padding: 4px; }
   #l-body .pb-paid { padding: 4px 8px 6px; }
 }
+
+/* период: «Сегодня | Декабрь» и календарик той же высоты, что подложка */
+.period-quick { align-items: center; }
+.period-quick .pq-sep { width: 1px; align-self: stretch; margin: 8px 4px; background: #c4c4bc; }
+#f-range { height: var(--pq-h, 40px) !important; min-width: var(--pq-h, 40px); padding: 0 12px !important; border-radius: 999px !important; background: var(--soft); border: 0; display: inline-flex; align-items: center; gap: 8px; }
+#f-range:not(.on) { width: var(--pq-h, 40px) !important; padding: 0 !important; }
+#f-range svg { width: 18px; height: 18px; }

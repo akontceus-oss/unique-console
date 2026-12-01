@@ -105,7 +105,11 @@ function fillFilters() {
 const CAL_ICON_BIG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
 const CAL_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
 // --- период: быстрые кнопки и календарь «нажал первый день — нажал последний»
+const MONTHS_NOM = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 function setPeriod(from, to, quick = "") {
+  $("#f-month").textContent = MONTHS_NOM[serverNow().getMonth()];          // кнопка подписана текущим месяцем
+  const qh = $("#f-quick").offsetHeight;                                     // календарик — по высоте подложки
+  if (qh) document.documentElement.style.setProperty("--pq-h", qh + "px");
   $("#f-from").value = from || "";
   $("#f-to").value = to || "";
   $$("#f-quick [data-q]").forEach((b) => b.classList.toggle("on", b.dataset.q === quick));
@@ -120,8 +124,8 @@ $("#f-quick").addEventListener("click", (e) => {
   const n = serverNow(), today = isoDay(n);
   if (b.dataset.q === "all") return setPeriod("", "", "all");
   if (b.dataset.q === "today") return setPeriod(today, today, "today");
-  if (b.dataset.q === "7") { const d = new Date(n); d.setDate(d.getDate() - 6); return setPeriod(isoDay(d), today, "7"); }
-  if (b.dataset.q === "month") return setPeriod(isoDay(new Date(n.getFullYear(), n.getMonth(), 1)), today, "month");
+  // месяц — весь текущий месяц целиком (брони на конец месяца тоже видны)
+  if (b.dataset.q === "month") return setPeriod(isoDay(new Date(n.getFullYear(), n.getMonth(), 1)), isoDay(new Date(n.getFullYear(), n.getMonth() + 1, 0)), "month");
 });
 const rng = { month: null, start: null, hover: null };
 function renderRange() {
