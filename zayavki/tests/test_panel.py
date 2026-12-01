@@ -1164,7 +1164,7 @@ def test_booked_incomplete_needs_action(env):
     src = c.get("/api/meta").json()["sources"][0]["id"]
     lid = c.post("/api/leads", json={"phone": "+79629311690", "name": "Ольга"}).json()["lead"]["id"]
     r = c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000}).json()["lead"]
-    assert r["group"] == "act" and "дата" in r["booking_missing"] and "шоу" in r["booking_missing"]
+    assert r["group"] == "act" and "дата" in r["booking_missing"] and "шоу" not in r["booking_missing"]
     assert any(x["id"] == lid and x["group"] == "act" for x in c.get("/api/board").json()["leads"])
     r = c.patch(f"/api/leads/{lid}", json={"source_id": src, "child_age": "7", "kids": "9", "adults": "7", "booking_date": "2026-12-12",
                                            "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт", "booking_show": "Игровой бум"}).json()["lead"]
@@ -1214,6 +1214,27 @@ def test_site_repeat_goes_to_telegram(env, monkeypatch):
     again = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-99", "name": "Тест"}).json()
     assert again["merged"] and again["id"] == first["id"]
     assert len(sent) == 2 and "Новая заявка" in sent[0] and "Клиент написал ещё раз" in sent[1] and "обращений: 2" in sent[1]
+
+
+def test_show_needed_on_last_shift_before_party(env):
+    """Бронь без шоу — в «Закрыты»; в последнюю смену менеджера перед праздником — снова в «Нужно действие», «Дозаполнить: шоу»."""
+    from app import clock
+    c = login(env)
+    mid = make_manager(c, "bm6", "Лиана")
+    for d in ("2026-12-03", "2026-12-04"):
+        c.put("/api/shifts", json={"day": d, "manager_id": mid})
+    src = c.get("/api/meta").json()["sources"][0]["id"]
+    lid = c.post("/api/leads", json={"phone": "+79162716765", "name": "Жанна", "manager_id": mid}).json()["lead"]["id"]
+    full = {"status": "бронь оплачена", "prepaid_amount": 5000, "source_id": src, "child_age": "7", "kids": "9", "adults": "7",
+            "booking_date": "2026-12-06", "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"}
+    assert c.patch(f"/api/leads/{lid}", json=full).json()["lead"]["group"] == "closed"
+    for day, group in (("2026-12-03", "closed"), ("2026-12-04", "act"), ("2026-12-05", "act"), ("2026-12-07", "closed")):
+        clock.freeze(datetime.fromisoformat(day + "T12:00"))
+        r = c.get(f"/api/leads/{lid}").json()["lead"]
+        assert r["group"] == group, (day, r["group"])
+        assert ("шоу" in r["booking_missing"]) == (group == "act")
+    clock.freeze(datetime(2026, 12, 4, 12, 0))
+    assert c.patch(f"/api/leads/{lid}", json={"booking_show": "Игровой бум"}).json()["lead"]["group"] == "closed"
 
 
 def test_closed_goes_to_day_of_status(env):
