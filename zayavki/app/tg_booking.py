@@ -113,11 +113,23 @@ def send(lead_id: int, text: str | None, old_id: int | None = None, old_text: st
     threading.Thread(target=_post, args=(lead_id, text, old_id, old_text, cancel), daemon=True).start()
 
 
-def _bg(text: str) -> None:
+def _bg(text: str, lead_id: int | None = None) -> None:
+    """В отдельном потоке: отправить сообщение о новой заявке и запомнить его id — потом на него встанет реакция."""
     try:
-        _api("sendMessage", text=text, parse_mode="HTML", disable_web_page_preview="true")
+        mid = _api("sendMessage", text=text, parse_mode="HTML", disable_web_page_preview="true")["message_id"]
     except Exception as e:                          # Telegram недоступен — не мешаем работе панели
         log.warning("Telegram: заявка не отправлена: %s", type(e).__name__)
+        return
+    if lead_id is None:
+        return
+    try:
+        from .db import session_scope
+        with session_scope() as s:
+            lead = s.get(Lead, lead_id)
+            if lead:
+                lead.new_msg_id = mid
+    except Exception as e:
+        log.warning("Telegram: не запомнил сообщение о заявке: %s", type(e).__name__)
 
 
 def manual_text(lead: Lead, author, employee=None) -> str:
@@ -146,7 +158,35 @@ def manual(lead: Lead, author, employee=None) -> None:
     s = object_session(lead)
     if s is not None and not setting_on(s, "tg_manual"):
         return
-    threading.Thread(target=_bg, args=(manual_text(lead, author, employee),), daemon=True).start()
+    threading.Thread(target=_bg, args=(manual_text(lead, author, employee), lead.id), daemon=True).start()
+
+
+def site_text(lead: Lead) -> str:
+    """Сообщение о новой заявке с сайта."""
+    from .models import SITE_LABELS
+    from .tg_alerts import mention
+    rows = ["🆕 <b>Новая заявка — " + escape(SITE_LABELS.get(lead.channel, lead.channel or "сайт")) + "</b>",
+            " · ".join(x for x in (f"№{lead.id}", format_phone(lead.phone_norm) or escape(lead.phone or ""), escape(lead.name or "")) if x),
+            f"Менеджер: {mention(lead.manager) if lead.manager else '—'}" + (" · пришла вне смены" if lead.late else "")]
+    if lead.source:
+        rows.append(f"Канал: {escape(lead.source.name)}")
+    if lead.holiday_date:
+        rows.append(f"Дата праздника: {_day(lead.holiday_date)}")
+    if (lead.admin_comment or "").strip():
+        c = lead.admin_comment.strip()
+        rows.append(f"Комментарий: {escape(c[:300] + ('…' if len(c) > 300 else ''))}")
+    return "\n".join(rows)
+
+
+def site(lead: Lead) -> None:
+    """Новая заявка с сайта — сообщение в чат (ползунок «Заявки с сайтов» в «Настройках»)."""
+    if not os.environ.get("ZAYAVKI_TG_BOT_TOKEN") or not os.environ.get("ZAYAVKI_TG_BOOKING_CHAT"):
+        return
+    from .models import setting_on
+    s = object_session(lead)
+    if s is not None and not setting_on(s, "tg_site"):
+        return
+    threading.Thread(target=_bg, args=(site_text(lead), lead.id), daemon=True).start()
 
 
 def sync(lead: Lead) -> None:

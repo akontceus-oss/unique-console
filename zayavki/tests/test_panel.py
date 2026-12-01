@@ -1093,12 +1093,12 @@ def test_refusal_and_nontarget_reasons(env):
 
 
 def test_manual_lead_telegram(env, monkeypatch):
-    """Заявку завели вручную — сообщение в чат; ползунок в «Настройках» выключает; повтор (слияние) и сайт — без сообщения."""
+    """Заявку завели вручную — сообщение в чат; ползунок в «Настройках» выключает; повтор (слияние) — без сообщения."""
     from app import tg_booking
     sent = []
     monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
     monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
-    monkeypatch.setattr(tg_booking, "_bg", lambda text: sent.append(text))
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
     monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
     c = login(env)
     olga = make_manager(c, "olga11", "Лиана")
@@ -1109,6 +1109,53 @@ def test_manual_lead_telegram(env, monkeypatch):
     c.put("/api/settings", json={"tg_manual": False})
     c.post("/api/leads", json={"phone": "+79629311671", "name": "Ирина", "manager_id": olga})
     assert len(sent) == 1
+
+
+def test_new_lead_message_and_reaction(env, monkeypatch):
+    """Новая заявка с сайта и вручную — сообщение в чат, id запоминается; проставили статус — бот ставит 👌
+    на это сообщение и на напоминания «не обработана». «Взяли» без статуса и удаление — не считается."""
+    from app import tg_alerts, tg_booking
+    from app.db import session_scope
+    from app.models import Lead
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    calls = []
+    def api(method, **kw):
+        calls.append((method, kw))
+        return {"message_id": 100 + len(calls)}
+    monkeypatch.setattr(tg_booking, "_api", api)
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    mid = make_manager(c, "bm9", "Лиана")
+    r = c.post("/api/intake?site=tilda-vnukovo", headers={"x-intake-token": "in-tok"},
+               data={"phone": "+7 926 811-91-20", "name": "Ксения", "comment": "ДР 14 декабря"}).json()
+    site_id = r["id"]
+    assert calls[-1][0] == "sendMessage" and "Новая заявка — Сайт Внуково Crazy Drift" in calls[-1][1]["text"] and "Ксения" in calls[-1][1]["text"]
+    man_id = c.post("/api/leads", json={"phone": "+79268119121", "name": "Ольга", "manager_id": mid}).json()["lead"]["id"]
+    assert "добавлена вручную" in calls[-1][1]["text"]
+    with session_scope() as s:
+        assert s.get(Lead, site_id).new_msg_id == 101 and s.get(Lead, man_id).new_msg_id == 102
+        s.get(Lead, site_id).overdue_tg = '{"msgs": [[555, "‼️ Заявка не обработана"]], "done": false}'
+    def tick():
+        with session_scope() as s:
+            tg_alerts.check_leads(s, datetime(2026, 11, 5, 23, 0), tg_alerts_api)
+    reacts = []
+    def tg_alerts_api(method, **kw):
+        if method == "setMessageReaction":
+            reacts.append((kw["message_id"], kw["reaction"]))
+        return {"message_id": 1}
+    c.post(f"/api/leads/{site_id}/take")                     # взяли, но статус не проставили
+    tick(); assert reacts == []
+    c.patch(f"/api/leads/{site_id}", json={"status": "думает"})
+    tick()
+    assert sorted(m for m, _ in reacts) == [101, 555] and "👌" in reacts[0][1]
+    tick(); assert len(reacts) == 2                           # один раз
+    c.post(f"/api/leads/{man_id}/delete")                     # удалили — не обработана
+    tick(); assert len(reacts) == 2
+    c.put("/api/settings", json={"tg_site": False})
+    n = len(calls)
+    c.post("/api/intake?site=tilda-vnukovo", headers={"x-intake-token": "in-tok"}, data={"phone": "+79268119122"})
+    assert len(calls) == n
 
 
 def test_booked_incomplete_needs_action(env):

@@ -18,7 +18,7 @@ from html import escape
 from sqlalchemy import select
 
 from .clock import now
-from .models import SCHEDULE_ROLES, Lead, Notice, Shift, User, setting_on
+from .models import DELETED_STATUS, PROCESSED_REACTION, SCHEDULE_ROLES, Lead, Notice, Shift, User, setting_on
 from .handover import handover
 from .phones import format_phone
 
@@ -110,6 +110,9 @@ def check_leads(s, at: datetime, api=_api) -> None:
                 log.warning("Telegram: не дописал «взята»: %s", type(e).__name__)
         info["done"] = True
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
+    # 1б) менеджер проставил статус — реакция на сообщение «Новая заявка» и на напоминания (в любое время суток)
+    if setting_on(s, "tg_react"):
+        react_processed(s, at, api)
     # 2) новые напоминания — только в рабочее время и если включены во вкладке «Настройки»
     if not (WORK_FROM <= at.hour < WORK_TO) or not setting_on(s, "tg_overdue"):
         return
@@ -129,6 +132,47 @@ def check_leads(s, at: datetime, api=_api) -> None:
             continue
         info["msgs"].append([mid, text])
         info["last"] = at.isoformat()
+        lead.overdue_tg = json.dumps(info, ensure_ascii=False)
+
+
+def processed(lead: Lead) -> bool:
+    """Заявка обработана — как минимум проставлен статус."""
+    return lead.status not in ("новая", DELETED_STATUS)
+
+
+def react(api, mid: int) -> None:
+    api("setMessageReaction", message_id=mid,
+        reaction=json.dumps([{"type": "emoji", "emoji": PROCESSED_REACTION}], ensure_ascii=False))
+
+
+def react_processed(s, at: datetime, api=_api) -> None:
+    q = select(Lead).where(Lead.new_msg_id.is_not(None), Lead.new_msg_reacted.is_not(True))
+    for lead in s.scalars(q):
+        if not processed(lead):
+            continue
+        mids = [lead.new_msg_id]
+        info = json.loads(lead.overdue_tg) if lead.overdue_tg else {}
+        mids += [mid for mid, _ in info.get("msgs", [])]
+        try:
+            for mid in mids:
+                react(api, mid)
+        except Exception as e:
+            log.warning("Telegram: реакция не поставлена: %s", type(e).__name__)
+            continue
+        lead.new_msg_reacted = True
+    # напоминания о заявках, у которых нет сообщения «Новая заявка» (пришли до включения)
+    old = select(Lead).where(Lead.new_msg_id.is_(None), Lead.overdue_tg.is_not(None), Lead.created_at >= at - timedelta(days=3))
+    for lead in s.scalars(old):
+        info = json.loads(lead.overdue_tg)
+        if info.get("reacted") or not info.get("msgs") or not processed(lead):
+            continue
+        try:
+            for mid, _ in info["msgs"]:
+                react(api, mid)
+        except Exception as e:
+            log.warning("Telegram: реакция не поставлена: %s", type(e).__name__)
+            continue
+        info["reacted"] = True
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
 
 
