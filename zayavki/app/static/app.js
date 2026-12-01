@@ -592,13 +592,15 @@ const PICK_DEFAULT = "7";
 const PKG_MAX = 3;
 // Комнаты и шоу: нажатие включает, повторное — снимает; в базе «Монако + Сингапур» (в порядке списка)
 const MULTI_SEP = " + ";
-const multiList = (k) => (k === "booking_room" ? state.meta.rooms : state.meta.shows) || [];
+// «выберут на месте» — отдельная кнопка после шоу: исключает остальные шоу и считается заполненным
+const SHOW_ONSITE = "Выберут на месте";
+const multiList = (k) => (k === "booking_room" ? state.meta.rooms || [] : [...(state.meta.shows || []), SHOW_ONSITE]);
 const splitMulti = (v) => String(v || "").split("+").map((x) => x.trim()).filter(Boolean);
 function multiTabs(k, v) {
   const cur = splitMulti(v), list = [...multiList(k), ...cur.filter((x) => !multiList(k).includes(x))];
   return list.map((x) => {
     const col = TAB_COLORS[x];
-    return `<button type="button" class="m-tab ${cur.includes(x) ? "on" : ""} ${col ? "dot" : ""}" data-v="${esc(x)}" ${col ? `style="--c:${col[0]};--cf:${col[1]}"` : ""}>${col ? "<i></i>" : ""}${esc(x)}</button>`;
+    return `<button type="button" class="m-tab ${cur.includes(x) ? "on" : ""} ${col ? "dot" : ""} ${x === SHOW_ONSITE ? "m-onsite" : ""}" data-v="${esc(x)}" ${col ? `style="--c:${col[0]};--cf:${col[1]}"` : ""}>${col ? "<i></i>" : ""}${esc(x)}</button>`;
   }).join("");
 }
 function setMulti(f, values) {
@@ -610,7 +612,8 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest(".m-tab"), h = e.target.closest(".hours-box [data-h]");
   if (t) {
     const f = t.closest("[data-k]"), cur = splitMulti(f.querySelector('input[type="hidden"]').value), v = t.dataset.v;
-    setMulti(f, cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]);
+    const next = cur.includes(v) ? cur.filter((x) => x !== v) : v === SHOW_ONSITE ? [v] : [...cur.filter((x) => x !== SHOW_ONSITE), v];
+    setMulti(f, next);
     f.dispatchEvent(new Event("change", { bubbles: true }));
   }
   if (h) {

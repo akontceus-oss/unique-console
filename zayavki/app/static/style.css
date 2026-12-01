@@ -1529,3 +1529,5 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   background: radial-gradient(circle at 100% 0, transparent 15.5px, var(--soft) 16px); }
 .b-island { flex: none; background: var(--soft); border-radius: 16px; padding: 6px; margin-bottom: 8px; display: flex; align-items: center; }
 .b-split-body { background: var(--soft); border-radius: 0 18px 18px 18px; padding: 2px 12px 12px; }
+/* «выберут на месте» — чуть в стороне от списка шоу */
+.m-tab.m-onsite { margin-left: 18px; }
