@@ -440,3 +440,24 @@ class SyncCursor(Base):
 
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[str] = mapped_column(String(255), default="")
+
+
+class WeatherDay(Base):
+    """Погода за день в городе проекта (Open-Meteo): чтобы сравнить с заявками и показать прогноз.
+
+    forecast — строка из прогноза (будущий день); после того как день прошёл, её перезапишет факт.
+    """
+
+    __tablename__ = "weather_daily"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    date: Mapped[date] = mapped_column(Date, unique=True, index=True)
+    temp_mean: Mapped[float | None] = mapped_column(Float, nullable=True)
+    temp_min: Mapped[float | None] = mapped_column(Float, nullable=True)
+    temp_max: Mapped[float | None] = mapped_column(Float, nullable=True)
+    precipitation: Mapped[float | None] = mapped_column(Float, nullable=True)  # мм, всего
+    rain: Mapped[float | None] = mapped_column(Float, nullable=True)  # мм
+    snowfall: Mapped[float | None] = mapped_column(Float, nullable=True)  # см свежего снега
+    pressure: Mapped[float | None] = mapped_column(Float, nullable=True)  # гПа, на уровне моря
+    sunshine_h: Mapped[float | None] = mapped_column(Float, nullable=True)  # часов солнца
+    forecast: Mapped[bool] = mapped_column(Boolean, default=False)

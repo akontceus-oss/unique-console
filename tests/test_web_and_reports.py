@@ -161,10 +161,13 @@ def test_split_message_and_buttons():
     assert action_buttons([5])[0][0]["callback_data"] == "ap:5"
 
 
-def test_daily_job_skips_unconfigured_sources(session, fixed_now):
+def test_daily_job_skips_unconfigured_sources(session, fixed_now, monkeypatch):
+    from partyhub import config
     from partyhub.jobs import daily
     from partyhub.models import CollectorRun
 
+    monkeypatch.setenv("WEATHER_LAT", "")  # погода по умолчанию включена (Москва) — в тесте без сети
+    config.get_settings.cache_clear()
     res = daily(date(2026, 10, 20))
     assert {c["status"] for c in res["collect"]} == {"skipped"}
     from partyhub.jobs import COLLECTORS

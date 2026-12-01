@@ -70,6 +70,24 @@ def dashboard_kpi(session: Session, d1: date, d2: date, sm: dict, tr: dict, sour
     return out
 
 
+def _weather_sets(session: Session, d2: date) -> dict[str, list[dict]]:
+    """Погода и заявки: связь по факторам, по событиям (снегопад, мороз…), график и прогноз на неделю."""
+    from .pipeline.weather import weather
+
+    w = weather(session, d2)
+    rows, events, meta = [], [], []
+    for target, name in (("leads", "Заявки"), ("visits", "Заходы на сайт")):
+        a = w[target]
+        if not a:
+            continue
+        meta.append({"target": target, "name": name, "days": a["n"], "from": a.get("from"),
+                     "threshold": a.get("threshold"), "preliminary": a.get("preliminary", True)})
+        rows += [{"target": target, **f} for f in a["factors"]]
+        events += [{"target": target, **e} for e in a["events"]]
+    return {"weather_meta": [{"city": w["city"], "has_weather": w["has_weather"]}], "weather_targets": meta,
+            "weather_factors": rows, "weather_events": events, "weather_daily": w["daily"], "weather_forecast": w["forecast"]}
+
+
 def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
     sm = M.summary(session, d1, d2)
     tr = M.traffic(session, d1, d2)
@@ -127,6 +145,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "traffic_daily": tr["daily"],
         "traffic_weekly": tr["weekly"],
         "traffic_sites": tr["sites"],
+        **_weather_sets(session, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),
         "leads": M.leads_list(session, d1, d2),

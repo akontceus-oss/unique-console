@@ -13,6 +13,7 @@ from .collectors.callibri import CallibriCollector
 from .collectors.direct import DirectCollector
 from .collectors.metrika import MetrikaCollector, check_offline_goal, refresh_upload_statuses, upload_conversions
 from .collectors.topvisor import TopvisorCollector
+from .collectors.weather import WeatherCollector
 from .collectors.yclients import YclientsCollector
 from .collectors.zayavki import ZayavkiCollector
 from .config import get_settings
@@ -32,14 +33,15 @@ COLLECTORS = {
     "topvisor": TopvisorCollector,
     "yclients": YclientsCollector,
     "zayavki": ZayavkiCollector,
+    "weather": WeatherCollector,
 }
 
 # Сколько дней назад пересобирать: поздние правки источников (статусы, конверсии) подтягиваются.
 # Топвизор проверяет позиции ночью по своему расписанию: утренний сбор берёт и сегодняшнюю проверку,
 # иначе она попала бы в пульт только через сутки.
-UP_TO_TODAY = {"topvisor"}
+UP_TO_TODAY = {"topvisor", "weather"}
 LOOKBACK = {"direct": 3, "metrika": 3, "callibri": 3, "bitrix24": 45, "bitrix_chat": 3, "topvisor": 3, "yclients": 60,
-            "zayavki": 60}
+            "zayavki": 60, "weather": 10}
 
 
 def collect(session: Session | None = None, date_from: date | None = None, date_to: date | None = None,
