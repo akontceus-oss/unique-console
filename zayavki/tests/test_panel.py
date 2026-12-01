@@ -1248,3 +1248,14 @@ def test_closed_goes_to_day_of_status(env):
     nov = c.get("/api/board", params={"date_from": "2026-11-01", "date_to": "2026-11-30"}).json()["leads"]
     assert [x["group"] for x in dec if x["id"] == lid] == ["closed"]
     assert not [x for x in nov if x["id"] == lid]
+
+
+def test_owner_only_unknown_source(env):
+    """«Не определено» в канале ставит только владелец; менеджеру — 403."""
+    c = login(env)
+    src = [x for x in c.get("/api/meta").json()["sources"] if x["name"] == "Не определено"][0]["id"]
+    mid = make_manager(c, "bm5", "Лиана")
+    lid = c.post("/api/leads", json={"phone": "+79162716700", "name": "Жанна", "manager_id": mid}).json()["lead"]["id"]
+    mc = login(env, "bm5", "pass123")
+    assert mc.patch(f"/api/leads/{lid}", json={"source_id": src}).status_code == 403
+    assert c.patch(f"/api/leads/{lid}", json={"source_id": src}).json()["lead"]["source_id"] == src
