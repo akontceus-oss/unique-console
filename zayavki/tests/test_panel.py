@@ -1112,7 +1112,7 @@ def test_manual_lead_telegram(env, monkeypatch):
 
 
 def test_new_lead_message_and_reaction(env, monkeypatch):
-    """Новая заявка с сайта и вручную — сообщение в чат, id запоминается; проставили статус — бот ставит 👌
+    """Новая заявка с сайта и вручную — сообщение в чат, id запоминается; взяли в работу — бот ставит 💯
     только на это сообщение (не на напоминания «не обработана»). «Взяли» без статуса и удаление — не считается."""
     from app import tg_alerts, tg_booking
     from app.db import session_scope
@@ -1144,11 +1144,10 @@ def test_new_lead_message_and_reaction(env, monkeypatch):
         if method == "setMessageReaction":
             reacts.append((kw["message_id"], kw["reaction"]))
         return {"message_id": 1}
-    c.post(f"/api/leads/{site_id}/take")                     # взяли, но статус не проставили
-    tick(); assert reacts == []
-    c.patch(f"/api/leads/{site_id}", json={"status": "думает"})
+    tick(); assert reacts == []                               # ещё не трогали
+    c.post(f"/api/leads/{site_id}/take")                     # взяли — уже в работе
     tick()
-    assert [m for m, _ in reacts] == [101] and "👌" in reacts[0][1]
+    assert [m for m, _ in reacts] == [101] and "💯" in reacts[0][1]
     tick(); assert len(reacts) == 1                           # один раз
     c.post(f"/api/leads/{man_id}/delete")                     # удалили — не обработана
     tick(); assert len(reacts) == 1
@@ -1288,7 +1287,7 @@ def test_booking_shows_in_month_of_change_and_of_party(env):
 
 
 def test_reaction_on_marked_action_and_on_repeat(env, monkeypatch):
-    """👌 ставится и когда статус «новая», но отметили действие («СМС · жду ответа»); повтор — новое сообщение и своя реакция."""
+    """💯 ставится и когда статус «новая», но отметили действие («СМС · жду ответа»); повтор — новое сообщение и своя реакция."""
     from app import tg_alerts, tg_booking
     from app.db import session_scope
     monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
@@ -1321,8 +1320,8 @@ def test_reaction_on_marked_action_and_on_repeat(env, monkeypatch):
     assert calls[-1][0] == "setMessageReaction" and calls[-1][1]["message_id"] != first and len(calls) == n + 1
 
 
-def test_reaction_100_for_comment_then_ok(env, monkeypatch):
-    """Статуса нет, но написали комментарий — 💯; потом поставили статус — 👌."""
+def test_reaction_100_for_comment(env, monkeypatch):
+    """Статуса нет, но написали комментарий — 💯, один раз."""
     from app import tg_alerts, tg_booking
     from app.db import session_scope
     monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
@@ -1337,13 +1336,9 @@ def test_reaction_100_for_comment_then_ok(env, monkeypatch):
     lid = c.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"}, json={"phone": "+79262651165"}).json()["id"]
     with session_scope() as s:
         tg_alerts.react_processed(s, api)
-    assert calls[-1][0] == "sendMessage"                       # не трогали — реакции нет
+    assert calls[-1][0] == "sendMessage"
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "В максе закрытый аккаунт, написала смс"})
     with session_scope() as s:
         tg_alerts.react_processed(s, api)
-        tg_alerts.react_processed(s, api)                      # второй раз ту же не ставит
-    assert [x[1]["reaction"] for x in calls if x[0] == "setMessageReaction"] == ['[{"type": "emoji", "emoji": "💯"}]']
-    c.patch(f"/api/leads/{lid}", json={"status": "думает"})
-    with session_scope() as s:
         tg_alerts.react_processed(s, api)
-    assert calls[-1][1]["reaction"] == '[{"type": "emoji", "emoji": "👌"}]'
+    assert [x[1]["reaction"] for x in calls if x[0] == "setMessageReaction"] == ['[{"type": "emoji", "emoji": "💯"}]']
