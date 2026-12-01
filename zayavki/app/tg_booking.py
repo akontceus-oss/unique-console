@@ -137,7 +137,7 @@ def _bg(text: str, lead_id: int | None = None) -> None:
 def manual_text(lead: Lead, author, employee=None) -> str:
     """Сообщение о заявке, которую завели вручную в панели."""
     from .tg_alerts import mention
-    who = escape(author.name) + (f" (со слов: {escape(employee.name)})" if employee else "")
+    who = escape(author.name) + (f" ({escape(employee.name)})" if employee else "")
     rows = ["📝 <b>Новая заявка — добавлена вручную</b>",
             " · ".join(x for x in (f"№{lead.id}", format_phone(lead.phone_norm) or escape(lead.phone or ""), escape(lead.name or "")) if x),
             f"Добавил(а): {who}",
