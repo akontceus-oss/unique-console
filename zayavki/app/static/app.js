@@ -394,10 +394,12 @@ const whenText = (iso) => `${dayWord(iso)} ${fmtTime(iso)}`;
 // Один порядок для доски и таблицы: свежие сверху; в «Нужно действие» сверху — «клиент написал ещё раз»
 const newestFirst = (a, b) => (a.created_at < b.created_at ? 1 : -1);
 const cameAt = (l) => (l.again && l.bumped_at) || l.created_at;      // повторная — по времени нового обращения
+// когда с заявкой последний раз работали: отметили действие или что-то поменяли (статус, комментарий…)
+const workedAt = (l) => [l.last_action?.at, l.status_at, l.created_at].filter(Boolean).sort().pop() || "";
 const byGroup = {
   new: (a, b) => (cameAt(a) < cameAt(b) ? 1 : -1),
   act: (a, b) => (b.again - a.again) || newestFirst(a, b),
-  wait: (a, b) => ((a.last_action?.at || "") < (b.last_action?.at || "") ? -1 : 1),   // только что отработанная — внизу
+  wait: (a, b) => (workedAt(a) < workedAt(b) ? 1 : -1),   // только что отработанная — наверху
   closed: (a, b) => (a.updated_at < b.updated_at ? 1 : -1),
 };
 
@@ -1014,6 +1016,8 @@ async function openLead(id) {
 // «Брони» — оплаченные брони; «Закрыты» (отказ, нецелевой, покататься) спрятаны за кнопкой-архивом в шапке «Брони»
 const BOARD = [["new", "Новые"], ["act", "Нужно действие"], ["wait", "Отработаны, ждём клиента"], ["booked", "Брони"], ["closed", "Закрыты"]];
 let showClosed = false;
+const boardWas = new Map();   // в какой колонке заявка была при прошлой отрисовке
+const boardFlash = new Map(); // заявка → когда переехала (для «подмигивания»)
 const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v9.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V8"/><path d="M10 12h4"/></svg>';
 const boardOpen = new Set();   // раскрытые полоски закрытых заявок
 try { state.view = localStorage.getItem("zv-view") || "board"; } catch { state.view = "board"; }
@@ -1044,8 +1048,17 @@ function renderBoard() {
   state.leads.forEach((l) => by[l.group === "closed" && l.status === "бронь оплачена" ? "booked" : l.group]?.push(l));
   for (const g in by) by[g].sort(byGroup[g === "booked" ? "closed" : g]);
   $("#board").classList.toggle("with-closed", showClosed);
+  // заявка только что переехала в другую колонку — один раз плавно «подмигнёт»
+  const nowMs = Date.now();
+  for (const g in by) for (const l of by[g]) { if (boardWas.size && boardWas.has(l.id) && boardWas.get(l.id) !== g) boardFlash.set(l.id, nowMs); boardWas.set(l.id, g); }
   const list = (g) => `<div class="b-list">${by[g].map(g === "closed" || g === "booked" ? boardStrip : boardCard).join("") || '<p class="b-empty">Пусто</p>'}</div>`;
   // у «Брони» шапка разрезана: слева заголовок, справа отдельный островок с кнопкой «Закрыты»
+  // перерисовка во время «подмигивания» продолжает его с того же места, а не обрывает
+  setTimeout(() => boardFlash.forEach((at, id) => {
+    const el = $(`#board [data-id="${id}"], #board [data-strip="${id}"]`), gone = Date.now() - at;
+    if (gone > 1400) return boardFlash.delete(id);
+    if (el) { el.style.animationDelay = `-${gone}ms`; el.classList.add("b-flash"); }
+  }), 0);
   $("#board").innerHTML = BOARD.filter(([g]) => g !== "closed" || showClosed).map(([g, title]) => g === "booked" ? `
     <section class="b-col b-${g} b-split">
       <div class="b-split-top"><h3 class="b-split-title">${title}<b>${by[g].length}</b></h3>
