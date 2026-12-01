@@ -135,9 +135,20 @@ def check_leads(s, at: datetime, api=_api) -> None:
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
 
 
-def processed(lead: Lead) -> bool:
-    """Заявка обработана — как минимум проставлен статус."""
-    return lead.status not in ("новая", DELETED_STATUS)
+def processed(lead: Lead, s=None) -> bool:
+    """Заявка обработана после сообщения о ней: отметили действие («СМС · жду ответа», «позвонил»…)
+    или поменяли статус. Повторное обращение — так же, но считается только то, что сделали после нового сообщения."""
+    if lead.status == DELETED_STATUS:
+        return False
+    t = lead.new_msg_at
+    if t is None:                                    # сообщения до 01.12 — по-старому
+        return lead.status != "новая" or lead.last_action_at is not None
+    if lead.last_action_at and lead.last_action_at >= t:
+        return True
+    if lead.status == "новая" or s is None:
+        return False
+    from .models import LeadEvent
+    return s.scalar(select(LeadEvent.id).where(LeadEvent.lead_id == lead.id, LeadEvent.field == "status", LeadEvent.at >= t).limit(1)) is not None
 
 
 def react(api, mid: int) -> None:
@@ -148,7 +159,7 @@ def react(api, mid: int) -> None:
 def react_processed(s, api=None) -> None:
     """Реакция только на сообщение «Новая заявка». На напоминания «не обработана» — нет: их бот сам исправляет («✅ Взята»)."""
     for lead in s.scalars(select(Lead).where(Lead.new_msg_id.is_not(None), Lead.new_msg_reacted.is_not(True))):
-        if not processed(lead):
+        if not processed(lead, s):
             continue
         try:
             react(api or _api, lead.new_msg_id)

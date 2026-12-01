@@ -262,6 +262,7 @@ class Lead(Base):
     # сообщение «Новая заявка» в чате (с сайта или вручную): id и поставлена ли реакция «обработана»
     new_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     new_msg_reacted: Mapped[bool] = mapped_column(Boolean, default=False)
+    new_msg_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)   # когда ушло сообщение (повтор — новое сообщение и новая реакция)
 
     status: Mapped[str] = mapped_column(String(32), default="новая")
     refusal_reason: Mapped[str] = mapped_column(String(64), default="")

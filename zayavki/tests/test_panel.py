@@ -1285,3 +1285,37 @@ def test_booking_shows_in_month_of_change_and_of_party(env):
     assert lid in days("2026-12-01", "2026-12-01")        # сегодня поменяли
     assert lid in days("2026-12-20", "2026-12-20")        # день праздника
     assert lid not in days("2026-12-10", "2026-12-10")
+
+
+def test_reaction_on_marked_action_and_on_repeat(env, monkeypatch):
+    """👌 ставится и когда статус «новая», но отметили действие («СМС · жду ответа»); повтор — новое сообщение и своя реакция."""
+    from app import tg_alerts, tg_booking
+    from app.db import session_scope
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    calls = []
+    def api(method, **kw):
+        calls.append((method, kw))
+        return {"message_id": 200 + len(calls)}
+    monkeypatch.setattr(tg_booking, "_api", api)
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    h = {"x-intake-token": "in-tok"}
+    lid = c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651164"}).json()["id"]
+    first = calls[-1]
+    assert c.post(f"/api/leads/{lid}/action", json={"kind": "sms", "result": "waiting"}).status_code == 200
+    with session_scope() as s:
+        tg_alerts.react_processed(s, api)
+    assert calls[-1][0] == "setMessageReaction"
+    # повтор: новое сообщение, реакция только после работы с ним
+    clock.freeze(datetime(2026, 11, 5, 13, 0))
+    c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651164"})
+    n = len(calls)
+    with session_scope() as s:
+        tg_alerts.react_processed(s, api)
+    assert len(calls) == n                                   # ещё не работали
+    clock.freeze(datetime(2026, 11, 5, 13, 5))
+    c.post(f"/api/leads/{lid}/action", json={"kind": "call", "result": "answered"})
+    with session_scope() as s:
+        tg_alerts.react_processed(s, api)
+    assert calls[-1][0] == "setMessageReaction" and calls[-1][1]["message_id"] != first and len(calls) == n + 1
