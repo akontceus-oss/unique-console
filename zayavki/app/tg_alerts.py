@@ -18,7 +18,7 @@ from html import escape
 from sqlalchemy import select
 
 from .clock import now
-from .models import DELETED_STATUS, PROCESSED_REACTION, SCHEDULE_ROLES, Lead, Notice, Shift, User, setting_on
+from .models import DELETED_STATUS, PROCESSED_REACTION, TOUCHED_REACTION, SCHEDULE_ROLES, Lead, Notice, Shift, User, setting_on
 from .handover import handover
 from .phones import format_phone
 
@@ -151,22 +151,35 @@ def processed(lead: Lead, s=None) -> bool:
     return s.scalar(select(LeadEvent.id).where(LeadEvent.lead_id == lead.id, LeadEvent.field == "status", LeadEvent.at >= t).limit(1)) is not None
 
 
-def react(api, mid: int) -> None:
+def react(api, mid: int, emoji: str = PROCESSED_REACTION) -> None:
     api("setMessageReaction", message_id=mid,
-        reaction=json.dumps([{"type": "emoji", "emoji": PROCESSED_REACTION}], ensure_ascii=False))
+        reaction=json.dumps([{"type": "emoji", "emoji": emoji}], ensure_ascii=False))
+
+
+def reaction_for(lead: Lead, s=None) -> str:
+    """👌 — поставили статус или отметили действие; 💯 — статуса нет, но в заявке что-то записали; "" — не трогали."""
+    if processed(lead, s):
+        return PROCESSED_REACTION
+    t = lead.new_msg_at
+    # status_at — последнее изменение заявки человеком (любое поле); «взяли» без правок не считается
+    if lead.status != DELETED_STATUS and lead.status_at and t and lead.status_at >= t:
+        return TOUCHED_REACTION
+    return ""
 
 
 def react_processed(s, api=None) -> None:
     """Реакция только на сообщение «Новая заявка». На напоминания «не обработана» — нет: их бот сам исправляет («✅ Взята»)."""
     for lead in s.scalars(select(Lead).where(Lead.new_msg_id.is_not(None), Lead.new_msg_reacted.is_not(True))):
-        if not processed(lead, s):
-            continue
+        emoji = reaction_for(lead, s)
+        if not emoji or emoji == (lead.new_msg_reaction or ""):
+            continue                                      # 💯 уже стоит — ждём статуса или действия, тогда сменим на 👌
         try:
-            react(api or _api, lead.new_msg_id)
+            react(api or _api, lead.new_msg_id, emoji)
         except Exception as e:
             log.warning("Telegram: реакция не поставлена: %s", type(e).__name__)
             continue
-        lead.new_msg_reacted = True
+        lead.new_msg_reaction = emoji
+        lead.new_msg_reacted = emoji == PROCESSED_REACTION
 
 
 def missing_days(s, today: date) -> list[date]:

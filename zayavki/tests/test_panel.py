@@ -1319,3 +1319,31 @@ def test_reaction_on_marked_action_and_on_repeat(env, monkeypatch):
     with session_scope() as s:
         tg_alerts.react_processed(s, api)
     assert calls[-1][0] == "setMessageReaction" and calls[-1][1]["message_id"] != first and len(calls) == n + 1
+
+
+def test_reaction_100_for_comment_then_ok(env, monkeypatch):
+    """Статуса нет, но написали комментарий — 💯; потом поставили статус — 👌."""
+    from app import tg_alerts, tg_booking
+    from app.db import session_scope
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    calls = []
+    def api(method, **kw):
+        calls.append((method, kw))
+        return {"message_id": 300 + len(calls)}
+    monkeypatch.setattr(tg_booking, "_api", api)
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    lid = c.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"}, json={"phone": "+79262651165"}).json()["id"]
+    with session_scope() as s:
+        tg_alerts.react_processed(s, api)
+    assert calls[-1][0] == "sendMessage"                       # не трогали — реакции нет
+    c.patch(f"/api/leads/{lid}", json={"manager_comment": "В максе закрытый аккаунт, написала смс"})
+    with session_scope() as s:
+        tg_alerts.react_processed(s, api)
+        tg_alerts.react_processed(s, api)                      # второй раз ту же не ставит
+    assert [x[1]["reaction"] for x in calls if x[0] == "setMessageReaction"] == ['[{"type": "emoji", "emoji": "💯"}]']
+    c.patch(f"/api/leads/{lid}", json={"status": "думает"})
+    with session_scope() as s:
+        tg_alerts.react_processed(s, api)
+    assert calls[-1][1]["reaction"] == '[{"type": "emoji", "emoji": "👌"}]'

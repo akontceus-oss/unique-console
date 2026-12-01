@@ -128,7 +128,7 @@ def _bg(text: str, lead_id: int | None = None) -> None:
         with session_scope() as s:
             lead = s.get(Lead, lead_id)
             if lead:
-                lead.new_msg_id, lead.new_msg_reacted = mid, False
+                lead.new_msg_id, lead.new_msg_reacted, lead.new_msg_reaction = mid, False, ""
                 lead.new_msg_at = now()
     except Exception as e:
         log.warning("Telegram: не запомнил сообщение о заявке: %s", type(e).__name__)
