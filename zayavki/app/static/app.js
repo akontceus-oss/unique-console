@@ -707,13 +707,15 @@ async function openLead(id) {
     else if (type === "status") input = sel(m.statuses, v).replace("<select>", `<select class="st-select ${STATUS_CLASS[v] || ""}">`);
     else if (type === "statuses") {
       const o = { colors: statusTabColors(), nodot: true };
-      const paidNoSum = v === "бронь оплачена" && !l.prepaid_amount;   // старые заявки: оплачено, а суммы нет
+      // «бронь оплачена» отдельной кнопкой не показываем: оплату видно по зелёному полю предоплаты.
+      // Старые заявки (оплачено, а суммы нет) — скрытая отмеченная кнопка держит статус, в поле — значок «оплачено»
+      const paidNoSum = v === "бронь оплачена" && !l.prepaid_amount;
       const pos = paidNoSum ? [...STATUS_POS, "бронь оплачена"] : STATUS_POS;
       const neg = STATUS_NEG.includes(v) || pos.includes(v) || ["новая", "бронь оплачена"].includes(v) ? STATUS_NEG : [...STATUS_NEG, v];
       const pre = (m.prepaid_presets || []).map(String);
       const fmt = Object.fromEntries(pre.map((x) => [x, (+x).toLocaleString("ru-RU") + " ₽"]));
       const pv = l.prepaid_amount ?? "";
-      input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»">${segTabs("l-prepaid", pre, pv, fmt, { other: "сумма, ₽", inline: true, placeholder: "сумма, ₽", inputmode: "numeric" })}</div>
+      input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»">${paidNoSum ? '<span class="pb-paid" title="Бронь оплачена, сумма не указана"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>оплачено</span>' : ""}${segTabs("l-prepaid", pre, pv, fmt, { other: "сумма, ₽", inline: true, placeholder: "сумма, ₽", inputmode: "numeric" })}</div>
         <div class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить">${datePickOne(l.prepaid_at || "")}</div>
         <span class="st-sep"></span>${segTabs("l-status", pos, pos.includes(v) ? v : "", STATUS_SHORT, o)}
         <span class="st-sep"></span>${segTabs("l-status", neg, neg.includes(v) ? v : "", STATUS_SHORT, o)}</div>`;
