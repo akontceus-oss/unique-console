@@ -88,6 +88,14 @@ def _weather_sets(session: Session, d2: date) -> dict[str, list[dict]]:
             "weather_factors": rows, "weather_events": events, "weather_daily": w["daily"], "weather_forecast": w["forecast"]}
 
 
+def _business_weather_sets(session: Session, d2: date, sm: dict, sq: dict) -> dict[str, list[dict]]:
+    """«Погода в бизнесе»: оценка, шкалы, брони на 30 дней по неделям и по дням недели."""
+    from .pipeline.business_weather import business_weather
+
+    b = business_weather(session, d2 + timedelta(days=1), sm["totals"], sq["regions"])
+    return {"biz_summary": [b["summary"]], "biz_gauges": b["gauges"], "biz_weeks": b["weeks"], "biz_weekdays": b["weekdays"]}
+
+
 def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
     sm = M.summary(session, d1, d2)
     tr = M.traffic(session, d1, d2)
@@ -146,6 +154,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "traffic_weekly": tr["weekly"],
         "traffic_sites": tr["sites"],
         **_weather_sets(session, d2),
+        **_business_weather_sets(session, d2, sm, sq),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),
         "leads": M.leads_list(session, d1, d2),

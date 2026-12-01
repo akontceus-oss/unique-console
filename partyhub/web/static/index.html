@@ -7,29 +7,24 @@
 <link rel="icon" href="data:,">
 <style>
 :root {
-  color-scheme: light dark;
-  --color-fg: #1f1e1d; --color-fg-muted: #6b6862; --color-bg: #faf9f7; --color-panel: #ffffff; --color-border-line: #e6e3dd;
-  --color-ok: #2f7d4f; --color-warn: #a86200; --color-bad: #c0392b;
-  --cds-radius: 10px; --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 16px;
-  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
-  --cds-font-size-caption: 12.5px; --cds-font-size-body: 15px; --cds-font-size-heading: 16px; --cds-font-size-title: 28px;
+  /* Тема «цветные карточки» (01.12.2026), общая с панелью заявок: тёплый фон, белые карточки, Onest */
+  color-scheme: light;
+  --color-fg: #111114; --color-fg-muted: #6a6a72; --color-bg: #f3f3ee; --color-panel: #ffffff; --color-border-line: #ebe9e2; --color-bg-subtle: #f7f6f1;
+  --color-ok: #1f7a4d; --color-warn: #b8640f; --color-bad: #b02a35; --color-accent: #5b4be8;
+  --cds-radius: 22px; --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 14px; --cds-pad-lg: 22px;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 16px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
+  --cds-font-size-caption: 12.5px; --cds-font-size-body: 15px; --cds-font-size-heading: 18px; --cds-font-size-title: 30px;
   --cds-font-weight-medium: 600;
-  --cds-chart-grid: #ece9e3; --cds-chart-axis: #bdb8ae; --cds-chart-muted: #d9d5cc; --cds-chart-reference: #9a958b; --cds-chart-status-critical: #c0392b;
-  --cds-surface-popover: #ffffff; --cds-border: #e0dcd4; --cds-shadow-popover: 0 4px 16px rgba(0, 0, 0, .08); --cds-text-secondary: #6b6862;
+  --cds-chart-grid: #f0eee8; --cds-chart-axis: #dcd9d0; --cds-chart-muted: #ece9e1; --cds-chart-reference: #a7a39a; --cds-chart-status-critical: #b02a35;
+  --cds-surface-popover: #ffffff; --cds-border: #ebe9e2; --cds-shadow-popover: 0 8px 24px rgba(17, 17, 20, .10); --cds-text-secondary: #6a6a72;
   --cds-dur-slow: .35s; --cds-ease-out: cubic-bezier(.2, .8, .2, 1);
-  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-anthropic-serif: Georgia, "Times New Roman", serif;
-  --series-1: #2f6fdb; --series-2: #d9822b; --series-3: #3a9a6a; --series-4: #8a5cc2; --series-5: #c2477a; --series-6: #3aa0b8; --series-7: #9a8a2e; --series-8: #6b6862;
+  --font-anthropic-sans: Onest, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-anthropic-serif: Onest, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --series-1: #ee7a3b; --series-2: #5b4be8; --series-3: #2ba3a0; --series-4: #e9b949; --series-5: #4f8ef7; --series-6: #e46fa0; --series-7: #8fae3c; --series-8: #8a8f98;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-fg: #ecebe8; --color-fg-muted: #a5a29b; --color-bg: #1b1b1a; --color-panel: #242422; --color-border-line: #383733;
-    --color-ok: #6cc28e; --color-warn: #e0a34a; --color-bad: #ef7b6c;
-    --cds-chart-grid: #33322f; --cds-chart-axis: #5b5953; --cds-chart-muted: #4a4844; --cds-chart-reference: #8b887f; --cds-chart-status-critical: #ef7b6c;
-    --cds-surface-popover: #2c2c2a; --cds-border: #44423e; --cds-text-secondary: #a5a29b;
-    --series-1: #6a9cf0; --series-2: #f0a35a;
-  }
-}
+@font-face { font-family: Onest; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/static/fonts/onest-cyrillic-ext-wght-normal.woff2) format("woff2"); unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F; }
+@font-face { font-family: Onest; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/static/fonts/onest-cyrillic-wght-normal.woff2) format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Onest; font-style: normal; font-weight: 100 900; font-display: swap; src: url(/static/fonts/onest-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); }
 #dash-root { padding: 20px clamp(12px, 3vw, 32px) 48px; }
 .dash-skeleton { color: transparent !important; background: var(--color-border-line); border-radius: 4px; }
@@ -304,6 +299,79 @@ window.PH = {
   .ph-anim { animation: ph-fade var(--cds-dur-slow) var(--cds-ease-out); }
   @keyframes ph-fade { from { opacity: 0; } to { opacity: 1; } }
 }
+
+/* ===================== Тема «цветные карточки» (01.12.2026) =====================
+   Слой поверх прежних стилей: разметка и логика не тронуты. Общая с панелью заявок. */
+body { -webkit-font-smoothing: antialiased; }
+.ph-title { font-weight: 600; letter-spacing: -0.02em; font-size: 30px; }
+.ph-tabs { display: inline-flex; max-width: 100%; border: 0; background: var(--color-panel); padding: 5px; border-radius: 999px; gap: 2px; margin: var(--cds-gap-md) 0 var(--cds-gap-lg); }
+.ph-tab { border: 0; border-radius: 999px; margin: 0; padding: 8px 16px; color: var(--color-fg); font-size: 14px; }
+.ph-tab:hover { background: var(--color-bg-subtle); }
+.ph-tab[aria-selected="true"] { background: var(--color-fg); color: #fff; border: 0; }
+.ph-tab[aria-selected="true"] .ph-badge { background: #fff; color: var(--color-fg); }
+.ph-seg { background: var(--color-panel); padding: 4px; border-radius: 999px; display: inline-flex; gap: 2px; }
+.ph-seg button { border: 0; padding: 6px 14px; font-size: 13px; }
+.ph-seg button[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+.ph-card { border: 0; border-radius: 24px; padding: 22px 24px; }
+.ph-card h2 { font-size: 19px; letter-spacing: -0.01em; }
+.ph-strip { background: var(--color-panel); border: 0; border-radius: 24px; }
+.ph-kpi-value, .ph-hero-value, .ph-strip-item b { font-weight: 300; letter-spacing: -0.02em; }
+.ph-kpis .ph-card { border-radius: 22px; padding: 18px 20px; }
+.ph-mini > div { border: 0; background: var(--color-bg-subtle); border-radius: 18px; }
+.ph-trend { border-radius: 999px; }
+.ph-trend[data-tone="good"] { background: #ddf1e5; color: #1f7a4d; }
+.ph-trend[data-tone="bad"] { background: #fbe0e2; color: #b02a35; }
+.ph-trend[data-tone="neutral"] { background: #efeee8; color: #6a6a72; }
+.ph-arrow[data-tone="good"] { background: #ddf1e5; } .ph-arrow[data-tone="bad"] { background: #fbe0e2; }
+.ph-tablebox { border-top: 0; border-radius: 16px; }
+.ph-table th { background: var(--color-panel); border-bottom: 1px solid var(--color-border-line); }
+.ph-table td { border-bottom: 1px solid #f2f1ec; }
+.ph-table tbody tr:hover td { background: var(--color-bg-subtle); }
+.ph-search, .ph-select { border-radius: 999px; padding: 6px 14px; background: var(--color-panel); }
+.ph-act { border-radius: 999px; padding: 3px 12px; }
+.ph-act[data-act="approve"] { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+.ph-chip { border-radius: 999px; padding: 0 8px; }
+.ph-track i { border-radius: 999px; }
+.ph-tip { border-radius: 14px; padding: 8px 12px; }
+.ph-cellbar i { border-radius: 999px; }
+.ph-seo-dist { border-radius: 999px; }
+.ph-wx-day { border-radius: 18px; background: var(--color-bg-subtle); }
+.ph-wx-day.ph-alert { background: #fff; box-shadow: inset 0 0 0 2px #e9a23b; }
+/* --- Погода в бизнесе --- */
+.ph-biz { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-md); }
+.ph-biz-main { background: #fff6ec !important; display: flex; flex-direction: column; gap: 16px; }
+.ph-biz-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ph-biz-score { font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: #fff; white-space: nowrap; }
+.ph-biz-now { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.ph-biz-now svg { flex: none; }
+.ph-biz-verdict { flex: 1; min-width: 14rem; display: flex; flex-direction: column; gap: 10px; }
+.ph-biz-verdict b { font-size: 32px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+.ph-biz-verdict p { margin: 0; font-size: 14px; line-height: 1.5; color: #3d3d44; }
+.ph-biz-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-biz-weeks { display: flex; flex-wrap: wrap; gap: 8px; }
+.ph-biz-week { flex: 1 1 96px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border-radius: 18px; background: #f7f6f1; font-size: 12px; color: #6a6a72; }
+.ph-biz-week:first-child { background: #fff; box-shadow: 0 2px 10px rgba(17, 17, 20, .06); }
+.ph-biz-week b { font-size: 18px; font-weight: 600; color: var(--color-fg); }
+.ph-gauges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; }
+.ph-gauge { flex: 1; min-width: 84px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.ph-gauge > b { font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ph-gauge-bar { position: relative; width: 28px; height: 150px; border-radius: 14px; background: #f1efe8; }
+.ph-gauge-bar i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 14px; }
+.ph-gauge-bar s { position: absolute; left: -5px; right: -5px; height: 8px; border-radius: 4px; background: #111114; }
+.ph-gauge-bar.ph-off { background: none; box-shadow: inset 0 0 0 2px #d6d3ca; }
+.ph-gauge strong { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.ph-gauge small { font-size: 11px; color: #6a6a72; line-height: 1.3; }
+.ph-gauge-scale { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 11px; color: #6a6a72; border-top: 1px solid #efeee8; padding-top: 10px; }
+.ph-donut-legend { display: grid; gap: 8px; }
+.ph-donut-legend div { display: grid; grid-template-columns: 12px 1fr 3rem 3rem; gap: 8px; align-items: center; font-size: 13px; }
+.ph-donut-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.ph-donut-legend b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ph-donut-legend span:last-child { text-align: right; color: #6a6a72; font-variant-numeric: tabular-nums; }
+.ph-donut-legend .ph-head-row { color: #6a6a72; font-size: 11px; }
+.ph-wdbars { display: flex; align-items: flex-end; gap: 6px; height: 190px; }
+.ph-wdbars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #6a6a72; }
+.ph-wdbars i { width: 14px; border-radius: 8px; background: #f6c3a3; display: block; }
+.ph-wdbars i.ph-hot { background: #ee7a3b; }
 </style>
 
 <div class="ph">
@@ -333,6 +401,18 @@ window.PH = {
 
   <!-- ============================ Дашборд ============================ -->
   <section class="ph-page" id="dashboard" role="tabpanel" aria-label="Дашборд">
+    <div class="ph-biz" id="dash-biz" hidden>
+      <div class="ph-card ph-biz-main">
+        <div class="ph-biz-head"><div><h2>Погода в бизнесе</h2><p class="ph-sub" id="biz-sub" style="margin:0">Сейчас и прогноз на ближайшие 30 дней</p></div><span class="ph-biz-score" id="biz-score">—</span></div>
+        <div class="ph-biz-now"><div id="biz-icon"></div><div class="ph-biz-verdict"><b id="biz-name">—</b><p id="biz-text"></p><div class="ph-biz-tags" id="biz-tags"></div></div></div>
+        <div class="ph-biz-weeks" id="biz-weeks"></div>
+      </div>
+      <div class="ph-card" style="display:flex;flex-direction:column;gap:16px">
+        <div><h2>Из чего складывается погода</h2><p class="ph-sub" style="margin:0">Каждая шкала — от «плохо» внизу до «отлично» вверху, середина — норма. Чёрная риска — где мы сейчас. Пунктир — показатель пока не считается</p></div>
+        <div class="ph-gauges" id="biz-gauges"></div>
+        <div class="ph-gauge-scale"><span>Солнце — 75+</span><span>Переменная облачность — 55–74</span><span>Облачно — 35–54</span><span>Дождь — ниже 35</span></div>
+      </div>
+    </div>
     <div class="ph-card ph-block" id="card-news">
       <h2>Главное за период</h2>
       <p class="ph-sub" id="news-sub">Сравниваем с таким же периодом до этого</p>
@@ -345,6 +425,18 @@ window.PH = {
     </div>
 
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
+
+    <div class="ph-grid" id="dash-mix" style="align-items:start">
+      <div class="ph-card" style="display:flex;flex-direction:column;gap:12px">
+        <div><h2>Откуда заявки</h2><p class="ph-sub" id="donut-sub" style="margin:0">Доли источников за период. Чем больше доля, тем толще сектор</p></div>
+        <div id="ch-donut" style="display:flex;justify-content:center"></div>
+        <div class="ph-donut-legend" id="donut-legend"></div>
+      </div>
+      <div class="ph-card" style="display:flex;flex-direction:column;gap:12px">
+        <div><h2>Брони на ближайшие 30 дней</h2><p class="ph-sub" id="wd-sub" style="margin:0">Праздники по дням недели</p></div>
+        <div class="ph-wdbars" id="ch-weekdays"></div>
+      </div>
+    </div>
 
     <div class="ph-card ph-block" id="card-sites">
       <h2>Посещаемость сайтов</h2>
@@ -1733,7 +1825,7 @@ dash.calc('journal_counts', {
     const bars = svg.append('g').selectAll('rect').data(data).join('rect')
       .attr('x', (d) => x(d.date)).attr('width', x.bandwidth())
       .attr('y', (d) => y(num(d.cost) || 0)).attr('height', (d) => Math.max(0, y(0) - y(num(d.cost) || 0)))
-      .attr('rx', Math.min(3, x.bandwidth() / 2)).attr('fill', dash.colors[0]);
+      .attr('rx', Math.min(6, x.bandwidth() / 2)).attr('fill', dash.colors[0]);
     const step = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor((W - ml) / 70))));
     const items = [];
     for (let i = data.length - 1; i >= 0; i -= step) items.unshift({ x: x(data[i].date) + x.bandwidth() / 2, text: dateRu(data[i].date) });
@@ -1776,9 +1868,23 @@ dash.calc('journal_counts', {
     }
     const n = Math.max(2, Math.floor((W - ml - mr) / 80));
     xLabels(svg, x.ticks(n).map((t) => ({ x: x(t), text: dateRu(t.toISOString()) })), W, H, ml, mr);
+    // плавная линия; под первой — мягкая заливка цветом линии (кроме перевёрнутой шкалы позиций)
+    const base = opt.invert ? null : y(Math.max(0, y.domain()[0]));
+    series.forEach((s, k) => {
+      const curve = data.length > 2 ? d3.curveMonotoneX : d3.curveLinear;
+      const defined = (d) => isNum(num(d[s.key]));
+      if (k === 0 && base !== null) {
+        const gid = 'g' + Math.random().toString(36).slice(2, 9);
+        const g = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
+        g.append('stop').attr('offset', 0).attr('stop-color', s.color).attr('stop-opacity', 0.22);
+        g.append('stop').attr('offset', 1).attr('stop-color', s.color).attr('stop-opacity', 0);
+        const area = d3.area().defined(defined).curve(curve).x((d, i) => x(dates[i])).y0(base).y1((d) => y(num(d[s.key])));
+        svg.append('path').attr('d', area(data)).attr('fill', `url(#${gid})`);
+      }
+    });
     for (const s of series) {
-      const line = d3.line().defined((d) => isNum(num(d[s.key]))).x((d, i) => x(dates[i])).y((d) => y(num(d[s.key])));
-      svg.append('path').attr('d', line(data)).attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', 2).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
+      const line = d3.line().defined((d) => isNum(num(d[s.key]))).curve(data.length > 2 ? d3.curveMonotoneX : d3.curveLinear).x((d, i) => x(dates[i])).y((d) => y(num(d[s.key])));
+      svg.append('path').attr('d', line(data)).attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', 2.5).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
       if (opt.dots) data.forEach((d, i) => { const v = num(d[s.key]); if (isNum(v)) svg.append('circle').attr('cx', x(dates[i])).attr('cy', y(v)).attr('r', 3).attr('fill', s.color); });
     }
     ends.sort((a, b) => a.y - b.y);
@@ -2538,7 +2644,12 @@ dash.calc('journal_counts', {
       svg.append('text').attr('class', 'ph-tick').attr('x', ml - 6).attr('y', y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text(tickNum(t));
     }
     xLabels(svg, [{ x: x(0), text: dateRu(rows[0].date) }, { x: x(rows.length - 1), text: dateRu(rows[rows.length - 1].date) }], W, H, ml, mr);
-    const line = (k) => d3.line().defined((r) => isNum(num(r[k]))).x((r, i) => x(i)).y((r) => y(num(r[k])));
+    const line = (k) => d3.line().defined((r) => isNum(num(r[k]))).curve(d3.curveMonotoneX).x((r, i) => x(i)).y((r) => y(num(r[k])));
+    const gid = 'g' + Math.random().toString(36).slice(2, 9);
+    const gr = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
+    gr.append('stop').attr('offset', 0).attr('stop-color', color).attr('stop-opacity', 0.22);
+    gr.append('stop').attr('offset', 1).attr('stop-color', color).attr('stop-opacity', 0);
+    svg.append('path').attr('d', d3.area().defined((r) => isNum(num(r[key]))).curve(d3.curveMonotoneX).x((r, i) => x(i)).y0(y(0)).y1((r) => y(num(r[key])))(rows)).attr('fill', `url(#${gid})`);
     svg.append('path').attr('d', line('prev_' + key)(rows)).attr('fill', 'none').attr('stroke', 'var(--cds-chart-reference)').attr('stroke-width', 1.5).attr('stroke-dasharray', '4 3');
     svg.append('path').attr('d', line(key)(rows)).attr('fill', 'none').attr('stroke', color).attr('stroke-width', 2.25).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
     const tip = tipFor(box);
@@ -2878,6 +2989,150 @@ dash.calc('journal_counts', {
       : 'Заявок пока слишком мало для расчёта: нужно хотя бы 4 недели.';
   }
 
+  // ------------------------------------------------- погода в бизнесе ---
+  const BIZ_ICON = {
+    sun: '<g fill="#F4B740">' + [...Array(12)].map((_, i) => `<rect x="97" y="10" width="6" height="22" rx="3" transform="rotate(${i * 30} 100 100)"/>`).join('') + '</g><circle cx="100" cy="100" r="50" fill="#F4B740"/><circle cx="100" cy="100" r="38" fill="#F8CC5E"/>',
+    part: '<g fill="#F4B740">' + [...Array(12)].map((_, i) => `<rect x="97" y="10" width="6" height="22" rx="3" transform="rotate(${i * 30} 100 100)"/>`).join('') + '</g><circle cx="100" cy="100" r="50" fill="#F4B740"/><circle cx="100" cy="100" r="38" fill="#F8CC5E"/><path d="M84 170h78a24 24 0 0 0 0-48 34 34 0 0 0-64 10 19 19 0 0 0-14 38z" fill="#fff" stroke="#E8E2D6" stroke-width="2"/>',
+    cloud: '<path d="M52 150h96a30 30 0 0 0 0-60 42 42 0 0 0-80 12 24 24 0 0 0-16 48z" fill="#D5DAE1"/><path d="M70 172h70a22 22 0 0 0 0-44 30 30 0 0 0-58 8 18 18 0 0 0-12 36z" fill="#fff" stroke="#E2E5EA" stroke-width="2"/>',
+    rain: '<path d="M52 130h96a30 30 0 0 0 0-60 42 42 0 0 0-80 12 24 24 0 0 0-16 48z" fill="#AEB6C2"/><g stroke="#4F8EF7" stroke-width="5" stroke-linecap="round"><path d="M70 150l-8 20"/><path d="M100 150l-8 20"/><path d="M130 150l-8 20"/></g>',
+  };
+  const WEEK_ICON = {
+    sun: '<circle cx="16" cy="16" r="7" fill="#F4B740"/>',
+    part: '<circle cx="12" cy="12" r="6" fill="#F4B740"/><path d="M10 25h13a5 5 0 0 0 0-10 7 7 0 0 0-13 2 4 4 0 0 0 0 8z" fill="#C9CED6"/>',
+    cloud: '<path d="M9 25h14a6 6 0 0 0 0-12 8 8 0 0 0-15 2 5 5 0 0 0 1 10z" fill="#C9CED6"/>',
+    rain: '<path d="M9 20h14a6 6 0 0 0 0-12 8 8 0 0 0-15 2 5 5 0 0 0 1 10z" fill="#AEB6C2"/><path d="M12 23l-2 5M18 23l-2 5M24 23l-2 5" stroke="#4F8EF7" stroke-width="2" stroke-linecap="round"/>',
+    na: '<circle cx="16" cy="16" r="3" fill="#C9C7BF"/>',
+  };
+  const svgIcon = (inner, size, vb) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('viewBox', vb); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
+  const GAUGE_FMT = { bookings_ahead: int, leads_week: int, conversion: pct, seo: (v) => (num(v) > 0 ? '+' : '') + int(v), cpl: money, cpb: money };
+  const lc = (t) => t.replace('Директ', '\u0000').toLowerCase().replace('\u0000', 'Директ');  // «цена брони Директ»
+  const gaugeColor = (sc) => (sc >= 60 ? '#2E9E6A' : sc >= 40 ? '#E9A23B' : '#D9464F');
+  function dashBiz() {
+    const box = document.getElementById('dash-biz');
+    const sm = rowsOf('biz_summary')[0];
+    box.hidden = !sm;
+    if (!sm) return;
+    const gs = rowsOf('biz_gauges');
+    document.getElementById('biz-sub').textContent = `Сейчас и прогноз на 30 дней: ${dateRu(sm.from)} — ${dateRu(sm.to)}`;
+    document.getElementById('biz-score').textContent = isNum(num(sm.score)) ? `${sm.score} из 100` : 'мало данных';
+    document.getElementById('biz-name').textContent = sm.name;
+    const ic = document.getElementById('biz-icon');
+    ic.replaceChildren(svgIcon(BIZ_ICON[sm.kind] || BIZ_ICON.cloud, 168, '0 0 200 200'));
+    ic.firstChild.setAttribute('role', 'img'); ic.firstChild.setAttribute('aria-label', sm.name); ic.firstChild.removeAttribute('aria-hidden');
+    const on = gs.filter((g) => isNum(num(g.score)));
+    const good = [...on].sort((a, b) => b.score - a.score).filter((g) => g.score >= 55);
+    const bad = [...on].sort((a, b) => a.score - b.score).filter((g) => g.score < 45);
+    const parts = [];
+    if (good.length) parts.push('Хорошо: ' + good.map((g) => lc(g.label)).join(', ') + '.');
+    if (bad.length) parts.push('Стоит присмотреться: ' + bad.map((g) => `${lc(g.label)} (${(GAUGE_FMT[g.key] || int)(g.value)}, ${g.note})`).join('; ') + '.');
+    const weeks = rowsOf('biz_weeks');
+    const weak = weeks.filter((w) => w.days >= 7).sort((a, b) => a.bookings - b.bookings)[0];
+    if (weak) parts.push(`Меньше всего броней — ${dateRu(weak.from)}–${dateRu(weak.to)}: ${weak.bookings}.`);
+    const off = gs.filter((g) => !isNum(num(g.score)));
+    if (off.length) parts.push('Пока не считаются: ' + off.map((g) => lc(g.label)).join(', ') + '.');
+    document.getElementById('biz-text').textContent = parts.join(' ');
+    const tags = document.getElementById('biz-tags');
+    tags.replaceChildren();
+    for (const g of on) {
+      const t = el('span', 'ph-trend ph-trend-sm', `${g.score >= 55 ? '▲' : g.score < 45 ? '▼' : '→'} ${lc(g.label)}`);
+      t.dataset.tone = g.score >= 55 ? 'good' : g.score < 45 ? 'bad' : 'neutral';
+      tags.append(t);
+    }
+    const wb = document.getElementById('biz-weeks');
+    wb.replaceChildren();
+    for (const w of weeks) {
+      const d = el('div', 'ph-biz-week');
+      d.append(el('span', '', `${dateRu(w.from)} – ${dateRu(w.to)}`), svgIcon(WEEK_ICON[w.kind] || WEEK_ICON.cloud, 32, '0 0 32 32'), el('b', '', int(w.bookings)), el('span', '', plural(w.bookings, ['бронь', 'брони', 'броней'])));
+      wb.append(d);
+    }
+    const gb = document.getElementById('biz-gauges');
+    gb.replaceChildren();
+    for (const g of gs) {
+      const c = el('div', 'ph-gauge');
+      const has = isNum(num(g.score));
+      c.append(el('b', '', isNum(num(g.value)) ? (GAUGE_FMT[g.key] || int)(g.value) : '—'));
+      const bar = el('div', 'ph-gauge-bar' + (has ? '' : ' ph-off'));
+      bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', has ? `${g.label}: ${g.score} из 100` : `${g.label}: нет данных`);
+      if (has) {
+        const f = el('i'); f.style.height = g.score + '%'; f.style.background = gaugeColor(g.score);
+        const m = el('s'); m.style.bottom = `calc(${g.score}% - 4px)`;
+        bar.append(f, m);
+      }
+      c.append(bar, el('strong', '', g.label), el('small', '', has ? g.note : 'нет данных'));
+      gb.append(c);
+    }
+  }
+
+  // кольцо «Откуда заявки»: чем больше доля, тем толще сектор
+  const DONUT_SKIP = 'Без источника';
+  function dashDonut() {
+    const rows = rowsOf('sources').filter((r) => num(r.leads) > 0);
+    const known = rows.filter((r) => r.source !== DONUT_SKIP);
+    const none = rows.find((r) => r.source === DONUT_SKIP);
+    const box = document.getElementById('ch-donut');
+    const lg = document.getElementById('donut-legend');
+    box.replaceChildren(); lg.replaceChildren();
+    const total = d3.sum(known, (r) => num(r.leads));
+    document.getElementById('donut-sub').textContent = total
+      ? `${int(total)} ${plural(total, ['заявка', 'заявки', 'заявок'])} с известным источником` + (none ? `. Ещё ${int(none.leads)} — без источника: в панели не заполнен «Канал»` : '') + '. Чем больше доля, тем толще сектор'
+      : 'Заявок с известным источником за период нет';
+    if (!total) return;
+    const W = 320, H = 250, cx = 160, cy = 125, r0 = 48, max = d3.max(known, (r) => num(r.leads));
+    const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).style('max-width', '340px').attr('role', 'img')
+      .attr('aria-label', 'Доли источников заявок: ' + known.map((r) => `${r.source} ${Math.round(100 * num(r.leads) / total)}%`).join(', '));
+    const pie = d3.pie().value((r) => num(r.leads)).sort(null).padAngle(0.02)(known);
+    const tip = tipFor(box);
+    pie.forEach((p, i) => {
+      const color = dash.colors[i % dash.colors.length];
+      const r1 = r0 + 14 + 40 * num(p.data.leads) / max;
+      const arc = d3.arc().innerRadius(r0).outerRadius(r1).cornerRadius(3);
+      svg.append('path').attr('d', arc(p)).attr('transform', `translate(${cx},${cy})`).attr('fill', color)
+        .on('pointerenter pointermove', (event) => {
+          const [mx, my] = d3.pointer(event, box);
+          tip.replaceChildren(el('div', '', p.data.source), el('div', 'ph-tip-d', `заявок ${int(p.data.leads)} · броней ${int(p.data.bookings)}`));
+          placeTip(box, tip, mx, my);
+        })
+        .on('pointerleave', () => { tip.hidden = true; });
+      const share = num(p.data.leads) / total;
+      if (share >= 0.03) {
+        const mid = (p.startAngle + p.endAngle) / 2, sin = Math.sin(mid), cos = -Math.cos(mid);
+        const e = [cx + (r1 + 3) * sin, cy + (r1 + 3) * cos], k = [cx + (r1 + 14) * sin, cy + (r1 + 14) * cos];
+        const right = sin >= 0, tx = k[0] + (right ? 12 : -12);
+        svg.append('path').attr('d', `M${e[0]},${e[1]}L${k[0]},${k[1]}L${tx},${k[1]}`).attr('fill', 'none').attr('stroke', color);
+        svg.append('text').attr('class', 'ph-tick').attr('x', tx + (right ? 4 : -4)).attr('y', k[1]).attr('dy', '0.32em')
+          .attr('text-anchor', right ? 'start' : 'end').text(Math.round(share * 100) + '%');
+      }
+    });
+    svg.append('text').attr('x', cx).attr('y', cy - 6).attr('text-anchor', 'middle').attr('class', 'ph-tick').text('заявок');
+    svg.append('text').attr('x', cx).attr('y', cy + 16).attr('text-anchor', 'middle').attr('font-size', 22).attr('font-weight', 500).attr('fill', 'currentColor').text(int(total));
+    const head = el('div', 'ph-head-row'); head.append(el('span'), el('span', '', 'Источник'), el('span', '', 'заявки'), el('span', '', 'брони')); lg.append(head);
+    known.forEach((r, i) => {
+      const row = el('div'); const sw = el('i'); sw.style.background = dash.colors[i % dash.colors.length];
+      row.append(sw, el('span', '', r.source), el('b', '', int(r.leads)), el('span', '', int(r.bookings)));
+      lg.append(row);
+    });
+  }
+
+  function dashWeekdays() {
+    const rows = rowsOf('biz_weekdays');
+    const box = document.getElementById('ch-weekdays');
+    box.replaceChildren();
+    const total = d3.sum(rows, (r) => num(r.bookings));
+    document.getElementById('wd-sub').textContent = total
+      ? `${int(total)} ${plural(total, ['праздник', 'праздника', 'праздников'])} по дням недели. Яркие — самые загруженные дни`
+      : 'Броней на ближайшие 30 дней пока нет';
+    if (!total) return;
+    const max = d3.max(rows, (r) => num(r.bookings)) || 1;
+    for (const r of rows) {
+      const c = el('div');
+      const bar = el('i', num(r.bookings) >= max * 0.7 ? 'ph-hot' : '');
+      bar.style.height = Math.max(6, 130 * num(r.bookings) / max) + 'px';
+      c.append(el('span', '', int(r.bookings)), bar, el('span', '', r.day));
+      box.append(c);
+    }
+  }
+
   function drawDashboard() {
     const st = state('dash_kpi');
     if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(document.getElementById('dash-news')); return; }
@@ -2885,6 +3140,7 @@ dash.calc('journal_counts', {
     for (const r of rowsOf('dash_kpi')) K[r.metric] = r;
     const pd = periodDays() || 30;
     const regs = state('seo_regions') === 'ok' ? rowsOf('seo_regions') : [];
+    dashBiz();
     dashNews(K, regs, pd);
     const daily = rowsOf('traffic_daily');
     document.querySelectorAll('#dash-hero > .ph-card').forEach((c) => dashHero(c, K, daily, pd));
@@ -2894,6 +3150,8 @@ dash.calc('journal_counts', {
       ['bookings_all', 'Брони'], ['cpb', 'Цена брони из Директа'], ['cost', 'Расход на Директ']]) {
       if (K[m]) kp.append(dashTile(K[m], label));
     }
+    dashDonut();
+    dashWeekdays();
     dashSites(pd);
     dashWeather();
     dashWeeks();
