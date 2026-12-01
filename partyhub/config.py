@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     topvisor_project_id: str = ""
     topvisor_region_index: str = ""
 
+    # --- Погода (Open-Meteo, без ключа) --- для сравнения погоды с заявками; пусто — не собирать
+    weather_city: str = "Москва"
+    weather_lat: str = "55.75"
+    weather_lon: str = "37.62"
+
     # --- Telegram ---
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""

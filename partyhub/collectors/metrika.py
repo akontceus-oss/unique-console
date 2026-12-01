@@ -46,8 +46,9 @@ TRAFFIC_DIMENSIONS = [
     "ym:s:lastsignSearchEngineRoot",
     "ym:s:lastsignSocialNetwork",
 ]
-# При первом сборе источников трафика берём полгода истории, чтобы на дашборде сразу было с чем сравнивать.
-TRAFFIC_BACKFILL_DAYS = 180
+# При первом сборе источников трафика берём год истории: на дашборде сразу есть с чем сравнивать,
+# а связь погоды с заходами считается по всем сезонам.
+TRAFFIC_BACKFILL_DAYS = 365
 
 
 API_URL = "https://api-metrika.yandex.net/management/v1"
@@ -88,11 +89,13 @@ class MetrikaClient:
             out.append({"id": str(g["id"]), "name": g.get("name") or "", "type": g.get("type") or "", "identifier": ident or ""})
         return out
 
-    def stat(self, date_from: date, date_to: date, dimensions: list[str], metrics: list[str], filters: str = "") -> list[dict]:
+    def stat(self, date_from: date, date_to: date, dimensions: list[str], metrics: list[str], filters: str = "",
+             ids: str = "") -> list[dict]:
+        """ids — свой счётчик (или несколько через запятую) вместо счётчиков клиента."""
         out, offset, limit = [], 1, 10000
         while True:
             params = {
-                "ids": self.counter_id,
+                "ids": ids or self.counter_id,
                 "date1": date_from.isoformat(),
                 "date2": date_to.isoformat(),
                 "dimensions": ",".join(dimensions),
@@ -197,26 +200,51 @@ class MetrikaCollector(Collector):
         return len(rows) + self.collect_traffic(session, date_from, date_to)
 
     def collect_traffic(self, session: Session, date_from: date, date_to: date) -> int:
-        """Визиты по источникам трафика (поисковики, соцсети, реклама, прямые) — для вкладки «Дашборд»."""
+        """Визиты по источникам трафика (поисковики, соцсети, реклама, прямые) — для вкладки «Дашборд».
+
+        Каждый счётчик собирается отдельно, чтобы дашборд показал посещаемость каждого сайта
+        (например, happy-birthday-msk.ru и лендинг на Тильде). Цель «заявка» есть только у первого счётчика.
+        """
         goal = get_settings().metrika_goal_id.strip()
-        metrics = ["ym:s:visits", "ym:s:bounceRate"] + ([f"ym:s:goal{goal}reaches"] if goal else [])
         cursor_key = f"metrika:traffic_backfill:{self.client.counter_id}"[:100]
         cursor = session.get(SyncCursor, cursor_key)
         if cursor is None:
             date_from = min(date_from, date_to - timedelta(days=TRAFFIC_BACKFILL_DAYS - 1))
-        rows = self.client.stat(date_from, date_to, TRAFFIC_DIMENSIONS, metrics)
+        sites = self._sites()
+        fetched = []
+        for i, cid in enumerate(self.client.counter_ids):
+            metrics = ["ym:s:visits", "ym:s:bounceRate"] + ([f"ym:s:goal{goal}reaches"] if goal and i == 0 else [])
+            try:
+                rows = self.client.stat(date_from, date_to, TRAFFIC_DIMENSIONS, metrics, ids=cid)
+            except Exception as e:
+                if i == 0:
+                    raise
+                # нет доступа ко второму счётчику — основной сайт всё равно собираем
+                self.warning = f"счётчик {cid} не собран: {type(e).__name__}: {e}"[:500]
+                continue
+            fetched.append((sites.get(cid) or cid, rows))
         session.execute(delete(TrafficStat).where(TrafficStat.date.between(date_from, date_to)))
-        for r in rows:
-            keys = r.get("keys") or r["dims"]
-            d, src, engine, network = [str(x or "") for x in keys]
-            m = r["metrics"]
-            visits = int(_num(m[0]))
-            session.add(TrafficStat(date=date.fromisoformat(d[:10]), source=src[:64], engine=engine[:128], network=network[:128],
-                                    visits=visits, bounces=int(round(visits * _num(m[1]) / 100)),
-                                    goal_reaches=int(_num(m[2])) if len(m) > 2 else 0))
+        n = 0
+        for site, rows in fetched:
+            for r in rows:
+                keys = r.get("keys") or r["dims"]
+                d, src, engine, network = [str(x or "") for x in keys]
+                m = r["metrics"]
+                visits = int(_num(m[0]))
+                session.add(TrafficStat(date=date.fromisoformat(d[:10]), source=src[:64], engine=engine[:128], network=network[:128],
+                                        visits=visits, bounces=int(round(visits * _num(m[1]) / 100)),
+                                        goal_reaches=int(_num(m[2])) if len(m) > 2 else 0, site=site[:128]))
+                n += 1
         if cursor is None:
             session.add(SyncCursor(key=cursor_key, value=date_from.isoformat()))
-        return len(rows)
+        return n
+
+    def _sites(self) -> dict[str, str]:
+        """id счётчика → домен сайта («happy-birthday-msk.ru»). Не получилось — подпишем номером счётчика."""
+        try:
+            return {c["id"]: (c["site"] or c["name"] or c["id"]) for c in self.client.counters()}
+        except Exception:
+            return {}
 
     def _collect_sources(self, session: Session, date_from: date, date_to: date) -> None:
         """Цель «заявка» по источникам трафика Метрики. Сбой не мешает основному сбору."""

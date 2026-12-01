@@ -474,8 +474,12 @@ class DemoBuilder:
             for src, eng, net, base, mult in plan:
                 visits = max(0, int(base * (1 + (mult - 1) * t) * weekend * rng.uniform(0.8, 1.2)))
                 if visits:
-                    self.s.add(TrafficStat(date=d, source=src, engine=eng, network=net, visits=visits,
-                                           bounces=int(visits * rng.uniform(0.15, 0.35)), goal_reaches=_poisson(rng, visits * 0.012)))
+                    # демо: основной сайт и лендинг на Тильде (на лендинг — примерно каждый шестой заход)
+                    landing = int(visits * rng.uniform(0.12, 0.2)) if src in ("ad", "organic") else 0
+                    for site, v in (("happy-birthday-msk.ru", visits - landing), ("vnukovo-crazydrift.ru", landing)):
+                        if v:
+                            self.s.add(TrafficStat(date=d, source=src, engine=eng, network=net, visits=v, site=site,
+                                                   bounces=int(v * rng.uniform(0.15, 0.35)), goal_reaches=_poisson(rng, v * 0.012)))
             d += timedelta(days=1)
 
     # ---------------------------------------------------------- build ---
