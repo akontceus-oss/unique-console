@@ -1471,3 +1471,27 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 /* чужая повторная у менеджера смены: поля только для чтения, кроме комментария менеджера */
 #l-body.foreign-ro [data-k]:not([data-k=manager_comment]), #l-body.foreign-ro .card-top, #l-body.foreign-ro .book-btn, #l-body.foreign-ro .exc-toggle { pointer-events: none; opacity: .55; }
 #l-body .foreign-note { margin-bottom: 12px; }
+
+/* статус: «бронь оплачена» — не кнопка, а зелёное поле предоплаты; всё в одну строку без прокрутки */
+#l-body .status-bar .seg-tab:has(input[value="бронь оплачена"]) { display: none !important; }
+#l-body .status-bar:has(input[value="бронь оплачена"]:checked) .prepaid-box { background: #dff3e6 !important; box-shadow: inset 0 0 0 1.5px #8fd3a8; border-radius: 999px; }
+#l-body .pb-paid { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; color: #1f6b3d; font-size: 13px; font-weight: 600; white-space: nowrap; }
+@media (min-width: 761px) {
+  #l-body [data-k=status] .status-bar { overflow: hidden !important; gap: 4px; padding: 6px 8px; }
+  #l-body [data-k=status] .status-bar .seg { gap: 0 !important; }
+  #l-body [data-k=status] .status-bar .seg-tab span { font-size: clamp(13px, 1.02vw, 15.5px) !important; padding: 7px clamp(5px, .5vw, 9px) !important; }
+  #l-body [data-k=status] .status-bar .inl-input { width: 84px; }
+  #l-body [data-k=status] .pb-date .dates-field { min-width: 0; width: 46px; padding: 0; justify-content: center; }
+  #l-body [data-k=status] .pb-date .dates-field span:empty { display: none; }
+  #l-body [data-k=status] .pb-date .dates-field span:not(:empty) { font-size: 14px; }
+  #l-body [data-k=status] .pb-date .dates-field:has(span:not(:empty)) { width: auto; padding: 0 10px; gap: 6px; }
+}
+#l-body .status-bar:has(input[value="бронь оплачена"]:checked) .prepaid-box .seg,
+#l-body .status-bar:has(input[value="бронь оплачена"]:checked) .prepaid-box .seg-tab span:not(.on) { background: transparent !important; }
+#l-body .prepaid-box:has(input:checked) { background: #dff3e6 !important; box-shadow: inset 0 0 0 1.5px #8fd3a8; border-radius: 999px; }
+#l-body .prepaid-box:has(input:checked) .seg { background: transparent !important; }
+#l-body .prepaid-box:has(input:checked) .pb-paid { display: none; }
+@media (max-width: 760px) {
+  #l-body .prepaid-box:has(input:checked), #l-body .status-bar:has(input[value="бронь оплачена"]:checked) .prepaid-box { border-radius: 14px; padding: 4px; }
+  #l-body .pb-paid { padding: 4px 8px 6px; }
+}
