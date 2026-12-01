@@ -99,7 +99,7 @@ async function loadMeta() {
 
 function fillFilters() {
   const m = state.meta;
-  $("#f-status").innerHTML = '<option value="">Все статусы</option>' + m.statuses.map((s) => `<option>${esc(s)}</option>`).join("") + (isOwner() ? '<option value="удалена">🗑 Удалённые заявки</option>' : "");
+  $("#f-status").innerHTML = '<option value="">Все статусы</option>' + m.statuses.map((s) => `<option value="${esc(s)}">${esc(stLabel(s))}</option>`).join("") + (isOwner() ? '<option value="удалена">🗑 Удалённые заявки</option>' : "");
   $("#f-manager").innerHTML = '<option value="">Все менеджеры</option>' + m.managers.filter((x) => x.active).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
 }
 const CAL_ICON_BIG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
@@ -475,7 +475,7 @@ function editorFor(col, lead) {
   }
   if (col.type === "select") {
     const opts = col.opts.includes(v) || !v ? col.opts : [v, ...col.opts];
-    return `<select><option value=""></option>${opts.map((o) => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    return `<select><option value=""></option>${opts.map((o) => `<option value="${esc(o)}" ${o === v ? "selected" : ""}>${esc(col.k === "status" ? stLabel(o) : o)}</option>`).join("")}</select>`;
   }
   if (col.type === "source") return sourceSelect(v);
   if (col.type === "manager") {
@@ -568,6 +568,8 @@ const STATUS_TABS = ["не дозвонились", "обсуждаем", "ин�
 // короткие подписи на вкладках, в базе — полные названия статусов
 const STATUS_SHORT = { "не дозвонились": "не дозвон.", "информация отправлена": "инфо отправлена", "назначена экскурсия": "экскурсия",
   "просто покататься": "покататься", "нецелевой лид": "нецелевой", "Перестал отвечать": "не отвечает" };
+// одна подпись статуса везде: в карточке, на доске, в таблице, в фильтре (в базе значение прежнее)
+const stLabel = (s) => STATUS_SHORT[s] || s || "";
 // цвета вкладок статусов считаются при первом открытии карточки: STATUS_CLASS объявлен ниже
 // Цвета выбора — из палитры панели (те же, что на компьютере): сиреневый — ждём клиента,
 // розовый — отказ/нецелевой, персиковый — покататься, зелёный — оплачено, чёрный — обычный выбор.
@@ -1051,7 +1053,7 @@ function repeatNote(l, dups) {
   if (!last) return "";
   const more = dups.length > 1 ? ` · всего обращений: ${dups.length}` : "";
   const copied = (l.prev?.copied || []).map((k) => COPIED_NAMES[k]).filter(Boolean);
-  return `<div class="note prev-note"><b>🔁 Повторное обращение</b> · ${fmtDate(last.created_at)} · ${esc(last.manager || "—")} · «${esc(last.status)}»${more}
+  return `<div class="note prev-note"><b>🔁 Повторное обращение</b> · ${fmtDate(last.created_at)} · ${esc(last.manager || "—")} · «${esc(stLabel(last.status))}»${more}
     ${copied.length ? `<div class="muted small">Подтянуто из прошлой заявки: ${copied.join(", ")}</div>` : ""}
     <a href="#" id="l-prev" data-id="${last.id}">Открыть прошлую заявку</a></div>`;
 }
@@ -1065,7 +1067,7 @@ function boardCard(l) {
     ${l.again ? `<div class="b-again">🔁 Повторное обращение${l.manager_id !== state.me?.id && l.manager ? ` · ведёт ${esc(l.manager)}` : ""} · ${l.merged_count + 1}-е</div>` : ""}
     ${boardSource(l)}
     ${l.holiday_dates?.length ? `<div class="b-date">Праздник: ${esc(l.holiday_dates.map((d) => fmtDate(d)).join(", "))}</div>` : ""}
-    <div class="b-tags"><span class="b-st ${STATUS_CLASS[l.status] || ""}">${esc(l.status)}</span>${l.next_contact_at ? `<span class="b-next">Связаться ${fmtDT(l.next_contact_at)}</span>` : ""}</div>
+    <div class="b-tags"><span class="b-st ${STATUS_CLASS[l.status] || ""}">${esc(stLabel(l.status))}</span>${l.next_contact_at ? `<span class="b-next">Связаться ${fmtDT(l.next_contact_at)}</span>` : ""}</div>
     ${paid && l.booking_missing?.length ? `<div class="b-missing">Дозаполнить: ${esc(l.booking_missing.join(", "))}</div>` : ""}
     ${boardLast(l)}
   </article>`;
@@ -1076,7 +1078,7 @@ function boardStrip(l) {
   const open = boardOpen.has(l.id);
   const book = l.booking_date ? `Бронь ${fmtDate(l.booking_date).slice(0, 5)}${l.booking_time ? " " + l.booking_time : ""}${l.booking_room ? ", " + l.booking_room : ""}` : "";
   return `<article class="b-strip ${open ? "open" : ""} ${l.status === "бронь оплачена" ? "b-paid" : ""} ${l.again ? "b-repeat" : ""}" data-strip="${l.id}">
-    <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}</strong><span>${esc(l.status)}</span></div>
+    <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}</strong><span>${esc(stLabel(l.status))}</span></div>
     ${open ? `<div class="b-strip-body">
       <div>${esc(l.phone)}${l.manager ? ` · ${esc(l.manager)}` : ""}</div>
       ${book ? `<div>${esc(book)}${l.package ? " · " + esc(l.package) : ""}</div>` : ""}
@@ -1189,7 +1191,7 @@ function leadBadges(l) {
   if (l.prev) b.push(`<span class="lb" title="Уже обращался ${fmtDate(l.prev.created_at)}${l.prev.manager ? " у " + esc(l.prev.manager) : ""}: ${esc(l.prev.status)}">🔁</span>`);
   return b.length ? `<div class="lbs">${b.join("")}</div>` : "";
 }
-const statusPill = (v) => (v ? `<span class="st ${STATUS_CLASS[v] || ""}">${esc(v)}</span>` : "");
+const statusPill = (v) => (v ? `<span class="st ${STATUS_CLASS[v] || ""}">${esc(stLabel(v))}</span>` : "");
 const CHANNEL_LABELS = { "МАКС": "MAX", "звонок": "Телефон" };
 // значки каналов связи — на телефоне вместо подписей: цветной круг и белый знак внутри
 const ic = (d, w = 1.9) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;

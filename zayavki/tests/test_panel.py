@@ -1235,3 +1235,16 @@ def test_show_needed_on_last_shift_before_party(env):
         assert ("шоу" in r["booking_missing"]) == (group == "act")
     clock.freeze(datetime(2026, 12, 4, 12, 0))
     assert c.patch(f"/api/leads/{lid}", json={"booking_show": "Игровой бум"}).json()["lead"]["group"] == "closed"
+
+
+def test_closed_goes_to_day_of_status(env):
+    """Заявка за ноябрь, отказ поставили в декабре — в «Закрыты» за декабрь, а не за ноябрь."""
+    from app import clock
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79853631881", "name": "Гиля"}).json()["lead"]["id"]   # 05.11
+    clock.freeze(datetime(2026, 12, 1, 12, 20))
+    c.patch(f"/api/leads/{lid}", json={"status": "отказ", "refusal_reason": "не подходит формат"})
+    dec = c.get("/api/board", params={"date_from": "2026-12-01", "date_to": "2026-12-01"}).json()["leads"]
+    nov = c.get("/api/board", params={"date_from": "2026-11-01", "date_to": "2026-11-30"}).json()["leads"]
+    assert [x["group"] for x in dec if x["id"] == lid] == ["closed"]
+    assert not [x for x in nov if x["id"] == lid]
