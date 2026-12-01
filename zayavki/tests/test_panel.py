@@ -1093,12 +1093,12 @@ def test_refusal_and_nontarget_reasons(env):
 
 
 def test_manual_lead_telegram(env, monkeypatch):
-    """Заявку завели вручную — сообщение в чат; ползунок в «Настройках» выключает; повтор (слияние) и сайт — без сообщения."""
+    """Заявку завели вручную — сообщение в чат; ползунок в «Настройках» выключает; повтор (слияние) — без сообщения."""
     from app import tg_booking
     sent = []
     monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
     monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
-    monkeypatch.setattr(tg_booking, "_bg", lambda text: sent.append(text))
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
     monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
     c = login(env)
     olga = make_manager(c, "olga11", "Лиана")
@@ -1109,6 +1109,53 @@ def test_manual_lead_telegram(env, monkeypatch):
     c.put("/api/settings", json={"tg_manual": False})
     c.post("/api/leads", json={"phone": "+79629311671", "name": "Ирина", "manager_id": olga})
     assert len(sent) == 1
+
+
+def test_new_lead_message_and_reaction(env, monkeypatch):
+    """Новая заявка с сайта и вручную — сообщение в чат, id запоминается; проставили статус — бот ставит 👌
+    только на это сообщение (не на напоминания «не обработана»). «Взяли» без статуса и удаление — не считается."""
+    from app import tg_alerts, tg_booking
+    from app.db import session_scope
+    from app.models import Lead
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    calls = []
+    def api(method, **kw):
+        calls.append((method, kw))
+        return {"message_id": 100 + len(calls)}
+    monkeypatch.setattr(tg_booking, "_api", api)
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    mid = make_manager(c, "bm9", "Лиана")
+    r = c.post("/api/intake?site=tilda-vnukovo", headers={"x-intake-token": "in-tok"},
+               data={"phone": "+7 926 811-91-20", "name": "Ксения", "comment": "ДР 14 декабря"}).json()
+    site_id = r["id"]
+    assert calls[-1][0] == "sendMessage" and "Новая заявка — Сайт Внуково Crazy Drift" in calls[-1][1]["text"] and "Ксения" in calls[-1][1]["text"]
+    man_id = c.post("/api/leads", json={"phone": "+79268119121", "name": "Ольга", "manager_id": mid}).json()["lead"]["id"]
+    assert "добавлена вручную" in calls[-1][1]["text"]
+    with session_scope() as s:
+        assert s.get(Lead, site_id).new_msg_id == 101 and s.get(Lead, man_id).new_msg_id == 102
+        s.get(Lead, site_id).overdue_tg = '{"msgs": [[555, "‼️ Заявка не обработана"]], "done": false}'
+    def tick():
+        with session_scope() as s:
+            tg_alerts.check_leads(s, datetime(2026, 11, 5, 23, 0), tg_alerts_api)
+    reacts = []
+    def tg_alerts_api(method, **kw):
+        if method == "setMessageReaction":
+            reacts.append((kw["message_id"], kw["reaction"]))
+        return {"message_id": 1}
+    c.post(f"/api/leads/{site_id}/take")                     # взяли, но статус не проставили
+    tick(); assert reacts == []
+    c.patch(f"/api/leads/{site_id}", json={"status": "думает"})
+    tick()
+    assert [m for m, _ in reacts] == [101] and "👌" in reacts[0][1]
+    tick(); assert len(reacts) == 1                           # один раз
+    c.post(f"/api/leads/{man_id}/delete")                     # удалили — не обработана
+    tick(); assert len(reacts) == 1
+    c.put("/api/settings", json={"tg_site": False})
+    n = len(calls)
+    c.post("/api/intake?site=tilda-vnukovo", headers={"x-intake-token": "in-tok"}, data={"phone": "+79268119122"})
+    assert len(calls) == n
 
 
 def test_booked_incomplete_needs_action(env):
@@ -1122,3 +1169,61 @@ def test_booked_incomplete_needs_action(env):
     r = c.patch(f"/api/leads/{lid}", json={"source_id": src, "child_age": "7", "kids": "9", "adults": "7", "booking_date": "2026-12-12",
                                            "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт", "booking_show": "Игровой бум"}).json()["lead"]
     assert r["group"] == "closed" and r["booking_missing"] == []
+
+
+def test_repeat_is_new_and_visible_to_shift_manager(env):
+    """Повтор влился в заявку Лианы — заявка в «Новых»; её видит и менеджер сегодняшней смены (Егор),
+    он может отметить действие и написать комментарий, но не менять поля; после действия — уходит из «Новых», остаётся за Лианой."""
+    from app import clock
+    from datetime import datetime
+    c = login(env)
+    liana, egor = make_manager(c, "liana7", "Лиана"), make_manager(c, "egor7", "Егор")
+    c.put("/api/shifts", json={"day": "2026-11-05", "manager_id": liana})
+    c.put("/api/shifts", json={"day": "2026-11-06", "manager_id": egor})
+    h = {"x-intake-token": "in-tok"}
+    first = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-98", "name": "Тест"}).json()
+    lc = login(env, "liana7", "pass123")
+    lc.patch(f"/api/leads/{first['id']}", json={"status": "Перестал отвечать"})
+    clock.freeze(datetime(2026, 11, 6, 12, 0))
+    again = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-98"}).json()
+    assert again["merged"]
+    ec = login(env, "egor7", "pass123")
+    row = [x for x in ec.get("/api/board").json()["leads"] if x["id"] == first["id"]]
+    assert row and row[0]["group"] == "new" and row[0]["again"] and row[0]["manager"] == "Лиана"
+    assert ec.patch(f"/api/leads/{first['id']}", json={"status": "думает"}).status_code == 403
+    assert ec.patch(f"/api/leads/{first['id']}", json={"manager_comment": "перезвонил, думает"}).status_code == 200
+    r = ec.post(f"/api/leads/{first['id']}/action", json={"kind": "call", "result": "answered"})
+    assert r.status_code == 200, r.text
+    lead = r.json()["lead"]
+    assert lead["group"] != "new" and lead["manager"] == "Лиана"
+    assert not [x for x in ec.get("/api/board").json()["leads"] if x["id"] == first["id"]]       # Егору больше не видна
+
+
+def test_site_repeat_goes_to_telegram(env, monkeypatch):
+    """Тот же номер с сайта, прежняя заявка в ожидании — заявка вливается в прежнюю, а в чат приходит «Клиент написал ещё раз»."""
+    from app import tg_booking
+    sent = []
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    h = {"x-intake-token": "in-tok"}
+    first = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-99", "name": "Тест"}).json()
+    c.patch(f"/api/leads/{first['id']}", json={"status": "Перестал отвечать"})
+    again = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-99", "name": "Тест"}).json()
+    assert again["merged"] and again["id"] == first["id"]
+    assert len(sent) == 2 and "Новая заявка" in sent[0] and "Клиент написал ещё раз" in sent[1] and "обращений: 2" in sent[1]
+
+
+def test_closed_goes_to_day_of_status(env):
+    """Заявка за ноябрь, отказ поставили в декабре — в «Закрыты» за декабрь, а не за ноябрь."""
+    from app import clock
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79853631881", "name": "Гиля"}).json()["lead"]["id"]   # 05.11
+    clock.freeze(datetime(2026, 12, 1, 12, 20))
+    c.patch(f"/api/leads/{lid}", json={"status": "отказ", "refusal_reason": "не подходит формат"})
+    dec = c.get("/api/board", params={"date_from": "2026-12-01", "date_to": "2026-12-01"}).json()["leads"]
+    nov = c.get("/api/board", params={"date_from": "2026-11-01", "date_to": "2026-11-30"}).json()["leads"]
+    assert [x["group"] for x in dec if x["id"] == lid] == ["closed"]
+    assert not [x for x in nov if x["id"] == lid]

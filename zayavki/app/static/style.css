@@ -1464,3 +1464,10 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 /* открыта карточка или другое окно — фон не прокручивается: докрутили окно до конца, дальше ничего не едет */
 html:has(dialog[open]), body:has(dialog[open]) { overflow: hidden; }
 dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
+
+/* повторное обращение: в «Новых», как новая, но в серую диагональную полоску */
+.b-col .b-card.b-repeat, .b-strip.b-repeat { background: repeating-linear-gradient(135deg, rgba(120,120,128,.16) 0 7px, transparent 7px 14px), var(--lead-new, #f4effe) !important; border-left-color: #8a8a93 !important; }
+.b-card.b-repeat .b-again { color: #3a3a3f; }
+/* чужая повторная у менеджера смены: поля только для чтения, кроме комментария менеджера */
+#l-body.foreign-ro [data-k]:not([data-k=manager_comment]), #l-body.foreign-ro .card-top, #l-body.foreign-ro .book-btn, #l-body.foreign-ro .exc-toggle { pointer-events: none; opacity: .55; }
+#l-body .foreign-note { margin-bottom: 12px; }
