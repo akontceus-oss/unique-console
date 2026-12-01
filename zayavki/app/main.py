@@ -18,7 +18,7 @@ from .db import get_session, init_engine
 from . import tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, prev_month
-from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, is_alert, is_stale, lead_flag
+from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, is_again, is_alert, is_stale, lead_flag
 from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, Setting, setting_on
 from .models import (
     BOOKING_TIMES,
@@ -196,8 +196,24 @@ def scheduler(user: User = Depends(current_user)) -> User:
     return user
 
 
+def on_shift_today(s: Session, user: User) -> bool:
+    return bool(s.scalar(select(Shift.id).where(Shift.day == shift_day(now()), Shift.manager_id == user.id)))
+
+
+AGAIN_SQL = Lead.bumped_at.isnot(None) & (Lead.touched_at.is_(None) | (Lead.touched_at < Lead.bumped_at))
+
+
+def shift_viewer(user: User, lead: Lead) -> bool:
+    """Менеджер сегодняшней смены видит чужую повторную заявку («клиент написал ещё раз»), пока с клиентом не связались:
+    может отметить действие и написать комментарий, остальное меняет её менеджер."""
+    from sqlalchemy.orm import object_session
+    s = object_session(lead)
+    return (user.role in MANAGER_ROLES and lead.manager_id != user.id and is_again(lead)
+            and s is not None and on_shift_today(s, user))
+
+
 def can_see(user: User, lead: Lead) -> bool:
-    return user.role in STAFF_ROLES or lead.manager_id == user.id
+    return user.role in STAFF_ROLES or lead.manager_id == user.id or shift_viewer(user, lead)
 
 
 def can_manage(user: User, lead: Lead) -> bool:
@@ -205,7 +221,7 @@ def can_manage(user: User, lead: Lead) -> bool:
     в чужих пишет только комментарий администратора."""
     if user.role == "admin":
         return lead.created_by_id == user.id
-    return can_see(user, lead)
+    return user.role in STAFF_ROLES or lead.manager_id == user.id      # менеджер смены в чужой повторной — только комментарий и действие
 
 
 # ---------------------------------------------------------------- разбор значений
@@ -721,7 +737,8 @@ def register(app: FastAPI) -> None:
         handover(s, at)                       # необработанные новые с прошлой смены — сегодняшнему менеджеру
         query = select(Lead).order_by(Lead.created_at.desc())
         if user.role in MANAGER_ROLES:
-            query = query.where(Lead.manager_id == user.id)
+            # своё + чужие повторные, пока я на смене: клиент написал ещё раз — его видит и менеджер смены
+            query = query.where(or_(Lead.manager_id == user.id, AGAIN_SQL) if on_shift_today(s, user) else Lead.manager_id == user.id)
         elif manager_id:
             query = query.where(Lead.manager_id == manager_id)
         if status:
@@ -839,7 +856,8 @@ def register(app: FastAPI) -> None:
                                        (Lead.created_at >= lo) & (Lead.created_at < hi)))
         query = query.where(Lead.status == status) if status else query.where(Lead.status != DELETED_STATUS)
         if user.role in MANAGER_ROLES:
-            query = query.where(Lead.manager_id == user.id)
+            # своё + чужие повторные, пока я на смене: клиент написал ещё раз — его видит и менеджер смены
+            query = query.where(or_(Lead.manager_id == user.id, AGAIN_SQL) if on_shift_today(s, user) else Lead.manager_id == user.id)
         elif manager_id:
             query = query.where(Lead.manager_id == manager_id)
         rows = [lead_out(l, at) for l in s.scalars(query.order_by(Lead.created_at))]
@@ -852,7 +870,7 @@ def register(app: FastAPI) -> None:
         lead = s.get(Lead, lead_id)
         if not lead or not can_see(user, lead):
             raise HTTPException(404, "Заявка не найдена")
-        if not can_manage(user, lead):
+        if not can_manage(user, lead) and not shift_viewer(user, lead):
             raise HTTPException(403, "Действие отмечает менеджер заявки")
         kind, result = _str(body.get("kind")), _str(body.get("result"))
         if kind not in ACTION_KINDS or result not in ACTION_RESULTS:
@@ -883,10 +901,14 @@ def register(app: FastAPI) -> None:
         lead = s.get(Lead, lead_id)
         if not lead or not can_see(user, lead):
             raise HTTPException(404, "Заявка не найдена")
-        if not can_manage(user, lead) and set(body) - {"admin_comment"}:
-            raise HTTPException(403, "В чужой заявке администратор пишет только свой комментарий")
+        viewer = shift_viewer(user, lead)
+        if not can_manage(user, lead) and set(body) - ({"manager_comment"} if viewer else {"admin_comment"}):
+            raise HTTPException(403, "В чужой заявке можно только написать комментарий")
         at = now()
+        touched = lead.touched_at
         changed = apply_changes(s, lead, body, user, at)
+        if viewer:
+            lead.touched_at = touched        # комментарий менеджера смены не снимает «клиент написал ещё раз» — снимает отмеченное действие
         if "manager_id" in changed:
             lead.taken_at = None
             lead.late = False
@@ -1033,7 +1055,8 @@ def register(app: FastAPI) -> None:
                                        Lead.created_at <= at - timedelta(minutes=get_settings().new_lead_alert_minutes))
         due_q = select(Lead).where(Lead.next_contact_at > since_dt, Lead.next_contact_at <= at)
         if user.role in MANAGER_ROLES:
-            new_q, due_q, again_q, waiting_q = new_q.where(mine), due_q.where(mine), again_q.where(mine), waiting_q.where(mine)
+            new_q, due_q, waiting_q = new_q.where(mine), due_q.where(mine), waiting_q.where(mine)
+            again_q = again_q.where(mine | AGAIN_SQL) if on_shift_today(s, user) else again_q.where(mine)
         else:
             due_q = due_q.where(mine)
         return {"now": at.isoformat(),
