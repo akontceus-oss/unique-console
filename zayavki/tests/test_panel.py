@@ -1214,3 +1214,16 @@ def test_site_repeat_goes_to_telegram(env, monkeypatch):
     again = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 999-99-99", "name": "Тест"}).json()
     assert again["merged"] and again["id"] == first["id"]
     assert len(sent) == 2 and "Новая заявка" in sent[0] and "Клиент написал ещё раз" in sent[1] and "обращений: 2" in sent[1]
+
+
+def test_closed_goes_to_day_of_status(env):
+    """Заявка за ноябрь, отказ поставили в декабре — в «Закрыты» за декабрь, а не за ноябрь."""
+    from app import clock
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79853631881", "name": "Гиля"}).json()["lead"]["id"]   # 05.11
+    clock.freeze(datetime(2026, 12, 1, 12, 20))
+    c.patch(f"/api/leads/{lid}", json={"status": "отказ", "refusal_reason": "не подходит формат"})
+    dec = c.get("/api/board", params={"date_from": "2026-12-01", "date_to": "2026-12-01"}).json()["leads"]
+    nov = c.get("/api/board", params={"date_from": "2026-11-01", "date_to": "2026-11-30"}).json()["leads"]
+    assert [x["group"] for x in dec if x["id"] == lid] == ["closed"]
+    assert not [x for x in nov if x["id"] == lid]
