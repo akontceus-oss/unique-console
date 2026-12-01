@@ -270,6 +270,7 @@ window.PH = {
 .ph-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .ph-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; }
 .ph-legend i.dash { border-top-style: dashed; }
+.ph-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: 0; }
 .ph-dk .ph-kpi-value { font-size: 30px; }
 .ph-dk .ph-kpi-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ph-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--cds-gap-md); }
@@ -339,6 +340,13 @@ window.PH = {
 
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
 
+    <div class="ph-card ph-block" id="card-sites">
+      <h2>Посещаемость сайтов</h2>
+      <p class="ph-sub" id="dash-sites-sub">Все заходы на каждый сайт по Яндекс Метрике, без переходов внутри сайта</p>
+      <div class="ph-mini" id="dash-sites"></div>
+      <div class="ph-chart" id="ch-sites"></div>
+    </div>
+
     <div class="ph-card ph-block" id="card-weeks">
       <h2>Заходы по неделям</h2>
       <p class="ph-sub">Последние 8 недель, каждая неделя — 7 дней. Стрелка — изменение к неделе до неё</p>
@@ -355,6 +363,19 @@ window.PH = {
       <p class="ph-sub" id="dash-seo-sub">По данным Топвизора: последняя проверка против предыдущей</p>
       <div class="ph-mini" id="dash-seo"></div>
       <div class="ph-movers" id="dash-movers"></div>
+    </div>
+
+    <div class="ph-grid" id="dash-seo-charts">
+      <div class="ph-card">
+        <h2>Видимость по проверкам</h2>
+        <p class="ph-sub">Какую долю возможных переходов из поиска собирает сайт: 100% — все запросы на первом месте. Учитывает частотность запросов.</p>
+        <div class="ph-chart" id="ch-dash-seo"></div>
+      </div>
+      <div class="ph-card">
+        <h2>Запросов в топ-10 по проверкам</h2>
+        <p class="ph-sub">Сколько запросов на первой странице выдачи, где их и видят клиенты</p>
+        <div class="ph-chart" id="ch-dash-seo-top"></div>
+      </div>
     </div>
 
     <div class="ph-card ph-block" id="card-dash-ig">
@@ -2388,6 +2409,22 @@ dash.calc('journal_counts', {
         : 'Частотность в Топвизоре не собрана: важность запросов и прирост переходов посчитаны без неё. Соберите частоту в Топвизоре (Частота → Wordstat), и пульт подхватит её при следующем сборе.');
   }
 
+  // Видимость и запросы в топ-10 по каждой проверке Топвизора — на вкладке SEO и на дашборде.
+  // Видимость меньше 1%, поэтому подписи оси — с десятыми: «0,4%», а не «0%».
+  const visTick = (t) => { const p = t * 100; return (p < 10 ? nf1.format(Math.round(p * 10) / 10) : nf.format(Math.round(p))) + '%'; };
+  function seoCharts(regs, hist, visId, topId) {
+    const series = regs.map((r, i) => ({ key: r.region, name: shortRegion(r.name, regs), color: dash.colors[i % dash.colors.length] }));
+    const byDate = {};
+    for (const h of hist) {
+      const row = (byDate[h.date] = byDate[h.date] || { date: h.date });
+      row[h.region] = num(h.visibility);
+      row[h.region + ':top10'] = num(h.top10);
+    }
+    const pts = Object.values(byDate).sort((a, b) => (a.date < b.date ? -1 : 1));
+    drawLines(document.getElementById(visId), pts, series, { fmt: (v) => visText(v), tick: visTick, label: 'Видимость по проверкам', dots: true });
+    drawLines(document.getElementById(topId), pts, series.map((s) => ({ ...s, key: s.key + ':top10' })), { fmt: int, tick: (t) => nf.format(t), label: 'Запросов в топ-10 по проверкам', dots: true });
+  }
+
   function drawSeo() {
     const regs = rowsOf('seo_regions');
     const hist = rowsOf('seo_history');
@@ -2399,16 +2436,7 @@ dash.calc('journal_counts', {
     }
     seoTakeaway(regs, rowsOf('seo_growth'), meta);
     seoRegions(regs);
-    const series = regs.map((r, i) => ({ key: r.region, name: shortRegion(r.name, regs), color: dash.colors[i % dash.colors.length] }));
-    const byDate = {};
-    for (const h of hist) {
-      const row = (byDate[h.date] = byDate[h.date] || { date: h.date });
-      row[h.region] = num(h.visibility);
-      row[h.region + ':top10'] = num(h.top10);
-    }
-    const pts = Object.values(byDate).sort((a, b) => (a.date < b.date ? -1 : 1));
-    drawLines(document.getElementById('ch-seo'), pts, series, { fmt: (v) => visText(v), tick: (t) => nf.format(Math.round(t * 100)) + '%', label: 'Видимость по проверкам', dots: true });
-    drawLines(document.getElementById('ch-seo-top'), pts, series.map((s) => ({ ...s, key: s.key + ':top10' })), { fmt: int, tick: (t) => nf.format(t), label: 'Запросов в топ-10 по проверкам', dots: true });
+    seoCharts(regs, hist, 'ch-seo', 'ch-seo-top');
     seoGrowth(rowsOf('seo_growth'), regs);
     seoGroups(rowsOf('seo_groups'), regs);
     seoLegend('seo-legend');
@@ -2544,6 +2572,11 @@ dash.calc('journal_counts', {
     card.append(el('div', 'ph-kpi-label', label || k.label));
     card.append(el('div', 'ph-kpi-value', dashFmt(k.metric, k.value)));
     const foot = el('div', 'ph-kpi-foot');
+    if (!isNum(num(k.value)) && (k.metric === 'cost' || k.metric === 'cpb')) {
+      foot.textContent = 'нет расходов Директа: подключите Директ во вкладке «Подключения»';
+      card.append(foot);
+      return card;
+    }
     foot.append(pill(trend(k.change, k.good), true));
     if (isNum(num(k.previous))) foot.append(document.createTextNode('было ' + dashFmt(k.metric, k.previous)));
     card.append(foot);
@@ -2721,6 +2754,37 @@ dash.calc('journal_counts', {
     }
   }
 
+  function dashSites(pd) {
+    const rows = rowsOf('traffic_sites');
+    const box = document.getElementById('dash-sites');
+    const ch = document.getElementById('ch-sites');
+    box.replaceChildren();
+    if (!rows.length) {
+      ch.replaceChildren(el('p', 'ph-empty', 'Посещаемость сайтов появится после ближайшего сбора Метрики: в первый раз консоль заберёт историю за полгода.'));
+      return;
+    }
+    const total = rows.reduce((a, r) => a + num(r.visits), 0);
+    const prevTotal = rows.every((r) => isNum(num(r.previous))) ? rows.reduce((a, r) => a + num(r.previous), 0) : null;
+    const tile = (label, value, prev, change, color) => {
+      const c = el('div');
+      const l = el('div', 'ph-kpi-label');
+      if (color) { const i = el('i', 'ph-swatch'); i.style.background = color; l.append(i); }
+      l.append(document.createTextNode(label));
+      c.append(l, el('div', 'ph-kpi-value', int(value)));
+      const f = el('div', 'ph-kpi-foot');
+      f.append(pill(trend(change, 'up'), true));
+      if (isNum(num(prev))) f.append(document.createTextNode(' было ' + int(prev)));
+      f.append(document.createTextNode(` · ${one(num(value) / pd)} в день`));
+      c.append(f);
+      return c;
+    };
+    const series = rows.map((r, i) => ({ key: r.key, name: r.site, color: dash.colors[i % dash.colors.length] }));
+    if (rows.length > 1) box.append(tile('Все сайты', total, prevTotal, isNum(prevTotal) && prevTotal ? (total - prevTotal) / prevTotal : null));
+    rows.forEach((r, i) => box.append(tile(r.site, r.visits, r.previous, r.change, series[i].color)));
+    const daily = rowsOf('traffic_daily');
+    drawLines(ch, daily, series, { fmt: int, tick: (t) => nf.format(t), label: 'Заходы на сайты по дням' });
+  }
+
   function drawDashboard() {
     const st = state('dash_kpi');
     if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(document.getElementById('dash-news')); return; }
@@ -2737,8 +2801,11 @@ dash.calc('journal_counts', {
       ['bookings_all', 'Брони'], ['cpb', 'Цена брони из Директа'], ['cost', 'Расход на Директ']]) {
       if (K[m]) kp.append(dashTile(K[m], label));
     }
+    dashSites(pd);
     dashWeeks();
     dashSeo(regs);
+    document.getElementById('dash-seo-charts').hidden = !regs.length;
+    if (regs.length) seoCharts(regs, rowsOf('seo_history'), 'ch-dash-seo', 'ch-dash-seo-top');
     dashIg(K);
     dashTraffic();
   }

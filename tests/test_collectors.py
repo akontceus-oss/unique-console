@@ -351,3 +351,59 @@ def test_topvisor_retries_connect_timeouts(monkeypatch):
 
     c = TopvisorClient("1", "k", http=httpx.Client(transport=httpx.MockTransport(handler)))
     assert c.projects() == [{"id": 1}] and n["calls"] == 3
+
+
+def test_metrika_traffic_by_site_and_second_counter_without_access(session, monkeypatch):
+    """Каждый счётчик — отдельно, с доменом сайта; цель «заявка» только у первого; нет доступа ко второму — первый собран."""
+    from partyhub import config
+    from partyhub.models import TrafficStat
+    from partyhub.pipeline import metrics as M
+
+    monkeypatch.setenv("METRIKA_GOAL_ID", "11")
+    config.get_settings.cache_clear()
+    seen = {}
+    day = {"name": "2026-10-20"}
+
+    def handler(request):
+        if request.url.path.endswith("/counters"):
+            return httpx.Response(200, json={"counters": [{"id": 1, "name": "Новый сайт", "site": "happy-birthday-msk.ru"},
+                                                          {"id": 2, "name": "Внуково", "site": "vnukovo-crazydrift.ru"}]})
+        dims = request.url.params.get("dimensions", "")
+        if "lastsignTrafficSource" not in dims:
+            return httpx.Response(200, json={"total_rows": 0, "data": []})
+        ids = request.url.params["ids"]
+        seen[ids] = request.url.params["metrics"]
+        if ids == "1":
+            return httpx.Response(200, json={"total_rows": 2, "data": [
+                {"dimensions": [day, {"id": "organic"}, {"id": "yandex"}, {"name": None}], "metrics": [100, 10.0, 3]},
+                {"dimensions": [day, {"id": "internal"}, {"name": None}, {"name": None}], "metrics": [7, 0.0, 0]}]})
+        if ids == "2":
+            return httpx.Response(200, json={"total_rows": 1, "data": [
+                {"dimensions": [day, {"id": "ad"}, {"name": None}, {"name": None}], "metrics": [40, 20.0]}]})
+        return httpx.Response(403, json={"message": "нет доступа"})
+
+    client = MetrikaClient("M", "1,2", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    MetrikaCollector(client).collect_traffic(session, date(2026, 10, 20), date(2026, 10, 20))
+    assert seen["1"].endswith("goal11reaches") and "goal" not in seen["2"]
+    sites = {(t.site, t.source): t.visits for t in session.query(TrafficStat)}
+    assert sites == {("happy-birthday-msk.ru", "organic"): 100, ("happy-birthday-msk.ru", "internal"): 7,
+                     ("vnukovo-crazydrift.ru", "ad"): 40}
+    tr = M.traffic(session, date(2026, 10, 20), date(2026, 10, 20))
+    assert [(r["site"], r["visits"], r["key"]) for r in tr["sites"]] == [("happy-birthday-msk.ru", 100, "site_0"),
+                                                                         ("vnukovo-crazydrift.ru", 40, "site_1")]
+    assert tr["daily"][0]["site_0"] == 100 and tr["daily"][0]["site_1"] == 40
+
+    # нет доступа ко второму счётчику — основной сайт всё равно собран, в сборе предупреждение
+    bad = MetrikaClient("M", "1,3", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    col = MetrikaCollector(bad)
+    col.collect_traffic(session, date(2026, 10, 20), date(2026, 10, 20))
+    assert "3" in (col.warning or "")
+    assert {t.site for t in session.query(TrafficStat)} == {"happy-birthday-msk.ru"}
+
+
+def test_no_direct_stats_means_unknown_booking_price(session):
+    """Директ не собран: расход и цена брони неизвестны, а не «0 ₽ — в пределах цели»."""
+    from partyhub.pipeline import metrics as M
+
+    t = M.summary(session, date(2026, 10, 1), date(2026, 10, 30))["totals"]
+    assert t["cost"] is None and t["cpb"] is None and t["cpl"] is None

@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import load_rules
@@ -87,8 +87,11 @@ def _totals(session, d1, d2) -> dict:
         direct_booked = int(direct["is_booked"].sum())
         all_booked = int(real["is_booked"].sum())
         revenue = float(direct.loc[direct["is_booked"], "amount"].sum())
+    # Статистики Директа за период нет совсем (Директ не подключён или не собран) — расход неизвестен,
+    # а не ноль: иначе цена брони выходит «0 ₽, в пределах цели».
+    known = not ads.empty
     return {
-        "cost": round(cost, 2),
+        "cost": round(cost, 2) if known else None,
         "clicks": clicks,
         "impressions": impressions,
         "ctr": _div(clicks, impressions),
@@ -98,8 +101,8 @@ def _totals(session, d1, d2) -> dict:
         "bookings_direct": direct_booked,
         "bookings_all": all_booked,
         "revenue_direct": round(revenue, 2),
-        "cpl": _div(cost, direct_leads),
-        "cpb": _div(cost, direct_booked),
+        "cpl": _div(cost, direct_leads) if known else None,
+        "cpb": _div(cost, direct_booked) if known else None,
         "lead_to_booking": _div(direct_booked, direct_leads),
         "romi": _div(revenue - cost, cost),
     }
@@ -771,6 +774,9 @@ def traffic(session: Session, d1: date, d2: date) -> dict:
             row["prev_" + g] = p.get(g, 0) if p is not None else None
         row["prev_total"] = total(p) if p is not None else None
         daily.append(row)
+    sites, site_daily = _traffic_sites(session, d1, d2, p1, p2)
+    for row, extra in zip(daily, site_daily):
+        row.update(extra)
     weekly = []
     for i in range(WEEKS):
         a = w1 + timedelta(days=7 * i)
@@ -789,7 +795,44 @@ def traffic(session: Session, d1: date, d2: date) -> dict:
         "sources": sources,
         "daily": daily,
         "weekly": weekly,
+        "sites": sites,
     }
+
+
+def _traffic_sites(session: Session, d1: date, d2: date, p1: date, p2: date) -> tuple[list[dict], list[dict]]:
+    """Посещаемость каждого сайта (счётчика Метрики): итог за период, прошлый период и по дням.
+
+    Внутренние переходы не считаем — это не новые заходы. key — «site_0», «site_1»… для графика по дням.
+    Строки, собранные до разделения по сайтам (site пустой), не показываем: их нельзя отнести к сайту.
+    """
+    rows = session.execute(select(TrafficStat.date, TrafficStat.site, func.sum(TrafficStat.visits))
+                           .where(TrafficStat.date.between(p1, d2), TrafficStat.site != "",
+                                  TrafficStat.source.notin_(("internal", "Внутренние переходы")))
+                           .group_by(TrafficStat.date, TrafficStat.site)).all()
+    by: dict[str, dict[date, int]] = {}
+    for d, site, v in rows:
+        by.setdefault(site, {})[d] = int(v or 0)
+    days = (d2 - d1).days + 1
+    has_prev = any(p1 <= d <= p2 for days_ in by.values() for d in days_)
+    total_cur = sum(v for days_ in by.values() for d, v in days_.items() if d1 <= d <= d2)
+    sites = []
+    for site, days_ in by.items():
+        c = sum(v for d, v in days_.items() if d1 <= d <= d2)
+        p = sum(v for d, v in days_.items() if p1 <= d <= p2)
+        sites.append({"site": site, "visits": c, "previous": p if has_prev else None,
+                      "change": _div(c - p, p) if has_prev and p else None, "share": _div(c, total_cur)})
+    sites.sort(key=lambda r: -r["visits"])
+    for i, r in enumerate(sites):
+        r["key"] = f"site_{i}"
+    daily = []
+    for i in range(days):
+        d, pd_ = d1 + timedelta(days=i), p1 + timedelta(days=i)
+        row = {}
+        for r in sites:
+            row[r["key"]] = by[r["site"]].get(d, 0)
+            row["prev_" + r["key"]] = by[r["site"]].get(pd_, 0) if has_prev else None
+        daily.append(row)
+    return sites, daily
 
 
 # ------------------------------------------------------------ журнал ---

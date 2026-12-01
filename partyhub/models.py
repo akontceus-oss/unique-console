@@ -129,6 +129,8 @@ class TrafficStat(Base):
     visits: Mapped[int] = mapped_column(Integer, default=0)
     bounces: Mapped[int] = mapped_column(Integer, default=0)
     goal_reaches: Mapped[int] = mapped_column(Integer, default=0)  # основная цель «заявка»
+    # сайт (домен счётчика) — чтобы на дашборде показать посещаемость каждого сайта; пусто у строк до 01.12.2026
+    site: Mapped[str] = mapped_column(String(128), default="", server_default="")
 
 
 class MetrikaSourceStat(Base):

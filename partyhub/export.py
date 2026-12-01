@@ -126,6 +126,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "traffic_sources": tr["sources"],
         "traffic_daily": tr["daily"],
         "traffic_weekly": tr["weekly"],
+        "traffic_sites": tr["sites"],
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),
         "leads": M.leads_list(session, d1, d2),
