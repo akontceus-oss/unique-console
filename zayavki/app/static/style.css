@@ -1533,3 +1533,11 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 /* заявка переехала в другую колонку — один раз плавно светлеет и возвращается */
 @keyframes b-wink { 0% { filter: brightness(1); } 35% { filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(91,75,232,.18); } 100% { filter: brightness(1); box-shadow: 0 0 0 0 rgba(91,75,232,0); } }
 .b-flash { animation: b-wink 1.4s ease-in-out 1; }
+
+/* «Сводка»: сигнал руководителю о переносах оплаченных броней */
+.t-alarm { margin: 0 0 16px; padding: 14px 16px; border-radius: 14px; background: #fdecef; border: 1px solid #f3b8c4; }
+.t-alarm h3 { margin: 0 0 4px; font-size: 15px; color: #c0264b; }
+.t-alarm ul { margin: 8px 0 0; padding-left: 18px; }
+.t-alarm li { margin: 4px 0; }
+/* дата оплаты прошедшего дня у менеджера — только чтение */
+.pb-locked { color: var(--muted); white-space: nowrap; cursor: default; }

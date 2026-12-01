@@ -73,6 +73,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         tg_booking.mark_existing(s)
         backfill_booking_at(s)
         backfill_status_at(s)
+        backfill_prepaid_at(s)
         fix_people_values(s)
         backfill_first_touch(s)
         release_closed_bookings(s)
@@ -155,6 +156,77 @@ def backfill_status_at(s: Session) -> None:
                           .group_by(LeadEvent.lead_id)).all())
     for lead in s.scalars(select(Lead).where(Lead.status_at.is_(None))):
         lead.status_at = last.get(lead.id) or lead.created_at
+
+
+PAID_RE = re.compile(r"(?:оплат\w*|оплачен\w*|предоплат\w*\s+внесен\w*)\s*✅?\s*(\d{1,2})(?:\.(\d{1,2})(?!\d)|\s+(январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр))",
+                     re.IGNORECASE)
+PAID_MONTHS = ["январ", "феврал", "март", "апрел", "ма", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"]
+IMPORTED_BEFORE = datetime(2026, 12, 1)
+
+
+def paid_day_from_text(text: str) -> date | None:
+    """«Оплатила 29.11», «Бронь оплачена 7 ноября», «Предоплата внесена 01.11» → дата оплаты (2026 год)."""
+    m = PAID_RE.search(text or "")
+    if not m:
+        return None
+    month = int(m[2]) if m[2] else next(i + 1 for i, w in enumerate(PAID_MONTHS) if m[3].lower().startswith(w))
+    try:
+        return date(2026, month, int(m[1]))
+    except ValueError:
+        return None
+
+
+PAID_DAY_ATTEMPT = "prepaid_at_attempt"
+
+
+def paid_day_locked(user: User, lead: Lead, at: datetime) -> bool:
+    """День оплаты брони прошёл — менеджеры и администраторы его не меняют (иначе бронь зачтут дважды:
+    в ноябре и, после переноса, в декабре). Руководитель может, но это видно в «Сводке»."""
+    return user.role not in TOP_ROLES and lead.prepaid_at is not None and lead.prepaid_at < shift_day(at)
+
+
+def paid_moves(s: Session, month: date) -> list[dict]:
+    """Для «Сводки»: переносы и снятия оплаченных броней после дня оплаты, попытки перенести дату оплаты."""
+    start = datetime(month.year, month.month, 1)
+    end = datetime(month.year + (month.month == 12), month.month % 12 + 1, 1)
+    q = (select(LeadEvent).where(LeadEvent.at >= start, LeadEvent.at < end, LeadEvent.user_id.is_not(None),
+                                 or_(LeadEvent.field.in_(("prepaid_at", PAID_DAY_ATTEMPT)),
+                                     (LeadEvent.field == "status") & (LeadEvent.old == BOOKED_STATUS)))
+         .order_by(LeadEvent.at.desc()))
+    out = []
+    for e in s.scalars(q):
+        lead = s.get(Lead, e.lead_id)
+        if not lead:
+            continue
+        if e.field == "prepaid_at":
+            if not e.old or e.old == e.new:
+                continue                                     # первая постановка даты — это не перенос
+            what = f"дата оплаты {_dm(e.old)} → {_dm(e.new) if e.new else 'снята'}"
+        elif e.field == PAID_DAY_ATTEMPT:
+            what = f"пытались перенести дату оплаты {_dm(e.old)} → {_dm(e.new)} (не дали)"
+        else:
+            if not lead.prepaid_at or lead.prepaid_at >= shift_day(e.at):
+                continue                                     # сняли в тот же день, когда оплатили, — не сигнал
+            what = f"снята оплаченная бронь (оплата {lead.prepaid_at:%d.%m}): статус → «{e.new}»"
+        out.append({"lead_id": lead.id, "name": lead.name or "", "at": e.at.isoformat(timespec="minutes"),
+                    "who": e.user.name if e.user else "", "manager": lead.manager.name if lead.manager else "", "what": what})
+    return out
+
+
+def _dm(v: str) -> str:
+    d = parse_date(v)
+    return f"{d:%d.%m.%Y}" if d else v
+
+
+def backfill_prepaid_at(s: Session) -> None:
+    """Перенесённым из таблицы броням (до 1.12.2026) — дата предоплаты: из комментария («Оплатила 29.11»),
+    иначе день заявки. По ней бронь стоит на доске в дне оплаты. Только где даты ещё нет."""
+    q = select(Lead).where(Lead.status == BOOKED_STATUS, Lead.prepaid_at.is_(None), Lead.created_at < IMPORTED_BEFORE)
+    at = now()
+    for lead in s.scalars(q):
+        day = paid_day_from_text(lead.manager_comment) or lead.created_at.date()
+        lead.prepaid_at = day
+        s.add(LeadEvent(lead_id=lead.id, field="prepaid_at", old="", new=day.isoformat(), at=at))
 
 
 def seed_sources(s: Session) -> None:
@@ -908,11 +980,16 @@ def register(app: FastAPI) -> None:
         rows = [lead_out(l, at) for l in s.scalars(query.order_by(Lead.created_at))]
         # «Ждём клиента» и «Закрыты» — по дню последнего изменения (нет его — по дню заявки);
         # оплаченная бронь — ещё и в дне праздника
+        def in_days(day: str | None) -> bool:
+            return bool(day) and (not df or day[:10] >= df.isoformat()) and (not dt or day[:10] <= dt.isoformat())
+
         def in_period(r):
+            # оплаченная бронь — в дне оплаты (поле «Дата предоплаты») и в дне праздника; правки её не двигают (Андрей, 01.12)
+            if r["status"] == BOOKED_STATUS and r.get("prepaid_at"):
+                return in_days(r["prepaid_at"]) or in_days(r.get("booking_date"))
             if lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat():
                 return True
-            b = r["status"] == BOOKED_STATUS and r.get("booking_date")
-            return bool(b) and (not df or b >= df.isoformat()) and (not dt or b <= dt.isoformat())
+            return r["status"] == BOOKED_STATUS and in_days(r.get("booking_date"))
         return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act") or in_period(r)]}
 
     @app.post("/api/leads/{lead_id}/action")
@@ -961,6 +1038,15 @@ def register(app: FastAPI) -> None:
         if not can_manage(user, lead) and set(body) - ({"manager_comment"} if viewer else {"admin_comment"}):
             raise HTTPException(403, "В чужой заявке можно только написать комментарий")
         at = now()
+        if paid_day_locked(user, lead, at) and "prepaid_at" in body:
+            new_day = parse_date(_str(body.get("prepaid_at")))
+            if new_day and new_day != lead.prepaid_at:
+                # попытка перенести оплату прошедшего дня — не даём и показываем руководителю в «Сводке»
+                s.add(LeadEvent(lead_id=lead.id, user_id=user.id, field=PAID_DAY_ATTEMPT,
+                                old=lead.prepaid_at.isoformat(), new=new_day.isoformat(), at=at))
+                s.commit()
+                raise HTTPException(403, f"Дата оплаты {lead.prepaid_at:%d.%m} уже прошла — изменить её может только руководитель")
+            body = {k: v for k, v in body.items() if k != "prepaid_at"}   # сняли сумму или статус — день оплаты остаётся
         touched = lead.touched_at
         changed = apply_changes(s, lead, body, user, at)
         if viewer:
@@ -1404,7 +1490,8 @@ def register(app: FastAPI) -> None:
         today = now().date()
         m = parse_date(month + "-01") if month and len(month) == 7 else None
         m = (m or today).replace(day=1)
-        return {"cur": month_stats(s, m, today), "prev": month_stats(s, prev_month(m), today)}
+        return {"cur": month_stats(s, m, today), "prev": month_stats(s, prev_month(m), today),
+                "paid_moves": paid_moves(s, m) if user.role in TOP_ROLES else []}
 
     @app.get("/api/stats")
     def stats(date_from: str | None = None, date_to: str | None = None, user: User = Depends(staff), s: Session = Depends(db)):
