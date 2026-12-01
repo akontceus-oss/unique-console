@@ -25,6 +25,7 @@ from .models import (
     CONTACT_CHANNELS,
     DEFAULT_SOURCES,
     HIDDEN_SOURCES,
+    OWNER_SOURCE,
     SOURCE_RENAMES,
     PACKAGES,
     PRICES,
@@ -146,6 +147,8 @@ def seed_sources(s: Session) -> None:
     Новый порядок и группы (25.11, с «Поиском Google») применяются один раз — когда «Поиск Google»
     появляется в базе впервые; дальше скрытые и переименованные администратором не трогаем."""
     existing = {name for (name,) in s.execute(select(Source.name))}
+    if OWNER_SOURCE[1] not in existing:
+        s.add(Source(group=OWNER_SOURCE[0], name=OWNER_SOURCE[1], order=2000))
     if not existing:
         for i, (group, name) in enumerate(DEFAULT_SOURCES):
             s.add(Source(group=group, name=name, order=i))
@@ -470,6 +473,10 @@ def apply_changes(s: Session, lead: Lead, data: dict, user: User | None, at: dat
         if field not in EDITABLE:
             raise HTTPException(422, f"Поле нельзя менять: {field}")
         value = EDITABLE[field](raw)
+        if field == "source_id" and value and user and user.role != "owner" and value != lead.source_id:
+            src = s.get(Source, value)
+            if src and src.name == OWNER_SOURCE[1]:
+                raise HTTPException(403, "Канал «Не определено» ставит только владелец")
         if field == "status" and value not in STATUSES:
             raise HTTPException(422, f"Нет такого статуса: {value}")
         # комментарии: у администратора и банкетного менеджера — каждый свою колонку, владелец — обе

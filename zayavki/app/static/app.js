@@ -487,7 +487,8 @@ function editorFor(col, lead) {
 const SOURCE_ASK = "ask";
 function sourceSelect(v) {
   const groups = {};
-  for (const s of state.meta.sources) if (s.active || s.id === v) (groups[s.group] ||= []).push(s);
+  // «Не определено» — только у владельца (у остальных видно, лишь если уже стоит)
+  for (const s of state.meta.sources) if ((s.active && (s.name !== "Не определено" || state.me?.role === "owner")) || s.id === v) (groups[s.group] ||= []).push(s);
   return `<select><option value=""></option>${Object.entries(groups).map(([g, list]) =>
     `<optgroup label="${esc(g)}">${list.map((s) => `<option value="${s.id}" ${s.id === v ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</optgroup>`).join("")}</select>`;
 }
