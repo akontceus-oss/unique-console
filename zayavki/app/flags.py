@@ -47,24 +47,29 @@ def lead_flag(lead: Lead, at: datetime) -> str | None:
     return None
 
 
-# что должно быть заполнено у оплаченной брони, чтобы она ушла в «Закрыты» (Андрей, 30.11.2026)
+# что должно быть заполнено у оплаченной брони; чего нет — пометка «Дозаполнить» на карточке (Андрей, 30.11 и 01.12.2026)
 BOOKING_REQUIRED = (("name", "имя"), ("source_id", "канал"), ("child_age", "возраст"), ("kids", "участники"),
                     ("adults", "сопровождающие"), ("booking_date", "дата"), ("booking_time", "время"),
                     ("booking_room", "комната"), ("package", "пакет"), ("booking_show", "шоу"))
 
 
+# заявки, перенесённые из таблицы «Брони» и YCLIENTS (до 1.12.2026): канала там нет, его не требуем (Андрей, 01.12.2026)
+IMPORTED_BEFORE = datetime(2026, 12, 1)
+
+
 def booking_missing(lead: Lead) -> list[str]:
-    """Чего не хватает оплаченной брони (пусто — бронь заполнена)."""
+    """Чего не хватает оплаченной брони (пусто — бронь заполнена). Показывается пометкой на карточке."""
     if lead.status != BOOKED_STATUS:
         return []
-    return [t for k, t in BOOKING_REQUIRED if not getattr(lead, k)]
+    old = lead.created_at and lead.created_at < IMPORTED_BEFORE
+    return [t for k, t in BOOKING_REQUIRED if not getattr(lead, k) and not (old and k == "source_id")]
 
 
 def board_group(lead: Lead, at: datetime) -> str:
     """Колонка доски заявок: new — новая, act — нужно действие, wait — отработана, ждём клиента, closed — бронь или отказ.
-    Оплаченная бронь, где заполнено не всё, — в «Нужно действие», пока не дозаполнят."""
+    Оплаченная бронь — всегда в «Закрыты»; чего не хватает, видно пометкой на карточке (Андрей, 01.12.2026)."""
     if lead.status == BOOKED_STATUS:
-        return "act" if booking_missing(lead) else "closed"
+        return "closed"
     if lead.status in CLOSED_STATUSES:
         return "closed"
     if lead.bumped_at and (lead.touched_at is None or lead.touched_at < lead.bumped_at):

@@ -1111,14 +1111,23 @@ def test_manual_lead_telegram(env, monkeypatch):
     assert len(sent) == 1
 
 
-def test_booked_incomplete_needs_action(env):
-    """Оплаченная бронь, где заполнено не всё, — в «Нужно действие»; заполнили всё — в «Закрыты»."""
+def test_booked_always_closed_with_missing_note(env):
+    """Оплаченная бронь — сразу в «Закрыты»; чего не хватает — пометкой. Канал не нужен у перенесённых до 1.12.2026."""
     c = login(env)
     src = c.get("/api/meta").json()["sources"][0]["id"]
     lid = c.post("/api/leads", json={"phone": "+79629311690", "name": "Ольга"}).json()["lead"]["id"]
     r = c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000}).json()["lead"]
-    assert r["group"] == "act" and "дата" in r["booking_missing"] and "шоу" in r["booking_missing"]
-    assert any(x["id"] == lid and x["group"] == "act" for x in c.get("/api/board").json()["leads"])
+    assert r["group"] == "closed" and "дата" in r["booking_missing"] and "шоу" in r["booking_missing"]
     r = c.patch(f"/api/leads/{lid}", json={"source_id": src, "child_age": "7", "kids": "9", "adults": "7", "booking_date": "2026-12-12",
                                            "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт", "booking_show": "Игровой бум"}).json()["lead"]
     assert r["group"] == "closed" and r["booking_missing"] == []
+    from app.db import session_scope
+    from app.models import Lead
+    from datetime import datetime
+    c.patch(f"/api/leads/{lid}", json={"source_id": None})
+    with session_scope() as s:
+        s.get(Lead, lid).created_at = datetime(2026, 12, 5, 12, 0)           # заявка из панели — канал обязателен
+    assert c.get(f"/api/leads/{lid}").json()["lead"]["booking_missing"] == ["канал"]
+    with session_scope() as s:
+        s.get(Lead, lid).created_at = datetime(2026, 11, 20, 12, 0)          # перенесена из таблицы — канал не нужен
+    assert c.get(f"/api/leads/{lid}").json()["lead"]["booking_missing"] == []

@@ -834,9 +834,8 @@ def register(app: FastAPI) -> None:
         df, dt = parse_date(date_from), parse_date(date_to)
         lo = datetime.combine(df, datetime.min.time()) if df else datetime.min
         hi = datetime.combine(dt + timedelta(days=1), datetime.min.time()) if dt else datetime.max
-        # оплаченные брони — все: недозаполненные висят в «Нужно действие» за любое время
-        query = select(Lead).where(or_(Lead.status.notin_(done), Lead.status == BOOKED_STATUS,
-                                       (Lead.created_at >= lo) & (Lead.created_at < hi)))
+        # оплаченные брони — в «Закрыты», как и отказы: только пришедшие в выбранный период
+        query = select(Lead).where(or_(Lead.status.notin_(done), (Lead.created_at >= lo) & (Lead.created_at < hi)))
         query = query.where(Lead.status == status) if status else query.where(Lead.status != DELETED_STATUS)
         if user.role in MANAGER_ROLES:
             query = query.where(Lead.manager_id == user.id)
