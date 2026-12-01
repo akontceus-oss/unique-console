@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -1384,3 +1384,57 @@ def test_backfill_first_touch_for_old_actions(env):
         backfill_first_touch(s)
     assert c.get(f"/api/leads/{a}").json()["lead"]["status"] == "написали, ждём ответа"
     assert c.get(f"/api/leads/{b}").json()["lead"]["status"] == "новая"
+
+
+def test_booked_on_board_by_prepaid_day(env):
+    """Оплаченная бронь стоит на доске в дне оплаты («Дата предоплаты») и в дне праздника; правки её не двигают.
+    Перенесённым до 1.12 броням дата оплаты берётся из комментария («Оплатила 29.11»), иначе — день заявки."""
+    from app.db import session_scope
+    from app.main import backfill_prepaid_at, paid_day_from_text
+    from app.models import Lead
+    assert paid_day_from_text("Бронь оплачена 7 ноября ✅") == date(2026, 11, 7)
+    assert paid_day_from_text("Предоплата внесена 01.11; пакет") == date(2026, 11, 1)
+    assert paid_day_from_text("Предополата 500₽") is None
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79856623602", "name": "Маргарита"}).json()["lead"]["id"]
+    src = c.get("/api/meta").json()["sources"][0]["id"]
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "source_id": src, "child_age": "8", "kids": "9",
+                                       "adults": "7", "booking_date": "2026-12-07", "booking_time": "16:00", "booking_room": "Барселона",
+                                       "package": "Медиум", "booking_show": "Игровой бум", "manager_comment": "Оплатила 29.11. Связь в тг"})
+    with session_scope() as s:
+        l = s.get(Lead, lid)
+        l.created_at, l.prepaid_at = datetime(2026, 11, 29, 20, 14), None
+        backfill_prepaid_at(s)
+        assert l.prepaid_at == date(2026, 11, 29)
+    ids = lambda a, b: [x["id"] for x in c.get(f"/api/board?date_from={a}&date_to={b}").json()["leads"]]
+    c.patch(f"/api/leads/{lid}", json={"kids": "12"})            # правка сегодня (05.11 по часам теста)
+    assert lid not in ids("2026-11-05", "2026-11-05")
+    assert lid in ids("2026-11-01", "2026-11-30")               # месяц оплаты
+    assert lid in ids("2026-12-07", "2026-12-07")               # день праздника
+    assert lid not in ids("2026-11-28", "2026-11-28")
+
+
+def test_paid_day_locked_and_owner_alarm(env):
+    """Прошедший день оплаты менеджер не меняет (попытка — в «Сводке»), снятие суммы день оплаты не стирает;
+    руководитель может, но перенос виден в «Сводке». Снятие оплаченной брони после дня оплаты — тоже сигнал."""
+    from app import clock
+    c = login(env)
+    mid = make_manager(c, "bm21", "Лиана")
+    lid = c.post("/api/leads", json={"phone": "+79856623609", "name": "Маргарита", "manager_id": mid}).json()["lead"]["id"]
+    m = login(env, "bm21", "pass123")
+    r = m.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "prepaid_at": "2026-11-05"})
+    assert r.status_code == 200 and r.json()["lead"]["prepaid_at"].startswith("2026-11-05")
+    assert m.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-11-04"}).status_code == 200   # в тот же день — можно
+    clock.freeze(datetime(2026, 12, 2, 12, 0))                                                    # день оплаты прошёл
+    r = m.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-12-02"})
+    assert r.status_code == 403 and "руководитель" in r.json()["detail"]
+    r = m.patch(f"/api/leads/{lid}", json={"prepaid_amount": None, "prepaid_at": "", "status": "думает"})   # сняли бронь
+    assert r.status_code == 200 and r.json()["lead"]["prepaid_at"].startswith("2026-11-04")
+    r = m.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000})            # вернули — день оплаты прежний
+    assert r.json()["lead"]["prepaid_at"].startswith("2026-11-04")
+    assert c.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-12-01"}).status_code == 200                # руководитель может
+    moves = c.get("/api/manager-stats?month=2026-12").json()["paid_moves"]
+    txt = " | ".join(x["what"] for x in moves)
+    assert "пытались перенести дату оплаты 04.11.2026 → 02.12.2026" in txt
+    assert "снята оплаченная бронь" in txt and "дата оплаты 04.11.2026 → 01.12.2026" in txt
+    assert len(moves) == 3 and m.get("/api/manager-stats?month=2026-12").json()["paid_moves"] == []

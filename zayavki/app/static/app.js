@@ -34,6 +34,9 @@ const isMobile = () => matchMedia("(max-width: 760px)").matches;
 const isStaff = () => !!state.me && ["owner", "director", "admin"].includes(state.me.role);
 const isManager = () => !!state.me && ["manager", "senior"].includes(state.me.role);
 const canSchedule = () => !!state.me && ["owner", "director", "senior"].includes(state.me.role);
+// день оплаты брони прошёл — менеджер и администратор его уже не меняют (на сервере то же правило)
+const paidDayLocked = (l) => !!l.prepaid_at && !isOwner() && l.prepaid_at.slice(0, 10) < isoDay(serverNow());
+const fmtDayShort = (d) => { const [y, m, dd] = d.slice(0, 10).split("-"); return `${dd}.${m}.${y}`; };
 const isOwner = () => !!state.me && ["owner", "director"].includes(state.me.role);   // удалять заявки может только владелец
 // комментарии: администратор — только свою колонку, банкетный менеджер — только свою, владелец — обе
 // администратор управляет только своими заявками; в чужих — только комментарий администратора
@@ -394,10 +397,12 @@ const whenText = (iso) => `${dayWord(iso)} ${fmtTime(iso)}`;
 // Один порядок для доски и таблицы: свежие сверху; в «Нужно действие» сверху — «клиент написал ещё раз»
 const newestFirst = (a, b) => (a.created_at < b.created_at ? 1 : -1);
 const cameAt = (l) => (l.again && l.bumped_at) || l.created_at;      // повторная — по времени нового обращения
+// когда с заявкой последний раз работали: отметили действие или что-то поменяли (статус, комментарий…)
+const workedAt = (l) => [l.last_action?.at, l.status_at, l.created_at].filter(Boolean).sort().pop() || "";
 const byGroup = {
   new: (a, b) => (cameAt(a) < cameAt(b) ? 1 : -1),
   act: (a, b) => (b.again - a.again) || newestFirst(a, b),
-  wait: (a, b) => ((a.last_action?.at || "") < (b.last_action?.at || "") ? -1 : 1),   // только что отработанная — внизу
+  wait: (a, b) => (workedAt(a) < workedAt(b) ? 1 : -1),   // только что отработанная — наверху
   closed: (a, b) => (a.updated_at < b.updated_at ? 1 : -1),
 };
 
@@ -723,7 +728,8 @@ async function openLead(id) {
       const fmt = Object.fromEntries(pre.map((x) => [x, (+x).toLocaleString("ru-RU") + " ₽"]));
       const pv = l.prepaid_amount ?? "";
       input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»">${paidNoSum ? '<span class="pb-paid" title="Бронь оплачена, сумма не указана"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>оплачено</span>' : ""}${segTabs("l-prepaid", pre, pv, fmt, { other: "сумма, ₽", inline: true, placeholder: "сумма, ₽", inputmode: "numeric" })}</div>
-        <div class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить">${datePickOne(l.prepaid_at || "")}</div>
+        ${paidDayLocked(l) ? `<div class="pb-date pb-locked" title="День оплаты прошёл — изменить может только руководитель">🔒 ${fmtDayShort(l.prepaid_at)}</div>`
+          : `<div class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить">${datePickOne(l.prepaid_at || "")}</div>`}
         <span class="st-sep"></span>${segTabs("l-status", pos, pos.includes(v) ? v : "", STATUS_SHORT, o)}
         <span class="st-sep"></span>${segTabs("l-status", neg, neg.includes(v) ? v : "", STATUS_SHORT, o)}</div>`;
     }
@@ -1017,6 +1023,8 @@ async function openLead(id) {
 // «Брони» — оплаченные брони; «Закрыты» (отказ, нецелевой, покататься) спрятаны за кнопкой-архивом в шапке «Брони»
 const BOARD = [["new", "Новые"], ["act", "Нужно действие"], ["wait", "Отработаны, ждём клиента"], ["booked", "Брони"], ["closed", "Закрыты"]];
 let showClosed = false;
+const boardWas = new Map();   // в какой колонке заявка была при прошлой отрисовке
+const boardFlash = new Map(); // заявка → когда переехала (для «подмигивания»)
 const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v9.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V8"/><path d="M10 12h4"/></svg>';
 const boardOpen = new Set();   // раскрытые полоски закрытых заявок
 try { state.view = localStorage.getItem("zv-view") || "board"; } catch { state.view = "board"; }
@@ -1047,8 +1055,17 @@ function renderBoard() {
   state.leads.forEach((l) => by[l.group === "closed" && l.status === "бронь оплачена" ? "booked" : l.group]?.push(l));
   for (const g in by) by[g].sort(byGroup[g === "booked" ? "closed" : g]);
   $("#board").classList.toggle("with-closed", showClosed);
+  // заявка только что переехала в другую колонку — один раз плавно «подмигнёт»
+  const nowMs = Date.now();
+  for (const g in by) for (const l of by[g]) { if (boardWas.size && boardWas.has(l.id) && boardWas.get(l.id) !== g) boardFlash.set(l.id, nowMs); boardWas.set(l.id, g); }
   const list = (g) => `<div class="b-list">${by[g].map(g === "closed" || g === "booked" ? boardStrip : boardCard).join("") || '<p class="b-empty">Пусто</p>'}</div>`;
   // у «Брони» шапка разрезана: слева заголовок, справа отдельный островок с кнопкой «Закрыты»
+  // перерисовка во время «подмигивания» продолжает его с того же места, а не обрывает
+  setTimeout(() => boardFlash.forEach((at, id) => {
+    const el = $(`#board [data-id="${id}"], #board [data-strip="${id}"]`), gone = Date.now() - at;
+    if (gone > 1400) return boardFlash.delete(id);
+    if (el) { el.style.animationDelay = `-${gone}ms`; el.classList.add("b-flash"); }
+  }), 0);
   $("#board").innerHTML = BOARD.filter(([g]) => g !== "closed" || showClosed).map(([g, title]) => g === "booked" ? `
     <section class="b-col b-${g} b-split">
       <div class="b-split-top"><h3 class="b-split-title">${title}<b>${by[g].length}</b></h3>
@@ -2214,7 +2231,7 @@ function delta(cur, prev, unit = "%", lowerBetter = false) {
 async function renderTeam() {
   const now = serverNow();
   team.month ||= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const { cur, prev } = await api("/api/manager-stats?month=" + team.month);
+  const { cur, prev, paid_moves: moves = [] } = await api("/api/manager-stats?month=" + team.month);
   const [y, mo] = team.month.split("-").map(Number);
   $("#t-month").textContent = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long", year: "numeric" }).replace(" г.", "");
   const mon = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long" }), monIn = MONTH_IN[mo - 1];
@@ -2224,7 +2241,13 @@ async function renderTeam() {
   const prevOf = (id) => prev.managers.find((x) => x.id === id) || {};
   const rows = cur.managers.filter((m) => m.leads || m.active);
   const rub = (x) => (x || 0).toLocaleString("ru-RU") + " ₽";
-  $("#team").innerHTML = `
+  // сигнал руководителю: оплаченную бронь перенесли или сняли после дня оплаты (или пытались)
+  const alarm = moves.length ? `
+    <div class="t-alarm"><h3>⚠️ Переносы оплаченных броней ${MONTH_IN[mo - 1]}: ${moves.length}</h3>
+      <p class="muted small">День оплаты определяет, в каком месяце бронь засчитана. Менеджеры и администраторы прошедший день оплаты менять не могут.</p>
+      <ul>${moves.map((x) => `<li><a href="#" data-open-lead="${x.lead_id}">№${x.lead_id} ${esc(x.name)}</a> · ${esc(x.what)}
+        <span class="muted small">— ${esc(x.who)}, ${new Date(x.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${x.manager ? ", менеджер " + esc(x.manager) : ""}</span></li>`).join("")}</ul></div>` : "";
+  $("#team").innerHTML = alarm + `
     <h3 class="t-sec">Брони</h3>
     <div class="t-kpis t-book">
       ${kpi(`Оформлено броней ${monIn}`, t.sold, `<small>на любые даты · предоплаты ${rub(t.sold_sum)}</small>${delta(t.sold, pt.sold, "")}`)}
@@ -2268,6 +2291,7 @@ async function renderTeam() {
       <p><b>Качество карточки</b> — доля заполненных полей у квалифицированных заявок: ${cur.rules.quality.map(esc).join(", ")}; у броней ещё ${cur.rules.quality_booking.map(esc).join(", ")}.</p>
       <p><b>Отзывы</b> — у скольких броней с уже прошедшим праздником заполнен отзыв. Сравнение (+/−) — с прошлым месяцем.</p>
     </details>`;
+  $$("#team [data-open-lead]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); openLead(+a.dataset.openLead); }));
 }
 $("#t-prev").onclick = () => { const [y, m] = team.month.split("-").map(Number); const d = new Date(y, m - 2, 1); team.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderTeam(); };
 $("#t-next").onclick = () => { const [y, m] = team.month.split("-").map(Number); const d = new Date(y, m, 1); team.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderTeam(); };
