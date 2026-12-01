@@ -1113,7 +1113,7 @@ def test_manual_lead_telegram(env, monkeypatch):
 
 def test_new_lead_message_and_reaction(env, monkeypatch):
     """Новая заявка с сайта и вручную — сообщение в чат, id запоминается; проставили статус — бот ставит 👌
-    на это сообщение и на напоминания «не обработана». «Взяли» без статуса и удаление — не считается."""
+    только на это сообщение (не на напоминания «не обработана»). «Взяли» без статуса и удаление — не считается."""
     from app import tg_alerts, tg_booking
     from app.db import session_scope
     from app.models import Lead
@@ -1148,10 +1148,10 @@ def test_new_lead_message_and_reaction(env, monkeypatch):
     tick(); assert reacts == []
     c.patch(f"/api/leads/{site_id}", json={"status": "думает"})
     tick()
-    assert sorted(m for m, _ in reacts) == [101, 555] and "👌" in reacts[0][1]
-    tick(); assert len(reacts) == 2                           # один раз
+    assert [m for m, _ in reacts] == [101] and "👌" in reacts[0][1]
+    tick(); assert len(reacts) == 1                           # один раз
     c.post(f"/api/leads/{man_id}/delete")                     # удалили — не обработана
-    tick(); assert len(reacts) == 2
+    tick(); assert len(reacts) == 1
     c.put("/api/settings", json={"tg_site": False})
     n = len(calls)
     c.post("/api/intake?site=tilda-vnukovo", headers={"x-intake-token": "in-tok"}, data={"phone": "+79268119122"})

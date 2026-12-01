@@ -110,9 +110,9 @@ def check_leads(s, at: datetime, api=_api) -> None:
                 log.warning("Telegram: не дописал «взята»: %s", type(e).__name__)
         info["done"] = True
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
-    # 1б) менеджер проставил статус — реакция на сообщение «Новая заявка» и на напоминания (в любое время суток)
+    # 1б) менеджер проставил статус — реакция на сообщение «Новая заявка» (в любое время суток)
     if setting_on(s, "tg_react"):
-        react_processed(s, at, api)
+        react_processed(s, api)
     # 2) новые напоминания — только в рабочее время и если включены во вкладке «Настройки»
     if not (WORK_FROM <= at.hour < WORK_TO) or not setting_on(s, "tg_overdue"):
         return
@@ -145,35 +145,17 @@ def react(api, mid: int) -> None:
         reaction=json.dumps([{"type": "emoji", "emoji": PROCESSED_REACTION}], ensure_ascii=False))
 
 
-def react_processed(s, at: datetime, api=_api) -> None:
-    q = select(Lead).where(Lead.new_msg_id.is_not(None), Lead.new_msg_reacted.is_not(True))
-    for lead in s.scalars(q):
+def react_processed(s, api=None) -> None:
+    """Реакция только на сообщение «Новая заявка». На напоминания «не обработана» — нет: их бот сам исправляет («✅ Взята»)."""
+    for lead in s.scalars(select(Lead).where(Lead.new_msg_id.is_not(None), Lead.new_msg_reacted.is_not(True))):
         if not processed(lead):
             continue
-        mids = [lead.new_msg_id]
-        info = json.loads(lead.overdue_tg) if lead.overdue_tg else {}
-        mids += [mid for mid, _ in info.get("msgs", [])]
         try:
-            for mid in mids:
-                react(api, mid)
+            react(api or _api, lead.new_msg_id)
         except Exception as e:
             log.warning("Telegram: реакция не поставлена: %s", type(e).__name__)
             continue
         lead.new_msg_reacted = True
-    # напоминания о заявках, у которых нет сообщения «Новая заявка» (пришли до включения)
-    old = select(Lead).where(Lead.new_msg_id.is_(None), Lead.overdue_tg.is_not(None), Lead.created_at >= at - timedelta(days=3))
-    for lead in s.scalars(old):
-        info = json.loads(lead.overdue_tg)
-        if info.get("reacted") or not info.get("msgs") or not processed(lead):
-            continue
-        try:
-            for mid, _ in info["msgs"]:
-                react(api, mid)
-        except Exception as e:
-            log.warning("Telegram: реакция не поставлена: %s", type(e).__name__)
-            continue
-        info["reacted"] = True
-        lead.overdue_tg = json.dumps(info, ensure_ascii=False)
 
 
 def missing_days(s, today: date) -> list[date]:
