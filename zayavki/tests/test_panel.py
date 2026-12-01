@@ -1259,3 +1259,12 @@ def test_owner_only_unknown_source(env):
     mc = login(env, "bm5", "pass123")
     assert mc.patch(f"/api/leads/{lid}", json={"source_id": src}).status_code == 403
     assert c.patch(f"/api/leads/{lid}", json={"source_id": src}).json()["lead"]["source_id"] == src
+
+
+def test_site_people_become_numbers(env):
+    """С сайта «До 7 — входит в пакет» → участников 7; возраст «7 лет» → 7."""
+    c = login(env)
+    r = c.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"},
+               json={"phone": "+79161168400", "kids": "До 7 — входит в пакет", "age": "7 лет"}).json()
+    lead = c.get(f"/api/leads/{r['id']}").json()["lead"]
+    assert (lead["kids"], lead["child_age"]) == ("7", "7")

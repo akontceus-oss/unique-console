@@ -70,6 +70,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         tg_booking.mark_existing(s)
         backfill_booking_at(s)
         backfill_status_at(s)
+        fix_people_values(s)
         release_closed_bookings(s)
     tg_alerts.start()                   # напоминания в Telegram (если бот настроен)
     app = FastAPI(title="Заявки CrazyDrift", docs_url=None, redoc_url=None)
@@ -1494,6 +1495,26 @@ INTAKE_CONTACTS = {"whatsapp": "WhatsApp", "telegram": "Telegram", "max": "МА�
                    "звонок": "звонок", "телефон": "звонок", "смс": "СМС", "sms": "СМС"}
 
 
+def people_num(raw, field: str) -> str:
+    """Из подписи сайта — только число, как в списке панели: «До 7 — входит в пакет» → «7», «8–10» → «10».
+    Возраст — первое число. Нет числа — пусто (исходный текст сайт и так пишет в комментарий)."""
+    nums = [int(x) for x in re.findall(r"\d+", _str(raw))]
+    if not nums:
+        return ""
+    n = nums[0] if field == "child_age" else max(nums)
+    return str(n) if 1 <= n <= 40 else ""
+
+
+def fix_people_values(s: Session) -> None:
+    """Один раз для уже пришедших заявок: «До 7 — входит в…» в участниках/возрасте → число."""
+    for f in ("child_age", "kids", "adults"):
+        col = getattr(Lead, f)
+        for lead in s.scalars(select(Lead).where(col.is_not(None), col != "")):
+            v = getattr(lead, f)
+            if not v.isdigit():
+                setattr(lead, f, people_num(v, f))
+
+
 def _intake_extras(data: dict) -> dict:
     """Дата праздника, возраст, число детей, пакет и способ связи из заявки сайта.
     Что не разобрали — не теряем: уходит строкой в комментарий через поле comment самого сайта."""
@@ -1505,9 +1526,10 @@ def _intake_extras(data: dict) -> dict:
                 out["holiday_date"] = raw_date
         except HTTPException:
             pass
-    for key, field in (("age", "child_age"), ("kids", "kids")):
-        if _str(data.get(key)):
-            out[field] = _str(data.get(key))[:16]
+    for key, field in (("age", "child_age"), ("kids", "kids"), ("adults", "adults")):
+        n = people_num(data.get(key), field)
+        if n:
+            out[field] = n
     pkg = _str(data.get("pkg") or data.get("package"))
     if pkg in PACKAGES:
         out["package"] = pkg
