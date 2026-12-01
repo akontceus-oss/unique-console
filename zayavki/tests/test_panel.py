@@ -1261,6 +1261,15 @@ def test_owner_only_unknown_source(env):
     assert c.patch(f"/api/leads/{lid}", json={"source_id": src}).json()["lead"]["source_id"] == src
 
 
+def test_site_people_become_numbers(env):
+    """С сайта «До 7 — входит в пакет» → участников 7; возраст «7 лет» → 7."""
+    c = login(env)
+    r = c.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"},
+               json={"phone": "+79161168400", "kids": "До 7 — входит в пакет", "age": "7 лет"}).json()
+    lead = c.get(f"/api/leads/{r['id']}").json()["lead"]
+    assert (lead["kids"], lead["child_age"]) == ("7", "7")
+
+
 def test_booking_shows_in_month_of_change_and_of_party(env):
     """Ноябрьская бронь: дозаполнили канал в декабре — она в «Закрыты» декабря; и в дне праздника тоже."""
     from app import clock
