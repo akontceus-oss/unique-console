@@ -979,17 +979,15 @@ def register(app: FastAPI) -> None:
             query = query.where(Lead.manager_id == manager_id)
         rows = [lead_out(l, at) for l in s.scalars(query.order_by(Lead.created_at))]
         # «Ждём клиента» и «Закрыты» — по дню последнего изменения (нет его — по дню заявки);
-        # оплаченная бронь — ещё и в дне праздника
         def in_days(day: str | None) -> bool:
             return bool(day) and (not df or day[:10] >= df.isoformat()) and (not dt or day[:10] <= dt.isoformat())
 
         def in_period(r):
-            # оплаченная бронь — в дне оплаты (поле «Дата предоплаты») и в дне праздника; правки её не двигают (Андрей, 01.12)
+            # оплаченная бронь — только в дне (месяце) оплаты, «Дата предоплаты»: оплатили 29.11 — бронь в ноябре,
+            # не в декабре, даже если праздник в декабре; правки её не двигают (Андрей, 01.12)
             if r["status"] == BOOKED_STATUS and r.get("prepaid_at"):
-                return in_days(r["prepaid_at"]) or in_days(r.get("booking_date"))
-            if lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat():
-                return True
-            return r["status"] == BOOKED_STATUS and in_days(r.get("booking_date"))
+                return in_days(r["prepaid_at"])
+            return lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat()
         return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act") or in_period(r)]}
 
     @app.post("/api/leads/{lead_id}/action")
