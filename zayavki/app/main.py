@@ -804,7 +804,7 @@ def register(app: FastAPI) -> None:
         lead.employee_id = emp.id if emp else None
         if has_excursion(_str(body.get("admin_comment"))):
             add_tag(lead, EXCURSION_TAG)
-        s.flush()
+        s.commit()                       # поток бота запишет id сообщения в уже сохранённую заявку
         tg_booking.manual(lead, user, emp)
         tg_booking.sync(lead)
         return {"lead": lead_out(lead, at), "assignment": res}
@@ -1407,6 +1407,8 @@ def register(app: FastAPI) -> None:
         lead, res = create_lead(s, payload, None, site[:32], at)
         if excursion:
             add_tag(lead, EXCURSION_TAG)
+        s.commit()                       # поток бота запишет id сообщения в уже сохранённую заявку
+        tg_booking.site(lead)
         return {"ok": True, "id": lead.id, "assignment": res}
 
     # --- выгрузка для консоли

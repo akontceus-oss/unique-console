@@ -18,7 +18,7 @@ from html import escape
 from sqlalchemy import select
 
 from .clock import now
-from .models import SCHEDULE_ROLES, Lead, Notice, Shift, User, setting_on
+from .models import DELETED_STATUS, PROCESSED_REACTION, SCHEDULE_ROLES, Lead, Notice, Shift, User, setting_on
 from .handover import handover
 from .phones import format_phone
 
@@ -110,6 +110,9 @@ def check_leads(s, at: datetime, api=_api) -> None:
                 log.warning("Telegram: не дописал «взята»: %s", type(e).__name__)
         info["done"] = True
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
+    # 1б) менеджер проставил статус — реакция на сообщение «Новая заявка» (в любое время суток)
+    if setting_on(s, "tg_react"):
+        react_processed(s, api)
     # 2) новые напоминания — только в рабочее время и если включены во вкладке «Настройки»
     if not (WORK_FROM <= at.hour < WORK_TO) or not setting_on(s, "tg_overdue"):
         return
@@ -130,6 +133,29 @@ def check_leads(s, at: datetime, api=_api) -> None:
         info["msgs"].append([mid, text])
         info["last"] = at.isoformat()
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
+
+
+def processed(lead: Lead) -> bool:
+    """Заявка обработана — как минимум проставлен статус."""
+    return lead.status not in ("новая", DELETED_STATUS)
+
+
+def react(api, mid: int) -> None:
+    api("setMessageReaction", message_id=mid,
+        reaction=json.dumps([{"type": "emoji", "emoji": PROCESSED_REACTION}], ensure_ascii=False))
+
+
+def react_processed(s, api=None) -> None:
+    """Реакция только на сообщение «Новая заявка». На напоминания «не обработана» — нет: их бот сам исправляет («✅ Взята»)."""
+    for lead in s.scalars(select(Lead).where(Lead.new_msg_id.is_not(None), Lead.new_msg_reacted.is_not(True))):
+        if not processed(lead):
+            continue
+        try:
+            react(api or _api, lead.new_msg_id)
+        except Exception as e:
+            log.warning("Telegram: реакция не поставлена: %s", type(e).__name__)
+            continue
+        lead.new_msg_reacted = True
 
 
 def missing_days(s, today: date) -> list[date]:

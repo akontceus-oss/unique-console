@@ -92,6 +92,8 @@ SITE_LABELS = {
     "manual": "Вручную",
 }
 # Адрес сайта — ссылкой под названием
+# реакция бота на сообщение о заявке, когда менеджер проставил статус
+PROCESSED_REACTION = "👌"
 SITE_URLS = {"site": "happy-birthday-msk.ru", "hbmsk": "happy-birthday-msk.ru", "tilda-hbmsk": "happy-birthday-msk.ru",
              "tilda-vnukovo": "vnukovo-crazydrift.ru"}
 # Вкладки карточки заявки. Значение вне списка можно вписать вручную («Другое»).
@@ -193,6 +195,8 @@ SETTINGS = {
     "tg_overdue": "Напоминания о непринятых заявках",
     "tg_bookings": "Брони в Telegram",
     "tg_manual": "Заявки, добавленные вручную",
+    "tg_site": "Заявки с сайтов",
+    "tg_react": "Реакция на обработанные заявки",
     "tg_schedule": "Напоминание о расписании по воскресеньям",
 }
 
@@ -253,6 +257,9 @@ class Lead(Base):
     # что ушло в Telegram о брони (JSON); пусто — не отправляли
     booking_sent: Mapped[str | None] = mapped_column(Text, nullable=True, default="")
     booking_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # id этого сообщения в чате
+    # сообщение «Новая заявка» в чате (с сайта или вручную): id и поставлена ли реакция «обработана»
+    new_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    new_msg_reacted: Mapped[bool] = mapped_column(Boolean, default=False)
 
     status: Mapped[str] = mapped_column(String(32), default="новая")
     refusal_reason: Mapped[str] = mapped_column(String(64), default="")
