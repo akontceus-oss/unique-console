@@ -1529,6 +1529,9 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   background: radial-gradient(circle at 100% 0, transparent 15.5px, var(--soft) 16px); }
 .b-island { flex: none; background: var(--soft); border-radius: 16px; padding: 6px; margin-bottom: 8px; display: flex; align-items: center; }
 .b-split-body { background: var(--soft); border-radius: 0 18px 18px 18px; padding: 2px 12px 12px; }
+/* «выберут на месте» — чуть в стороне от списка шоу */
+.m-tab.m-onsite { margin-left: 18px; }
+
 
 /* заявка переехала в другую колонку — один раз плавно светлеет и возвращается */
 @keyframes b-wink { 0% { filter: brightness(1); } 35% { filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(91,75,232,.18); } 100% { filter: brightness(1); box-shadow: 0 0 0 0 rgba(91,75,232,0); } }
