@@ -74,3 +74,19 @@ def test_snowfall_effect_on_leads_is_found(session):
 def test_no_weather_no_analysis(session):
     w = weather(session, date(2026, 11, 30), today=date(2026, 12, 1))
     assert w["has_weather"] is False and w["leads"] is None and w["forecast"] == []
+
+
+def test_weather_compares_with_search_visits_not_ads(session):
+    """Заходы для сравнения с погодой — только из поиска: реклама зависит от бюджета."""
+    from partyhub.models import TrafficStat
+
+    d1 = date(2026, 6, 1)
+    for i in range(40):
+        d = d1 + timedelta(days=i)
+        session.add(WeatherDay(date=d, temp_mean=15.0, temp_min=10, temp_max=20, precipitation=0.0, rain=0.0,
+                               snowfall=0.0, pressure=1013.0, sunshine_h=8.0))
+        session.add(TrafficStat(date=d, source="organic", engine="yandex", network="", visits=30, site="a.ru"))
+        session.add(TrafficStat(date=d, source="ad", engine="", network="", visits=500, site="a.ru"))
+    session.flush()
+    w = weather(session, d1 + timedelta(days=39), today=d1 + timedelta(days=40))
+    assert {x["visits"] for x in w["daily"] if x["visits"] is not None} == {30}

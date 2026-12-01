@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..models import Lead, TrafficStat, WeatherDay
 
-WINDOW_DAYS = 180
+WINDOW_DAYS = 365
 MIN_DAYS = 28  # меньше — не считаем вовсе
 ENOUGH_DAYS = 90  # меньше — пишем «предварительно»
 EVENT_MIN_DAYS = 5  # снегопадов, морозов… меньше — эффект не считаем
@@ -62,9 +62,11 @@ def _series(session: Session, d1: date, d2: date) -> pd.DataFrame:
         .where(Lead.first_touch_at >= pd.Timestamp(d1), Lead.first_touch_at < pd.Timestamp(d2 + timedelta(days=1)),
                Lead.status != "spam")
         .group_by(func.date(Lead.first_touch_at))).all()
+    # Заходы из поиска, а не все: объём рекламы зависит от бюджета, а поиск — это спрос, который люди создают сами.
+    # Год Метрики CrazyDrift (01.12.2025–30.11.2026) показал: в дождь и снегопад поиск растёт, всё остальное шумит.
     visits = session.execute(
         select(TrafficStat.date, func.sum(TrafficStat.visits))
-        .where(TrafficStat.date.between(d1, d2), TrafficStat.source.notin_(("internal", "Внутренние переходы")))
+        .where(TrafficStat.date.between(d1, d2), TrafficStat.source.in_(("organic", "Переходы из поисковых систем")))
         .group_by(TrafficStat.date)).all()
     df = pd.DataFrame(index=idx)
     df["leads"] = pd.Series({pd.Timestamp(str(d)): int(n) for d, n in leads}, dtype=float)
@@ -152,7 +154,7 @@ def _flags(w: WeatherDay) -> list[str]:
 
 
 def weather(session: Session, d2: date, today: date | None = None) -> dict:
-    """Связь погоды с заявками и заходами на сайт за полгода до d2, график за 60 дней и прогноз на 7 дней."""
+    """Связь погоды с заявками и заходами из поиска за год до d2, график за 60 дней и прогноз на 7 дней."""
     from ..pipeline.normalize import today_local
 
     today = today or today_local()

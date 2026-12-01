@@ -167,9 +167,9 @@ def test_metrika_collects_traffic_sources(session, monkeypatch):
     assert seen["metrics"] == "ym:s:visits,ym:s:bounceRate,ym:s:goal11reaches"
     rows = {(t.source, t.engine, t.network): (t.visits, t.bounces, t.goal_reaches) for t in session.query(TrafficStat)}
     assert rows == {("organic", "yandex", ""): (120, 24, 4), ("organic", "google", ""): (50, 15, 1), ("social", "", "instagram"): (30, 15, 0)}
-    # первый сбор берёт полгода истории, следующие — только свой период
+    # первый сбор берёт год истории, следующие — только свой период
     MetrikaCollector(client).collect(session, date(2026, 10, 20), date(2026, 10, 20))
-    assert seen["date1"] == ["2026-04-24", "2026-10-20"]
+    assert seen["date1"] == ["2025-10-21", "2026-10-20"]  # первый сбор — год истории
 
 
 def test_site_goals_fall_back_to_main_and_direct_goals(monkeypatch):

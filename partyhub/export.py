@@ -76,7 +76,7 @@ def _weather_sets(session: Session, d2: date) -> dict[str, list[dict]]:
 
     w = weather(session, d2)
     rows, events, meta = [], [], []
-    for target, name in (("leads", "Заявки"), ("visits", "Заходы на сайт")):
+    for target, name in (("leads", "Заявки"), ("visits", "Заходы из поиска")):
         a = w[target]
         if not a:
             continue

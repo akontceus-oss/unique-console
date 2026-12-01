@@ -46,8 +46,9 @@ TRAFFIC_DIMENSIONS = [
     "ym:s:lastsignSearchEngineRoot",
     "ym:s:lastsignSocialNetwork",
 ]
-# При первом сборе источников трафика берём полгода истории, чтобы на дашборде сразу было с чем сравнивать.
-TRAFFIC_BACKFILL_DAYS = 180
+# При первом сборе источников трафика берём год истории: на дашборде сразу есть с чем сравнивать,
+# а связь погоды с заходами считается по всем сезонам.
+TRAFFIC_BACKFILL_DAYS = 365
 
 
 API_URL = "https://api-metrika.yandex.net/management/v1"
