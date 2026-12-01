@@ -1259,3 +1259,20 @@ def test_owner_only_unknown_source(env):
     mc = login(env, "bm5", "pass123")
     assert mc.patch(f"/api/leads/{lid}", json={"source_id": src}).status_code == 403
     assert c.patch(f"/api/leads/{lid}", json={"source_id": src}).json()["lead"]["source_id"] == src
+
+
+def test_booking_shows_in_month_of_change_and_of_party(env):
+    """Ноябрьская бронь: дозаполнили канал в декабре — она в «Закрыты» декабря; и в дне праздника тоже."""
+    from app import clock
+    c = login(env)
+    src = c.get("/api/meta").json()["sources"][0]["id"]
+    lid = c.post("/api/leads", json={"phone": "+79161168431", "name": "Ирина"}).json()["lead"]["id"]          # 05.11
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "child_age": "7", "kids": "9", "adults": "7",
+                                       "booking_date": "2026-12-20", "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"})
+    clock.freeze(datetime(2026, 12, 1, 13, 5))
+    assert c.patch(f"/api/leads/{lid}", json={"source_id": src}).json()["lead"]["group"] == "closed"
+    def days(a, b):
+        return [x["id"] for x in c.get("/api/board", params={"date_from": a, "date_to": b}).json()["leads"]]
+    assert lid in days("2026-12-01", "2026-12-01")        # сегодня поменяли
+    assert lid in days("2026-12-20", "2026-12-20")        # день праздника
+    assert lid not in days("2026-12-10", "2026-12-10")

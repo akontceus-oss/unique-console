@@ -509,8 +509,8 @@ def apply_changes(s: Session, lead: Lead, data: dict, user: User | None, at: dat
         s.add(LeadEvent(lead_id=lead.id, user_id=user.id if user else None, field=field,
                         old="" if old is None else str(old), new="" if value is None else str(value), at=at))
         changed.append(field)
-    if "status" in changed:
-        lead.status_at = at
+    if "status" in changed or (changed and user):
+        lead.status_at = at          # последнее изменение заявки человеком (статус, канал, бронь…) — по нему день в «Ждём» и «Закрыты»
     if "status" in changed and user and user.role != "admin":
         lead.last_action_at = at                       # смена статуса — тоже работа с заявкой: на доске она уходит вниз
     if set(changed) & WORK_FIELDS:
@@ -881,9 +881,14 @@ def register(app: FastAPI) -> None:
         elif manager_id:
             query = query.where(Lead.manager_id == manager_id)
         rows = [lead_out(l, at) for l in s.scalars(query.order_by(Lead.created_at))]
-        # «Ждём клиента» и «Закрыты» — по дню последнего статуса (нет его — по дню заявки)
-        return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act")
-                                                 or lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat()]}
+        # «Ждём клиента» и «Закрыты» — по дню последнего изменения (нет его — по дню заявки);
+        # оплаченная бронь — ещё и в дне праздника
+        def in_period(r):
+            if lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat():
+                return True
+            b = r["status"] == BOOKED_STATUS and r.get("booking_date")
+            return bool(b) and (not df or b >= df.isoformat()) and (not dt or b <= dt.isoformat())
+        return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act") or in_period(r)]}
 
     @app.post("/api/leads/{lead_id}/action")
     def lead_action(lead_id: int, body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
