@@ -1044,11 +1044,15 @@ function renderBoard() {
   state.leads.forEach((l) => by[l.group === "closed" && l.status === "бронь оплачена" ? "booked" : l.group]?.push(l));
   for (const g in by) by[g].sort(byGroup[g === "booked" ? "closed" : g]);
   $("#board").classList.toggle("with-closed", showClosed);
-  $("#board").innerHTML = BOARD.filter(([g]) => g !== "closed" || showClosed).map(([g, title]) => `
-    <section class="b-col b-${g}"><h3>${title}<span class="b-h-right"><b>${by[g].length}</b>${g === "booked"
-      ? `<button type="button" class="b-closed-btn ${showClosed ? "on" : ""}" data-closed title="${showClosed ? "Скрыть" : "Показать"} закрытые: отказ, нецелевой, покататься">${ARCHIVE_ICON}<span>${by.closed.length}</span></button>` : ""}</span></h3>
-      <div class="b-list">${by[g].map(g === "closed" || g === "booked" ? boardStrip : boardCard).join("") || '<p class="b-empty">Пусто</p>'}</div>
-    </section>`).join("");
+  const list = (g) => `<div class="b-list">${by[g].map(g === "closed" || g === "booked" ? boardStrip : boardCard).join("") || '<p class="b-empty">Пусто</p>'}</div>`;
+  // у «Брони» шапка разрезана: слева заголовок, справа отдельный островок с кнопкой «Закрыты»
+  $("#board").innerHTML = BOARD.filter(([g]) => g !== "closed" || showClosed).map(([g, title]) => g === "booked" ? `
+    <section class="b-col b-${g} b-split">
+      <div class="b-split-top"><h3 class="b-split-title">${title}<b>${by[g].length}</b></h3>
+        <div class="b-island"><button type="button" class="b-closed-btn ${showClosed ? "on" : ""}" data-closed title="${showClosed ? "Скрыть" : "Показать"} закрытые: отказ, нецелевой, покататься">${ARCHIVE_ICON}<span>${by.closed.length}</span></button></div></div>
+      <div class="b-split-body">${list(g)}</div>
+    </section>` : `
+    <section class="b-col b-${g}"><h3>${title}<b>${by[g].length}</b></h3>${list(g)}</section>`).join("");
 }
 
 // мелкая пометка: заявка сама перешла с прошлой смены
