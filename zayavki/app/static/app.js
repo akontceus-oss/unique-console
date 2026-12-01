@@ -404,6 +404,8 @@ const byGroup = {
   act: (a, b) => (b.again - a.again) || newestFirst(a, b),
   wait: (a, b) => (workedAt(a) < workedAt(b) ? 1 : -1),   // только что отработанная — наверху
   closed: (a, b) => (a.updated_at < b.updated_at ? 1 : -1),
+  // брони — по дню внесения предоплаты, свежие наверху (Андрей, 01.12); без даты оплаты — внизу
+  booked: (a, b) => (b.prepaid_at || "").localeCompare(a.prepaid_at || "") || (a.updated_at < b.updated_at ? 1 : -1),
 };
 
 function renderGrid() {
@@ -1053,7 +1055,7 @@ applyView();
 function renderBoard() {
   const by = { new: [], act: [], wait: [], booked: [], closed: [] };
   state.leads.forEach((l) => by[l.group === "closed" && l.status === "бронь оплачена" ? "booked" : l.group]?.push(l));
-  for (const g in by) by[g].sort(byGroup[g === "booked" ? "closed" : g]);
+  for (const g in by) by[g].sort(byGroup[g]);
   $("#board").classList.toggle("with-closed", showClosed);
   // заявка только что переехала в другую колонку — один раз плавно «подмигнёт»
   const nowMs = Date.now();
@@ -1120,7 +1122,7 @@ function boardStrip(l) {
   const open = boardOpen.has(l.id);
   const book = l.booking_date ? `Бронь ${fmtDate(l.booking_date).slice(0, 5)}${l.booking_time ? " " + l.booking_time : ""}${l.booking_room ? ", " + l.booking_room : ""}` : "";
   return `<article class="b-strip ${open ? "open" : ""} ${l.status === "бронь оплачена" ? "b-paid" : ""} ${l.again ? "b-repeat" : ""}" data-strip="${l.id}">
-    <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}</strong><span>${esc(stLabel(l.status))}</span></div>
+    <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}</strong><span>${l.status === "бронь оплачена" && l.prepaid_at ? "оплачено " + fmtDate(l.prepaid_at).slice(0, 5) : esc(stLabel(l.status))}</span></div>
     ${open ? `<div class="b-strip-body">
       <div>${esc(l.phone)}${l.manager ? ` · ${esc(l.manager)}` : ""}</div>
       ${book ? `<div>${esc(book)}${l.package ? " · " + esc(l.package) : ""}</div>` : ""}
