@@ -47,6 +47,8 @@ from .models import (
     MERGE_STATUSES,
     OPEN_STATUSES,
     FIRST_TOUCH,
+    FIRST_TOUCH_WORDS,
+    FIRST_TOUCH_STOP,
     OLD_STATUS_RENAMES,
     Lead,
     LeadEvent,
@@ -208,6 +210,16 @@ def scheduler(user: User = Depends(current_user)) -> User:
     if user.role not in SCHEDULE_ROLES:
         raise HTTPException(403, "Расписание ведёт старший банкетный менеджер")
     return user
+
+
+FIRST_TOUCH_RE = re.compile(r"(?<![а-яa-z])(?:" + "|".join(FIRST_TOUCH_WORDS) + r")(?![а-яa-z])")
+FIRST_TOUCH_STOP_RE = re.compile(r"(?<![а-яa-z])(?:" + "|".join(FIRST_TOUCH_STOP) + r")(?![а-яa-z])")
+
+
+def first_touch_text(text: str) -> bool:
+    """В комментарии — попытка связаться без ответа: «написала в тг», «не берёт трубку», «смс, не читает»."""
+    t = (text or "").lower().replace("ё", "е")
+    return bool(FIRST_TOUCH_RE.search(t)) and not FIRST_TOUCH_STOP_RE.search(t)
 
 
 def on_shift_today(s: Session, user: User) -> bool:
@@ -933,13 +945,17 @@ def register(app: FastAPI) -> None:
         if not lead or not can_see(user, lead):
             raise HTTPException(404, "Заявка не найдена")
         viewer = shift_viewer(user, lead)
+        auto_touch = (lead.status == "новая" and "status" not in body and "prepaid_amount" not in body
+                      and first_touch_text(_str(body.get("manager_comment"))))
         if not can_manage(user, lead) and set(body) - ({"manager_comment"} if viewer else {"admin_comment"}):
             raise HTTPException(403, "В чужой заявке можно только написать комментарий")
         at = now()
         touched = lead.touched_at
         changed = apply_changes(s, lead, body, user, at)
         if viewer:
-            lead.touched_at = touched        # комментарий менеджера смены не снимает «клиент написал ещё раз» — снимает отмеченное действие
+            lead.touched_at = touched
+        if auto_touch and "manager_comment" in changed and can_manage(user, lead) and lead.status == "новая":
+            changed += apply_changes(s, lead, {"status": FIRST_TOUCH}, user, at)   # «написала в тг, не читает» → голубь        # комментарий менеджера смены не снимает «клиент написал ещё раз» — снимает отмеченное действие
         if "manager_id" in changed:
             lead.taken_at = None
             lead.late = False

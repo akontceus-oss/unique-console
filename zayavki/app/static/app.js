@@ -881,8 +881,14 @@ async function openLead(id) {
     try {
       const hadBooking = !!l.booking_date;
       const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body });
+      const stWas = l.status;
       Object.assign(l, r.lead);
       updateRow(r.lead);
+      // статус поставил сервер (по словам в комментарии — «написала в тг», «не берёт трубку») — отмечаем кнопку
+      if (!("status" in body) && r.lead.status !== stWas) {
+        const rb = $(`#l-body input[name=l-status][value="${CSS.escape(r.lead.status)}"]`);
+        if (rb) { rb.checked = true; toast(`Статус: «${stLabel(r.lead.status)}» — по комментарию`); }
+      }
       // отказ, нецелевой и т. п. — сервер снимает бронь сам; показываем это, иначе следующее сохранение поставит её обратно
       const released = hadBooking && !r.lead.booking_date && !bk.some((k) => k in body);
       if (released) {
