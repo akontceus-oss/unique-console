@@ -135,27 +135,33 @@ def check_leads(s, at: datetime, api=_api) -> None:
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
 
 
-def processed(lead: Lead) -> bool:
-    """Заявка обработана — как минимум проставлен статус."""
-    return lead.status not in ("новая", DELETED_STATUS)
+def processed(lead: Lead, s=None) -> bool:
+    """С заявкой начали работать после сообщения о ней: взяли, поставили статус, отметили действие,
+    написали комментарий или поменяли любое поле. Повтор — считается только то, что после нового сообщения."""
+    if lead.status == DELETED_STATUS:
+        return False
+    t = lead.new_msg_at
+    if t is None:                                    # сообщения до 01.12 — по-старому
+        return lead.status != "новая" or lead.last_action_at is not None or lead.taken_at is not None
+    return any(x and x >= t for x in (lead.taken_at, lead.touched_at, lead.last_action_at, lead.status_at))
 
 
-def react(api, mid: int) -> None:
+def react(api, mid: int, emoji: str = PROCESSED_REACTION) -> None:
     api("setMessageReaction", message_id=mid,
-        reaction=json.dumps([{"type": "emoji", "emoji": PROCESSED_REACTION}], ensure_ascii=False))
+        reaction=json.dumps([{"type": "emoji", "emoji": emoji}], ensure_ascii=False))
 
 
 def react_processed(s, api=None) -> None:
     """Реакция только на сообщение «Новая заявка». На напоминания «не обработана» — нет: их бот сам исправляет («✅ Взята»)."""
     for lead in s.scalars(select(Lead).where(Lead.new_msg_id.is_not(None), Lead.new_msg_reacted.is_not(True))):
-        if not processed(lead):
+        if not processed(lead, s):
             continue
         try:
             react(api or _api, lead.new_msg_id)
         except Exception as e:
             log.warning("Telegram: реакция не поставлена: %s", type(e).__name__)
             continue
-        lead.new_msg_reacted = True
+        lead.new_msg_reaction, lead.new_msg_reacted = PROCESSED_REACTION, True
 
 
 def missing_days(s, today: date) -> list[date]:

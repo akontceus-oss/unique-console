@@ -18,6 +18,7 @@ from html import escape
 from sqlalchemy.orm import object_session
 
 from .booking import room_hours, short_gap
+from .clock import now
 from .models import BOOKED_STATUS, Lead, mixed_package
 from .phones import format_phone
 
@@ -127,7 +128,8 @@ def _bg(text: str, lead_id: int | None = None) -> None:
         with session_scope() as s:
             lead = s.get(Lead, lead_id)
             if lead:
-                lead.new_msg_id = mid
+                lead.new_msg_id, lead.new_msg_reacted, lead.new_msg_reaction = mid, False, ""
+                lead.new_msg_at = now()
     except Exception as e:
         log.warning("Telegram: не запомнил сообщение о заявке: %s", type(e).__name__)
 
