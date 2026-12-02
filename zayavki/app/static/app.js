@@ -1104,7 +1104,7 @@ function repeatNote(l, dups) {
 
 function boardCard(l) {
   const paid = l.status === "бронь оплачена";
-  return `<article class="b-card ${l.alert ? "b-alert" : ""} ${paid ? "b-paid" : ""} ${l.again ? "b-repeat" : ""}" data-id="${l.id}">
+  return `<article class="b-card ${l.alert ? "b-alert" : ""} ${paid ? "b-paid" : ""} ${l.again ? "b-repeat" : ""} ${l.tint ? "b-tinted" : ""}" data-id="${l.id}" ${l.tint ? `style="--tint:${l.tint}"` : ""}>
     <div class="b-top"><strong>${esc(l.name || "Без имени")}</strong><span>${whenText(cameAt(l))}${isStaff() && l.manager ? `<em>${esc(l.manager)}</em>` : ""}</span></div>
     <div class="b-phone">${esc(l.phone)}</div>
     ${movedNote(l)}
@@ -1121,7 +1121,7 @@ function boardCard(l) {
 function boardStrip(l) {
   const open = boardOpen.has(l.id);
   const book = l.booking_date ? `Бронь ${fmtDate(l.booking_date).slice(0, 5)}${l.booking_time ? " " + l.booking_time : ""}${l.booking_room ? ", " + l.booking_room : ""}` : "";
-  return `<article class="b-strip ${open ? "open" : ""} ${l.status === "бронь оплачена" ? "b-paid" : ""} ${l.again ? "b-repeat" : ""}" data-strip="${l.id}">
+  return `<article class="b-strip ${open ? "open" : ""} ${l.status === "бронь оплачена" ? "b-paid" : ""} ${l.again ? "b-repeat" : ""} ${l.tint ? "b-tinted" : ""}" data-strip="${l.id}" ${l.tint ? `style="--tint:${l.tint}"` : ""}>
     <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}</strong><span>${l.status === "бронь оплачена" && l.prepaid_at ? "оплачено " + fmtDate(l.prepaid_at).slice(0, 5) : esc(stLabel(l.status))}</span></div>
     ${open ? `<div class="b-strip-body">
       <div>${esc(l.phone)}${l.manager ? ` · ${esc(l.manager)}` : ""}</div>
@@ -1177,10 +1177,43 @@ function askAction(l, auto = false) {
 
 // --- время работы с карточкой: считаем только пока вкладка на экране, при закрытии пишем в историю
 let viewing = null;
+// ---- цвет карточки: палитра как в Google Таблицах; красится правая треть карточки на доске ----
+const TINTS = [
+  ["#000000", "#434343", "#666666", "#999999", "#b7b7b7", "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff"],
+  ["#980000", "#ff0000", "#ff9900", "#ffff00", "#00ff00", "#00ffff", "#4a86e8", "#0000ff", "#9900ff", "#ff00ff"],
+  ["#e6b8af", "#f4cccc", "#fce5cd", "#fff2cc", "#d9ead3", "#d0e0e3", "#c9daf8", "#cfe2f3", "#d9d2e9", "#ead1dc"],
+  ["#dd7e6b", "#ea9999", "#f9cb9c", "#ffe599", "#b6d7a8", "#a2c4c9", "#a4c2f4", "#9fc5e8", "#b4a7d6", "#d5a6bd"],
+  ["#cc4125", "#e06666", "#f6b26b", "#ffd966", "#93c47d", "#76a5af", "#6d9eeb", "#6fa8dc", "#8e7cc3", "#c27ba0"],
+];
+function openTintPop(l) {
+  document.querySelector(".tint-pop")?.remove();
+  const btn = $("#l-tint"), r = btn.getBoundingClientRect(), pop = document.createElement("div");
+  pop.className = "tint-pop";
+  pop.innerHTML = `<button type="button" class="tint-reset" data-tint="">Сбросить цвет</button>
+    <div class="tint-grid">${TINTS.flat().map((c) => `<button type="button" data-tint="${c}" class="${l.tint === c ? "on" : ""}" style="--c:${c}" title="${c}"></button>`).join("")}</div>`;
+  $("#dlg-lead").appendChild(pop);
+  pop.style.top = r.bottom - $("#dlg-lead").getBoundingClientRect().top + 6 + "px";
+  pop.style.left = Math.max(8, r.left - $("#dlg-lead").getBoundingClientRect().left - 120) + "px";
+  pop.onclick = async (e) => {
+    const b = e.target.closest("[data-tint]");
+    if (!b) return;
+    pop.remove();
+    try {
+      const res = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { tint: b.dataset.tint } });
+      Object.assign(l, res.lead); updateRow(res.lead); paintTintBtn(l);
+    } catch (err) { toast(err.message); }
+  };
+  setTimeout(() => document.addEventListener("pointerdown", function off(e) { if (!pop.contains(e.target) && e.target !== btn) { pop.remove(); document.removeEventListener("pointerdown", off); } }), 0);
+}
+const paintTintBtn = (l) => $("#l-tint").style.setProperty("--c", l.tint || "transparent");
+
 function startView(l) {
   viewing = { id: l.id, ms: 0, from: document.hidden ? 0 : Date.now(), acted: false, can: !foreignForAdmin(l) && l.status !== "удалена" };
   $("#l-act").classList.toggle("hidden", !viewing.can);
   $("#l-act").onclick = () => askAction(l);
+  $("#l-tint").classList.toggle("hidden", !viewing.can);
+  $("#l-tint").onclick = () => openTintPop(l);
+  paintTintBtn(l);
 }
 document.addEventListener("visibilitychange", () => {
   if (!viewing) return;
