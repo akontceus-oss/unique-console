@@ -15,11 +15,11 @@ from .assign import find_repeat, next_day_no, pick_manager, shift_day, shifts_no
 from .clock import now
 from .config import get_settings
 from .db import get_session, init_engine
-from . import tg_alerts, tg_booking
+from . import push, tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, prev_month
 from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, in_waitlist, is_again, is_alert, is_stale, lead_flag
-from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, Setting, setting_on
+from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, PushSub, Setting, setting_on
 from .models import (
     BOOKING_TIMES,
     CONTACT_CHANNELS,
@@ -71,6 +71,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         for old, new in REASON_RENAMES.items():              # переименованные причины отказа
             s.execute(update(Lead).where(Lead.refusal_reason == old).values(refusal_reason=new))
         tg_booking.mark_existing(s)
+        push.mark_existing(s)
         backfill_booking_at(s)
         backfill_status_at(s)
         backfill_prepaid_at(s)
@@ -779,6 +780,38 @@ def register(app: FastAPI) -> None:
         for f in ("style.css", "sounds.js", "app.js"):
             html = html.replace(f"/static/{f}\"", f"/static/{f}?v={int((STATIC / f).stat().st_mtime)}\"")
         return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/sw.js")
+    def service_worker():
+        # фоновый помощник уведомлений должен отдаваться из корня сайта, иначе браузер не даст ему работать
+        return FileResponse(STATIC / "sw.js", media_type="application/javascript", headers={"Cache-Control": "no-cache"})
+
+    # --- уведомления на телефон (Web Push)
+
+    @app.get("/api/push/key")
+    def push_key(user: User = Depends(current_user), s: Session = Depends(db)):
+        return {"key": push.keys(s)[1]}
+
+    @app.post("/api/push/subscribe")
+    def push_subscribe(body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
+        endpoint, k = _str(body.get("endpoint")), body.get("keys") or {}
+        if not endpoint.startswith("https://") or not k.get("p256dh") or not k.get("auth"):
+            raise HTTPException(422, "Браузер не дал подписку на уведомления")
+        sub = s.scalar(select(PushSub).where(PushSub.endpoint == endpoint)) or PushSub(endpoint=endpoint, created_at=now())
+        sub.user_id, sub.p256dh, sub.auth = user.id, _str(k["p256dh"])[:255], _str(k["auth"])[:255]
+        s.add(sub)
+        return {"ok": True}
+
+    @app.post("/api/push/unsubscribe")
+    def push_unsubscribe(body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
+        sub = s.scalar(select(PushSub).where(PushSub.endpoint == _str(body.get("endpoint")), PushSub.user_id == user.id))
+        if sub:
+            s.delete(sub)
+        return {"ok": True}
+
+    @app.post("/api/push/test")
+    def push_test(user: User = Depends(current_user), s: Session = Depends(db)):
+        return {"sent": push.send(s, "Уведомления включены", "Сюда будут приходить новые брони", tag="test", user_id=user.id)}
 
     @app.get("/healthz")
     def healthz():
