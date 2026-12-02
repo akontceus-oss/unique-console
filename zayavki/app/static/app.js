@@ -1062,8 +1062,10 @@ function renderBoard() {
   // заявка только что переехала в другую колонку — один раз плавно «подмигнёт»
   const nowMs = Date.now();
   for (const g in by) for (const l of by[g]) { if (boardWas.size && boardWas.has(l.id) && boardWas.get(l.id) !== g) boardFlash.set(l.id, nowMs); boardWas.set(l.id, g); }
-  // «Нужно действие» и «Ждём клиента»: сверху — сегодняшние (пришли или с ними работали сегодня), ниже, после разделителя, — прошлые
-  const today = isoDay(serverNow()), isToday = (l) => [cameAt(l), workedAt(l)].some((x) => (x || "").slice(0, 10) === today);
+  // «Нужно действие» и «Ждём клиента»: сверху — заявки, пришедшие в эту смену (смена — с 22:00 прошлого вечера,
+  // как в панели: прошлый менеджер работает до 22:00), ниже, после разделителя, — пришедшие раньше
+  const shiftOf = (d) => isoDay(new Date(d.getTime() + 2 * 3600e3));
+  const today = shiftOf(serverNow()), isToday = (l) => !!cameAt(l) && shiftOf(parseISO(cameAt(l))) === today;
   const list = (g) => {
     const draw = g === "closed" || g === "booked" ? boardStrip : boardCard, items = by[g];
     if (!items.length) return '<div class="b-list"><p class="b-empty">Пусто</p></div>';
