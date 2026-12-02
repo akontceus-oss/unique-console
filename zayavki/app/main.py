@@ -18,7 +18,7 @@ from .db import get_session, init_engine
 from . import tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, prev_month
-from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, is_again, is_alert, is_stale, lead_flag
+from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, in_waitlist, is_again, is_alert, is_stale, lead_flag
 from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, Setting, setting_on
 from .models import (
     BOOKING_TIMES,
@@ -467,6 +467,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "moved_at": d(lead.moved_at),
         "group": board_group(lead, at),
         "booking_missing": booking_missing(lead, at),
+        "waitlist": in_waitlist(lead, at) and lead.status not in CLOSED_STATUSES,   # бронь с контактом видна и в «Брони», и в листе ожидания
         "last_action": {"at": d(lead.last_action_at), "kind": lead.last_action_kind, "result": lead.last_action_result}
                        if lead.last_action_at and lead.last_action_kind else None,
         "actions_count": lead.actions_count or 0,
@@ -1003,7 +1004,7 @@ def register(app: FastAPI) -> None:
             if r["status"] == BOOKED_STATUS and r.get("prepaid_at"):
                 return in_days(r["prepaid_at"])
             return lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat()
-        return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act", "later") or in_period(r)]}
+        return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act", "later") or r["waitlist"] or in_period(r)]}
 
     @app.post("/api/leads/{lead_id}/action")
     def lead_action(lead_id: int, body: dict, user: User = Depends(current_user), s: Session = Depends(db)):

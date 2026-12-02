@@ -128,7 +128,15 @@ def board_group(lead: Lead, at: datetime) -> str:
     later — лист ожидания (назначен следующий контакт).
     Оплаченная бронь, где заполнено не всё, — в «Нужно действие», пока не дозаполнят."""
     if lead.status == BOOKED_STATUS:
-        return "act" if booking_missing(lead, at) else "closed"
+        if booking_missing(lead, at):
+            return "act"
+        # у брони назначен контакт и его время пришло (или ближайшая смена перед ним), а после этого с ней не работали
+        nc = lead.next_contact_at
+        if nc and not in_waitlist(lead, at):
+            last = max((x for x in (lead.status_at, lead.last_action_at) if x), default=None)
+            if not (last and last >= nc):
+                return "act"
+        return "closed"
     if lead.status in CLOSED_STATUSES:
         return "closed"
     if is_again(lead):

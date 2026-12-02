@@ -1063,6 +1063,7 @@ function renderBoard() {
   $("#board").classList.toggle("with-closed", showClosed !== showLater);
   $("#board").classList.toggle("with-two", showClosed && showLater);
   const shown = (g) => (g === "closed" ? showClosed : g === "later" ? showLater : true);
+  const laterSort = () => by.later.sort((a, b) => ((a.next_contact_at || "") < (b.next_contact_at || "") ? -1 : 1));
   // заявка только что переехала в другую колонку — один раз плавно «подмигнёт»
   const nowMs = Date.now();
   for (const g in by) for (const l of by[g]) { if (boardWas.size && boardWas.has(l.id) && boardWas.get(l.id) !== g) boardFlash.set(l.id, nowMs); boardWas.set(l.id, g); }
@@ -1085,6 +1086,9 @@ function renderBoard() {
     if (gone > 1400) return boardFlash.delete(id);
     if (el) { el.style.animationDelay = `-${gone}ms`; el.classList.add("b-flash"); }
   }), 0);
+  // бронь с назначенным контактом — и в «Брони», и в листе ожидания (добавляем после расчёта «подмигивания»)
+  state.leads.forEach((l) => { if (l.waitlist && l.group !== "later") by.later.push(l); });
+  laterSort();
   $("#board").innerHTML = BOARD.filter(([g]) => shown(g)).map(([g, title]) => g === "booked" ? `
     <section class="b-col b-${g} b-split">
       <div class="b-split-top"><h3 class="b-split-title">${title}<b>${by[g].length}</b></h3>

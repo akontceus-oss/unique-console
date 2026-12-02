@@ -1504,3 +1504,24 @@ def test_waitlist_and_surface_on_nearest_shift(env):
     assert row["group"] == "act" and row["manager"] == "Лиана"
     assert group("2027-01-20") == "later"
     assert lid in [x["id"] for x in c.get("/api/board", params={"date_from": "2027-01-20", "date_to": "2027-01-20"}).json()["leads"]]
+
+
+def test_booking_with_next_contact_in_both_lists(env):
+    """Бронь с назначенным контактом: в «Брони» и в листе ожидания; пришло время — в «Нужно действие»; поработали — обратно в «Брони»."""
+    from app import clock
+    c = login(env)
+    src = c.get("/api/meta").json()["sources"][0]["id"]
+    lid = c.post("/api/leads", json={"phone": "+79160000102", "name": "Ольга"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "source_id": src, "child_age": "7", "kids": "9", "adults": "7",
+                                       "booking_date": "2027-03-20", "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт",
+                                       "booking_show": "Мафия", "next_contact_at": "2027-02-01T12:00"})
+    def lead(day, hm="12:30"):
+        clock.freeze(datetime.fromisoformat(f"{day}T{hm}"))
+        return c.get(f"/api/leads/{lid}").json()["lead"]
+    r = lead("2027-01-10")
+    assert r["group"] == "closed" and r["waitlist"]
+    assert lid in [x["id"] for x in c.get("/api/board", params={"date_from": "2027-01-10", "date_to": "2027-01-10"}).json()["leads"]]
+    r = lead("2027-02-01")
+    assert r["group"] == "act" and not r["waitlist"]
+    c.patch(f"/api/leads/{lid}", json={"manager_comment": "уточнила меню"})
+    assert lead("2027-02-01", "12:40")["group"] == "closed"
