@@ -168,6 +168,8 @@ class User(Base):
     telegram: Mapped[str] = mapped_column(String(64), default="")
     allow_table: Mapped[bool] = mapped_column(Boolean, default=False)   # разработчик разрешил вид «Таблица»
     hide_table: Mapped[bool] = mapped_column(Boolean, default=False)    # разработчик выключил «Таблицу» сам себе
+    push_bookings_off: Mapped[bool] = mapped_column(Boolean, default=False)   # сам выключил уведомления о бронях на телефон
+    push_leads_off: Mapped[bool] = mapped_column(Boolean, default=False)      # сам выключил уведомления о новых заявках на телефон
     sound_off: Mapped[bool] = mapped_column(Boolean, default=False)     # выключил себе звук (не у банкетных менеджеров)
     # Цвет менеджера в расписании.
     color: Mapped[str] = mapped_column(String(16), default="#4f7cff")

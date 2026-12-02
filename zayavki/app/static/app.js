@@ -1780,6 +1780,14 @@ async function renderSettings() {
     try { state.me = await api("/api/me", { method: "PATCH", body: { sound_off: !e.target.checked } }); toast(e.target.checked ? "Звук включён" : "Звук выключен"); soundCheck(); }
     catch (err) { toast("Не сохранилось: " + esc(err.message)); e.target.checked = !e.target.checked; }
   };
+  // свои уведомления на телефон: брони и новые заявки включаются отдельно
+  for (const [id, key] of [["#set-push-bookings", "push_bookings"], ["#set-push-leads", "push_leads"]]) {
+    $(id).checked = !!state.me[key];
+    $(id).onchange = async (e) => {
+      try { state.me = await api("/api/me", { method: "PATCH", body: { [key]: e.target.checked } }); toast(e.target.checked ? "Включено" : "Выключено"); }
+      catch (err) { toast("Не сохранилось: " + esc(err.message)); e.target.checked = !e.target.checked; }
+    };
+  }
   $("#play-new").onclick = () => SOUNDS.playFile(NEW_FILE);
   $("#play-alarm").onclick = () => SOUNDS.playFile(ALARM_FILE);
   if (state.me.role !== "owner") return;

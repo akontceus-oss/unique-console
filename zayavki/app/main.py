@@ -442,6 +442,7 @@ def user_out(u: User) -> dict:
         # разработчику таблица доступна, пока он сам её не выключил; остальным — если он разрешил
         "allow_table": (not u.hide_table) if u.role == "owner" else bool(u.allow_table),
         "sound_off": bool(u.sound_off) and u.role in STAFF_ROLES,
+        "push_bookings": not u.push_bookings_off, "push_leads": not u.push_leads_off,
     }
 
 
@@ -840,6 +841,11 @@ def register(app: FastAPI) -> None:
             if user.role not in STAFF_ROLES:
                 raise HTTPException(403, "Банкетным менеджерам звук не отключается")
             user.sound_off = bool(body["sound_off"])
+        # уведомления на телефон: каждый выбирает себе сам — брони и/или новые заявки
+        if "push_bookings" in body:
+            user.push_bookings_off = not body["push_bookings"]
+        if "push_leads" in body:
+            user.push_leads_off = not body["push_leads"]
         s.flush()
         return user_out(user)
 
@@ -988,6 +994,7 @@ def register(app: FastAPI) -> None:
             add_tag(lead, EXCURSION_TAG)
         s.commit()                       # поток бота запишет id сообщения в уже сохранённую заявку
         tg_booking.manual(lead, user, emp)
+        push.lead(lead, author_id=user.id)
         tg_booking.sync(lead)
         return {"lead": lead_out(lead, at), "assignment": res}
 
@@ -1622,12 +1629,14 @@ def register(app: FastAPI) -> None:
                 add_tag(recent, EXCURSION_TAG)
             s.commit()
             tg_booking.site(recent, repeat=True, channel=site[:32])      # повтор тоже виден в Telegram
+            push.lead(recent, repeat=True)
             return {"ok": True, "id": recent.id, "merged": True}
         lead, res = create_lead(s, payload, None, site[:32], at)
         if excursion:
             add_tag(lead, EXCURSION_TAG)
         s.commit()                       # поток бота запишет id сообщения в уже сохранённую заявку
         tg_booking.site(lead)
+        push.lead(lead)
         return {"ok": True, "id": lead.id, "assignment": res}
 
     # --- выгрузка для консоли
