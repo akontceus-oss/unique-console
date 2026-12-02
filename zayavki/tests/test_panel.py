@@ -1526,11 +1526,3 @@ def test_booking_with_next_contact_in_both_lists(env):
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "уточнила меню"})
     assert lead("2027-02-01", "12:40")["group"] == "closed"
 
-
-def test_admin_must_pick_source(env):
-    """Администратор не может завести заявку без канала; менеджер — может (уточнит сам)."""
-    c = login(env)
-    c.post("/api/users", json={"login": "adm9", "password": "pass123", "name": "Админ", "role": "admin"})
-    adm = login(env, "adm9", "pass123")
-    assert adm.post("/api/leads", json={"phone": "+79260009001"}).status_code == 422
-    assert adm.post("/api/leads", json={"phone": "+79260009001", "source_id": 1}).status_code == 200

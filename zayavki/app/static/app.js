@@ -1382,8 +1382,7 @@ function fillNewForm() {
   // канал обязателен: выбрать из списка или в самом низу «Не уточнил — прошу уточнить банкетного менеджера»
   $("#n-source").innerHTML = sourceSelect(null).replace("<select>", '<select name="source_id" id="n-source-sel">')
     .replace('<option value=""></option>', '<option value="">— выберите канал —</option>')
-    // администратор обязан выбрать настоящий канал; «Не уточнил» остаётся только у остальных ролей
-    .replace("</select>", state.me.role === "admin" ? "</select>" : `<optgroup label=" "><option value="${SOURCE_ASK}">⚠ Не уточнил — прошу уточнить банкетного менеджера</option></optgroup></select>`);
+    .replace("</select>", `<optgroup label=" "><option value="${SOURCE_ASK}">⚠ Не уточнил — прошу уточнить банкетного менеджера</option></optgroup></select>`);
   const ss = $("#n-source-sel");
   ss.onchange = () => { ss.classList.toggle("ask", ss.value === SOURCE_ASK); ss.classList.remove("need-pick"); };
   $("#n-dates").innerHTML = datesPicker([]);
@@ -1482,7 +1481,7 @@ $("#new-form").addEventListener("submit", async (e) => {
   body.phone = "+7" + pd;
   if (!body.source_id) {
     $("#n-source-sel").classList.add("need-pick");
-    $("#n-err").textContent = state.me.role === "admin" ? "Укажите канал, где нас нашли." : "Укажите канал, где нас нашли. Если клиент не сказал — в конце списка «Не уточнил».";
+    $("#n-err").textContent = "Укажите канал, где нас нашли. Если клиент не сказал — в конце списка «Не уточнил».";
     return $("#n-source-sel").focus();
   }
   if (!body.employee_id && !$("#n-employee-box").classList.contains("hidden")) {
