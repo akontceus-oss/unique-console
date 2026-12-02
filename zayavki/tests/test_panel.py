@@ -787,7 +787,7 @@ def test_admin_manages_only_own_leads(env):
     c.post("/api/users", json={"login": "adm7", "name": "Админ", "role": "admin", "password": "pass123"})
     adm = login(env, "adm7", "pass123")
     foreign = c.post("/api/leads", json={"phone": "+79260007001"}).json()["lead"]["id"]
-    own = adm.post("/api/leads", json={"phone": "+79260007002", "name": "Свой"}).json()["lead"]
+    own = adm.post("/api/leads", json={"phone": "+79260007002", "name": "Свой", "source_id": 1}).json()["lead"]
     assert own["created_by_id"] is not None
     assert adm.get(f"/api/leads/{foreign}").status_code == 200                                  # смотреть можно
     assert adm.patch(f"/api/leads/{foreign}", json={"admin_comment": "перезвонить"}).status_code == 200
@@ -807,17 +807,17 @@ def test_employees_and_who_left_lead(env):
     c.post("/api/users", json={"login": "adm5", "name": "Админ", "role": "admin", "password": "pass123"})
     c.post("/api/users", json={"login": "man5", "name": "Мен", "role": "manager", "password": "pass123"})
     adm, man = login(env, "adm5", "pass123"), login(env, "man5", "pass123")
-    assert adm.post("/api/leads", json={"phone": "+79260005001"}).status_code == 200          # списка ещё нет — не требуем
+    assert adm.post("/api/leads", json={"phone": "+79260005001", "source_id": 1}).status_code == 200          # списка ещё нет — не требуем
     assert man.post("/api/employees", json={"name": "Иван Петров"}).status_code == 403
     eid = adm.post("/api/employees", json={"name": "Иван  Петров"}).json()["id"]
     assert adm.post("/api/employees", json={"name": "иван петров"}).status_code == 422       # дубль
     assert [e["name"] for e in man.get("/api/meta").json()["employees"]] == ["Иван Петров"]
-    assert adm.post("/api/leads", json={"phone": "+79260005002"}).status_code == 422          # не выбрал — нельзя
-    lead = adm.post("/api/leads", json={"phone": "+79260005002", "employee_id": eid}).json()["lead"]
+    assert adm.post("/api/leads", json={"phone": "+79260005002", "source_id": 1}).status_code == 422          # не выбрал — нельзя
+    lead = adm.post("/api/leads", json={"phone": "+79260005002", "employee_id": eid, "source_id": 1}).json()["lead"]
     assert lead["employee_id"] == eid
     assert man.post("/api/leads", json={"phone": "+79260005003"}).status_code == 200          # менеджеру поле не нужно
     adm.patch(f"/api/employees/{eid}", json={"active": False})
-    assert adm.post("/api/leads", json={"phone": "+79260005004", "employee_id": eid}).status_code == 422
+    assert adm.post("/api/leads", json={"phone": "+79260005004", "employee_id": eid, "source_id": 1}).status_code == 422
 
 
 def test_board_groups_and_actions(env):
@@ -1525,3 +1525,12 @@ def test_booking_with_next_contact_in_both_lists(env):
     assert r["group"] == "act" and not r["waitlist"]
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "уточнила меню"})
     assert lead("2027-02-01", "12:40")["group"] == "closed"
+
+
+def test_admin_must_pick_source(env):
+    """Администратор не может завести заявку без канала; менеджер — может (уточнит сам)."""
+    c = login(env)
+    c.post("/api/users", json={"login": "adm9", "password": "pass123", "name": "Админ", "role": "admin"})
+    adm = login(env, "adm9", "pass123")
+    assert adm.post("/api/leads", json={"phone": "+79260009001"}).status_code == 422
+    assert adm.post("/api/leads", json={"phone": "+79260009001", "source_id": 1}).status_code == 200

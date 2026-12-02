@@ -1109,8 +1109,8 @@ function boardSource(l) {
   const src = l.source ? l.source.split(" · ").pop() : "";
   const site = isSite(l) ? siteLabel(l.channel) : "";
   const utm = [l.utm?.source, l.utm?.campaign].filter(Boolean).join(" / ");
-  const top = [src, site && site !== src ? site : ""].filter(Boolean).join(" · ") || "Канал не указан";
-  return `<div class="b-src">${esc(top)}</div>${utm ? `<div class="b-utm">utm: ${esc(utm)}</div>` : ""}`;
+  const top = [src, site && site !== src ? site : ""].filter(Boolean).join(" · ");
+  return `<div class="b-src">${top ? esc(top) : '<span class="b-nosrc">Канал не указан — уточнить</span>'}</div>${utm ? `<div class="b-utm">utm: ${esc(utm)}</div>` : ""}`;
 }
 const boardLast = (l) => (l.last_action ? `<div class="b-last">✓ ${fmtDT(l.last_action.at)} · ${esc(ACT_SHORT[l.last_action.kind] || "")} · ${esc(resultText(l.last_action.kind, l.last_action.result))}${l.actions_count > 1 ? ` · попыток ${l.actions_count}` : ""}</div>` : "");
 
@@ -1382,7 +1382,8 @@ function fillNewForm() {
   // канал обязателен: выбрать из списка или в самом низу «Не уточнил — прошу уточнить банкетного менеджера»
   $("#n-source").innerHTML = sourceSelect(null).replace("<select>", '<select name="source_id" id="n-source-sel">')
     .replace('<option value=""></option>', '<option value="">— выберите канал —</option>')
-    .replace("</select>", `<optgroup label=" "><option value="${SOURCE_ASK}">⚠ Не уточнил — прошу уточнить банкетного менеджера</option></optgroup></select>`);
+    // администратор обязан выбрать настоящий канал; «Не уточнил» остаётся только у остальных ролей
+    .replace("</select>", state.me.role === "admin" ? "</select>" : `<optgroup label=" "><option value="${SOURCE_ASK}">⚠ Не уточнил — прошу уточнить банкетного менеджера</option></optgroup></select>`);
   const ss = $("#n-source-sel");
   ss.onchange = () => { ss.classList.toggle("ask", ss.value === SOURCE_ASK); ss.classList.remove("need-pick"); };
   $("#n-dates").innerHTML = datesPicker([]);
@@ -1481,7 +1482,7 @@ $("#new-form").addEventListener("submit", async (e) => {
   body.phone = "+7" + pd;
   if (!body.source_id) {
     $("#n-source-sel").classList.add("need-pick");
-    $("#n-err").textContent = "Укажите канал, где нас нашли. Если клиент не сказал — в конце списка «Не уточнил».";
+    $("#n-err").textContent = state.me.role === "admin" ? "Укажите канал, где нас нашли." : "Укажите канал, где нас нашли. Если клиент не сказал — в конце списка «Не уточнил».";
     return $("#n-source-sel").focus();
   }
   if (!body.employee_id && !$("#n-employee-box").classList.contains("hidden")) {

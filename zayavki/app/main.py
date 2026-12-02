@@ -937,6 +937,8 @@ def register(app: FastAPI) -> None:
             raise HTTPException(422, "Сотрудник не найден")
         if user.role == "admin" and not emp and s.scalar(select(Employee).where(Employee.active)):
             raise HTTPException(422, "Выберите, кто оставил заявку")
+        if user.role == "admin" and not _int(body.get("source_id")):
+            raise HTTPException(422, "Укажите канал, где нас нашли")
         # тот же клиент за последние 24 часа — дополняем его заявку, новую строку не заводим
         recent = find_recent(s, normalize_phone(_str(body.get("phone"))), at)
         if recent and can_see(user, recent):

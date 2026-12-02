@@ -1595,3 +1595,8 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .b-islands { align-items: stretch; }
 .b-islands .b-island { display: flex; }
 .b-islands .b-closed-btn { flex: 1; min-width: 64px; justify-content: space-between; font-variant-numeric: tabular-nums; }
+
+/* канал не указан — красная рамка в карточке и красная пометка на доске: менеджер обязан уточнить */
+#l-body [data-k=source_id].need select { box-shadow: inset 0 0 0 2px #e5484d; background: #fff5f5; }
+#l-body [data-k=source_id].need .f-cap { color: #c4232d; font-weight: 600; }
+.b-nosrc { color: #c4232d; font-weight: 600; }
