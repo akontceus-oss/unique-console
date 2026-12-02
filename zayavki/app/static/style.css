@@ -1578,3 +1578,9 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .b-sep { display: flex; align-items: center; gap: 10px; margin: 10px 2px 2px; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .b-sep::after { content: ""; flex: 1; height: 1px; background: #d3d3cc; }
 .b-sep.b-sep-top { margin-top: 0; }
+
+/* лист ожидания: второй островок (часики) под «Закрыты»; колонка «Лист ожидания» открывается так же */
+.b-islands { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; flex: none; }
+.b-islands .b-island { margin-bottom: 0; }
+.board.with-two { grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(3, minmax(0, .72fr)); }
+.b-later .b-card { background: #f4f4f6; border-left-color: #b9b4e8; }

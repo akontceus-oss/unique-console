@@ -1025,7 +1025,9 @@ async function openLead(id) {
 // ------------------------------------------------------------ доска заявок
 // Четыре колонки слева направо по важности. Карточка сама переезжает: отметил действие — ушла вниз «Ждём клиента».
 // «Брони» — оплаченные брони; «Закрыты» (отказ, нецелевой, покататься) спрятаны за кнопкой-архивом в шапке «Брони»
-const BOARD = [["new", "Новые"], ["act", "Нужно действие"], ["wait", "Отработаны, ждём клиента"], ["booked", "Брони"], ["closed", "Закрыты"]];
+const BOARD = [["new", "Новые"], ["act", "Нужно действие"], ["wait", "Отработаны, ждём клиента"], ["booked", "Брони"], ["later", "Лист ожидания"], ["closed", "Закрыты"]];
+let showLater = false;       // лист ожидания: заявки с назначенным следующим контактом
+const CLOCK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
 let showClosed = false;
 const boardWas = new Map();   // в какой колонке заявка была при прошлой отрисовке
 const boardFlash = new Map(); // заявка → когда переехала (для «подмигивания»)
@@ -1055,10 +1057,13 @@ $$("#f-view [data-v]").forEach((b) => (b.onclick = () => {
 applyView();
 
 function renderBoard() {
-  const by = { new: [], act: [], wait: [], booked: [], closed: [] };
+  const by = { new: [], act: [], wait: [], booked: [], later: [], closed: [] };
   state.leads.forEach((l) => by[l.group === "closed" && l.status === "бронь оплачена" ? "booked" : l.group]?.push(l));
-  for (const g in by) by[g].sort(byGroup[g]);
-  $("#board").classList.toggle("with-closed", showClosed);
+  for (const g in by) by[g].sort(g === "later" ? (a, b) => ((a.next_contact_at || "") < (b.next_contact_at || "") ? -1 : 1) : byGroup[g]);
+  $("#board").classList.toggle("with-closed", showClosed !== showLater);
+  $("#board").classList.toggle("with-two", showClosed && showLater);
+  const shown = (g) => (g === "closed" ? showClosed : g === "later" ? showLater : true);
+  const laterSort = () => by.later.sort((a, b) => ((a.next_contact_at || "") < (b.next_contact_at || "") ? -1 : 1));
   // заявка только что переехала в другую колонку — один раз плавно «подмигнёт»
   const nowMs = Date.now();
   for (const g in by) for (const l of by[g]) { if (boardWas.size && boardWas.has(l.id) && boardWas.get(l.id) !== g) boardFlash.set(l.id, nowMs); boardWas.set(l.id, g); }
@@ -1081,10 +1086,16 @@ function renderBoard() {
     if (gone > 1400) return boardFlash.delete(id);
     if (el) { el.style.animationDelay = `-${gone}ms`; el.classList.add("b-flash"); }
   }), 0);
-  $("#board").innerHTML = BOARD.filter(([g]) => g !== "closed" || showClosed).map(([g, title]) => g === "booked" ? `
+  // бронь с назначенным контактом — и в «Брони», и в листе ожидания (добавляем после расчёта «подмигивания»)
+  state.leads.forEach((l) => { if (l.waitlist && l.group !== "later") by.later.push(l); });
+  laterSort();
+  $("#board").innerHTML = BOARD.filter(([g]) => shown(g)).map(([g, title]) => g === "booked" ? `
     <section class="b-col b-${g} b-split">
       <div class="b-split-top"><h3 class="b-split-title">${title}<b>${by[g].length}</b></h3>
-        <div class="b-island"><button type="button" class="b-closed-btn ${showClosed ? "on" : ""}" data-closed title="${showClosed ? "Скрыть" : "Показать"} закрытые: отказ, нецелевой, покататься">${ARCHIVE_ICON}<span>${by.closed.length}</span></button></div></div>
+        <div class="b-islands">
+          <div class="b-island"><button type="button" class="b-closed-btn ${showClosed ? "on" : ""}" data-closed title="${showClosed ? "Скрыть" : "Показать"} закрытые: отказ, нецелевой, покататься">${ARCHIVE_ICON}<span>${by.closed.length}</span></button></div>
+          <div class="b-island"><button type="button" class="b-closed-btn ${showLater ? "on" : ""}" data-later title="${showLater ? "Скрыть" : "Показать"} лист ожидания: назначен следующий контакт">${CLOCK_ICON}<span>${by.later.length}</span></button></div>
+        </div></div>
       <div class="b-split-body">${list(g)}</div>
     </section>` : `
     <section class="b-col b-${g}"><h3>${title}<b>${by[g].length}</b></h3>${list(g)}</section>`).join("");
@@ -1148,8 +1159,9 @@ function boardStrip(l) {
 $("#board").addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]"), open = e.target.closest("[data-open]"), strip = e.target.closest("[data-strip]"), card = e.target.closest(".b-card");
   if (e.target.closest("[data-closed]")) { showClosed = !showClosed; return renderBoard(); }
+  if (e.target.closest("[data-later]")) { showLater = !showLater; return renderBoard(); }
   // нажали на заявку в любой колонке, кроме «Закрыты», — закрытые снова прячутся
-  if (showClosed && (strip || card || open) && !e.target.closest(".b-closed")) { showClosed = false; renderBoard(); }
+  if ((showClosed || showLater) && (strip || card || open) && !e.target.closest(".b-closed, .b-later")) { showClosed = showLater = false; renderBoard(); }
   if (act) return askAction(state.byId.get(+act.dataset.act));
   if (open) return openLead(+open.dataset.open);
   if (strip) { const id = +strip.dataset.strip; boardOpen.has(id) ? boardOpen.delete(id) : boardOpen.add(id); return renderBoard(); }
