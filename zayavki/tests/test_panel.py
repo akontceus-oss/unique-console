@@ -838,11 +838,12 @@ def test_board_groups_and_actions(env):
     assert [h["new"] for h in hist if h["field"] == "viewed"] == ["95"]
     assert [(h["old"], h["new"]) for h in hist if h["field"] == "action"] == [("wa", "noanswer")]
     real = clock.now()
+    c.put("/api/shifts", json={"day": (real + timedelta(days=1)).date().isoformat(), "manager_id": mid})
     import app.main as main_mod
     orig = main_mod.now
     main_mod.now = lambda: real + timedelta(days=1)
     try:
-        assert get()["group"] == "act"                           # назавтра снова ждёт действия
+        assert get()["group"] == "act"                           # в следующую смену менеджера снова ждёт действия
         m.patch(f"/api/leads/{lid}", json={"status": "думает"})
         assert get()["group"] == "wait"                          # смена статуса — тоже работа
         m.patch(f"/api/leads/{lid}", json={"status": "отказ", "refusal_reason": "дорого"})
@@ -1526,6 +1527,24 @@ def test_booking_with_next_contact_in_both_lists(env):
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "уточнила меню"})
     assert lead("2027-02-01", "12:40")["group"] == "closed"
 
+
+
+def test_wait_until_managers_next_shift_and_always_visible(env):
+    """Отработали заявку — она в «Ждём клиента» и видна при любом периоде; в следующую смену её менеджера — в «Нужно действие»."""
+    from app import clock
+    c = login(env)
+    mid = make_manager(c, "ws1", "Лиана")
+    for d in ("2026-11-05", "2026-11-08"):
+        c.put("/api/shifts", json={"day": d, "manager_id": mid})
+    lid = c.post("/api/leads", json={"phone": "+79160000201", "manager_id": mid}).json()["lead"]["id"]
+    c.post(f"/api/leads/{lid}/action", json={"kind": "tg", "result": "waiting"})
+    def group(day):
+        clock.freeze(datetime.fromisoformat(day + "T12:00"))
+        return c.get(f"/api/leads/{lid}").json()["lead"]["group"]
+    assert group("2026-11-05") == "wait" and group("2026-11-07") == "wait"       # у менеджера выходные — ждём
+    rows = c.get("/api/board", params={"date_from": "2026-11-07", "date_to": "2026-11-07"}).json()["leads"]
+    assert lid in [x["id"] for x in rows]                                         # видна, хотя работали 05.11
+    assert group("2026-11-08") == "act"                                           # его следующая смена
 
 
 def test_show_not_required_weeks_before_party(env):

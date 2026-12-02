@@ -129,6 +129,24 @@ def in_waitlist(lead: Lead, at: datetime) -> bool:
     return shift_day(last) >= day
 
 
+def shift_since(lead: Lead, done: datetime, at: datetime) -> bool:
+    """После того как с заявкой поработали, у её менеджера началась новая смена (Андрей, 02.12.2026):
+    «Ждём клиента» держится до конца смены, в следующую смену менеджера заявка возвращается в «Нужно действие».
+    Менеджера нет — просто на следующий день."""
+    worked, today = shift_day(done), shift_day(at)
+    if today <= worked:
+        return False
+    if not lead.manager_id:
+        return True
+    from sqlalchemy import select
+    from sqlalchemy.orm import object_session
+    from .models import Shift
+    s = object_session(lead)
+    if s is None:
+        return True
+    return s.scalar(select(Shift.id).where(Shift.manager_id == lead.manager_id, Shift.day > worked, Shift.day <= today).limit(1)) is not None
+
+
 def board_group(lead: Lead, at: datetime) -> str:
     """Колонка доски заявок: new — новая, act — нужно действие, wait — отработана, ждём клиента, closed — бронь или отказ,
     later — лист ожидания (назначен следующий контакт).
@@ -152,8 +170,8 @@ def board_group(lead: Lead, at: datetime) -> str:
     if in_waitlist(lead, at):
         return "later"                                 # следующий контакт назначен на потом — лист ожидания
     done = lead.last_action_at
-    if done and shift_day(done) == shift_day(at) and (lead.next_contact_at is None or done >= lead.next_contact_at):
-        return "wait"                                  # сегодня с ней уже поработали
+    if done and (lead.next_contact_at is None or done >= lead.next_contact_at) and not shift_since(lead, done, at):
+        return "wait"                                  # с ней поработали — ждём клиента до следующей смены её менеджера
     return "act"
 
 

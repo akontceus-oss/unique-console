@@ -975,8 +975,9 @@ def register(app: FastAPI) -> None:
     @app.get("/api/board")
     def board(manager_id: int | None = None, status: str | None = None, date_from: str | None = None,
               date_to: str | None = None, user: User = Depends(current_user), s: Session = Depends(db)):
-        """Доска заявок. «Новые» и «Нужно действие» видны всегда, за любое время: по ним надо работать.
-        «Ждём клиента» и «Закрыты» — только заявки, пришедшие в выбранный период."""
+        """Доска заявок (и таблица — те же данные). Рабочие колонки — «Новые», «Нужно действие», «Ждём клиента» —
+        и лист ожидания видны всегда, период на них не действует: заявка уходит из них только в бронь,
+        в закрытые или в лист ожидания (Андрей, 02.12.2026). Период — только для «Брони» и «Закрыты»."""
         at = now()
         handover(s, at)
         done = CLOSED_STATUSES | {BOOKED_STATUS}
@@ -1004,7 +1005,7 @@ def register(app: FastAPI) -> None:
             if r["status"] == BOOKED_STATUS and r.get("prepaid_at"):
                 return in_days(r["prepaid_at"])
             return lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat()
-        return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act", "later") or r["waitlist"] or in_period(r)]}
+        return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act", "wait", "later") or r["waitlist"] or in_period(r)]}
 
     @app.post("/api/leads/{lead_id}/action")
     def lead_action(lead_id: int, body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
