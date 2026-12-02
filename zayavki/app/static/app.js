@@ -35,7 +35,9 @@ const isStaff = () => !!state.me && ["owner", "director", "admin"].includes(stat
 const isManager = () => !!state.me && ["manager", "senior"].includes(state.me.role);
 const canSchedule = () => !!state.me && ["owner", "director", "senior"].includes(state.me.role);
 // день оплаты брони прошёл — менеджер и администратор его уже не меняют (на сервере то же правило)
-const paidDayLocked = (l) => !!l.prepaid_at && !isOwner() && l.prepaid_at.slice(0, 10) < isoDay(serverNow());
+// день оплаты прошёл — менеджер его не меняет; но дату, поставленную сегодня, можно поправить и стереть
+const paidDayLocked = (l) => !!l.prepaid_at && !isOwner() && l.prepaid_at.slice(0, 10) < isoDay(serverNow())
+  && !(l.prepaid_set_at && l.prepaid_set_at.slice(0, 10) >= isoDay(serverNow()));
 const fmtDayShort = (d) => { const [y, m, dd] = d.slice(0, 10).split("-"); return `${dd}.${m}.${y}`; };
 const isOwner = () => !!state.me && ["owner", "director"].includes(state.me.role);   // удалять заявки может только владелец
 // комментарии: администратор — только свою колонку, банкетный менеджер — только свою, владелец — обе

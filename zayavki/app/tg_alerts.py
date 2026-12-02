@@ -112,6 +112,10 @@ def check_leads(s, at: datetime, api=_api) -> None:
         lead.overdue_tg = json.dumps(info, ensure_ascii=False)
     # 1б) менеджер проставил статус — реакция на сообщение «Новая заявка» (в любое время суток)
     if setting_on(s, "tg_react"):
+        global _unreacted
+        if not _unreacted:                     # после запуска — снять ошибочные 💯 (один раз)
+            unreact_wrong(s, api)
+            _unreacted = True
         react_processed(s, api)
     # 2) новые напоминания — только в рабочее время и если включены во вкладке «Настройки»
     if not (WORK_FROM <= at.hour < WORK_TO) or not setting_on(s, "tg_overdue"):
@@ -164,6 +168,24 @@ def react_processed(s, api=None) -> None:
             log.warning("Telegram: реакция не поставлена: %s", type(e).__name__)
             continue
         lead.new_msg_reaction, lead.new_msg_reacted = PROCESSED_REACTION, True
+
+
+
+_unreacted = False
+
+
+def unreact_wrong(s, api=None) -> None:
+    """Один раз после исправления: снять 💯, поставленную по ошибке на нетронутые заявки (как №390)."""
+    for lead in s.scalars(select(Lead).where(Lead.new_msg_id.is_not(None), Lead.new_msg_reacted.is_(True),
+                                             Lead.new_msg_at.is_not(None), Lead.status == "новая")):
+        if processed(lead, s):
+            continue
+        try:
+            (api or _api)("setMessageReaction", message_id=lead.new_msg_id, reaction="[]")
+        except Exception as e:
+            log.warning("Telegram: реакция не снята: %s", type(e).__name__)
+            continue
+        lead.new_msg_reaction, lead.new_msg_reacted = "", False
 
 
 def missing_days(s, today: date) -> list[date]:

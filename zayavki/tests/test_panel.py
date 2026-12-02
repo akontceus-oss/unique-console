@@ -1465,3 +1465,18 @@ def test_no_reaction_for_untouched_after_restart(env, monkeypatch):
     with session_scope() as s:
         tg_alerts.react_processed(s, api)
     assert "setMessageReaction" not in calls
+
+
+def test_prepaid_date_set_today_can_be_cleared(env):
+    """Менеджер сегодня ошибся датой оплаты (вчерашняя) — может стереть её в тот же день; завтра уже нет."""
+    from app import clock
+    c = login(env)
+    mid = make_manager(c, "kat5", "Екатерина")
+    lid = c.post("/api/leads", json={"phone": "+79154202537", "manager_id": mid}).json()["lead"]["id"]
+    mc = login(env, "kat5", "pass123")
+    clock.freeze(datetime(2026, 12, 2, 9, 45))
+    assert mc.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-12-01"}).json()["lead"]["prepaid_at"] == "2026-12-01"
+    assert mc.patch(f"/api/leads/{lid}", json={"prepaid_at": ""}).json()["lead"]["prepaid_at"] is None
+    mc.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-12-01"})
+    clock.freeze(datetime(2026, 12, 3, 12, 0))
+    assert mc.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-12-03"}).status_code == 403

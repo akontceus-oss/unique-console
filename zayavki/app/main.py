@@ -187,7 +187,9 @@ PAID_DAY_ATTEMPT = "prepaid_at_attempt"
 def paid_day_locked(user: User, lead: Lead, at: datetime) -> bool:
     """День оплаты брони прошёл — менеджеры и администраторы его не меняют (иначе бронь зачтут дважды:
     в ноябре и, после переноса, в декабре). Руководитель может, но это видно в «Сводке»."""
-    return user.role not in TOP_ROLES and lead.prepaid_at is not None and lead.prepaid_at < shift_day(at)
+    # дату, поставленную сегодня, можно поправить и стереть весь день — даже если она в прошлом (ошиблись при вводе)
+    set_today = lead.prepaid_set_at is not None and shift_day(lead.prepaid_set_at) >= shift_day(at)
+    return user.role not in TOP_ROLES and lead.prepaid_at is not None and lead.prepaid_at < shift_day(at) and not set_today
 
 
 def paid_moves(s: Session, month: date) -> list[dict]:
@@ -500,7 +502,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "booking_room_hours": booking.room_hours(lead),
         "booking_room_packages": booking.room_packages(lead),
         "hold": booking.hold(lead, at),
-        "prepaid_at": d(lead.prepaid_at),
+        "prepaid_at": d(lead.prepaid_at), "prepaid_set_at": d(lead.prepaid_set_at),
         "prepaid_amount": lead.prepaid_amount,
         "updated_at": d(lead.updated_at),
         "flag": lead_flag(lead, at),
@@ -1060,6 +1062,8 @@ def register(app: FastAPI) -> None:
             body = {k: v for k, v in body.items() if k != "prepaid_at"}   # сняли сумму или статус — день оплаты остаётся
         touched = lead.touched_at
         changed = apply_changes(s, lead, body, user, at)
+        if "prepaid_at" in changed:
+            lead.prepaid_set_at = at if lead.prepaid_at else None
         if viewer:
             lead.touched_at = touched
         if auto_touch and "manager_comment" in changed and can_manage(user, lead) and lead.status == "новая":
