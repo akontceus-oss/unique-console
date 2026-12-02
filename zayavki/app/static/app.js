@@ -1060,7 +1060,16 @@ function renderBoard() {
   // заявка только что переехала в другую колонку — один раз плавно «подмигнёт»
   const nowMs = Date.now();
   for (const g in by) for (const l of by[g]) { if (boardWas.size && boardWas.has(l.id) && boardWas.get(l.id) !== g) boardFlash.set(l.id, nowMs); boardWas.set(l.id, g); }
-  const list = (g) => `<div class="b-list">${by[g].map(g === "closed" || g === "booked" ? boardStrip : boardCard).join("") || '<p class="b-empty">Пусто</p>'}</div>`;
+  // «Нужно действие» и «Ждём клиента»: сверху — сегодняшние (пришли или с ними работали сегодня), ниже, после разделителя, — прошлые
+  const today = isoDay(serverNow()), isToday = (l) => [cameAt(l), workedAt(l)].some((x) => (x || "").slice(0, 10) === today);
+  const list = (g) => {
+    const draw = g === "closed" || g === "booked" ? boardStrip : boardCard, items = by[g];
+    if (!items.length) return '<div class="b-list"><p class="b-empty">Пусто</p></div>';
+    if (g !== "act" && g !== "wait") return `<div class="b-list">${items.map(draw).join("")}</div>`;
+    const now = items.filter(isToday), old = items.filter((l) => !isToday(l));
+    return `<div class="b-list">${now.length && old.length ? `<div class="b-sep b-sep-top">Сегодня · ${now.length}</div>` : ""}${now.map(draw).join("")}${
+      now.length && old.length ? `<div class="b-sep">Раньше · ${old.length}</div>` : ""}${old.map(draw).join("")}</div>`;
+  };
   // у «Брони» шапка разрезана: слева заголовок, справа отдельный островок с кнопкой «Закрыты»
   // перерисовка во время «подмигивания» продолжает его с того же места, а не обрывает
   setTimeout(() => boardFlash.forEach((at, id) => {
