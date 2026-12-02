@@ -87,8 +87,45 @@ def is_again(lead: Lead) -> bool:
     return bool(lead.bumped_at and (lead.touched_at is None or lead.touched_at < lead.bumped_at))
 
 
+EARLY_DAYS = 7      # за сколько дней до «следующего контакта» ищем последнюю смену менеджера
+
+
+def contact_day(lead: Lead) -> date | None:
+    """День, когда заявка выходит из листа ожидания в «Нужно действие» (Андрей, 02.12.2026).
+    Обычно это день «следующего контакта». Если в этот день у менеджера заявки нет смены —
+    его последняя смена перед этим днём (не раньше чем за неделю). Смен перед датой нет — сам день контакта:
+    заявка будет ждать менеджера в «Нужно действие» до его первой смены после."""
+    if not lead.next_contact_at:
+        return None
+    target = lead.next_contact_at.date()
+    if not lead.manager_id:
+        return target
+    from sqlalchemy import func, select
+    from sqlalchemy.orm import object_session
+    from .models import Shift
+    s = object_session(lead)
+    if s is None:
+        return target
+    last = s.scalar(select(func.max(Shift.day)).where(Shift.manager_id == lead.manager_id, Shift.day <= target,
+                                                      Shift.day >= target - timedelta(days=EARLY_DAYS)))
+    return last or target
+
+
+def in_waitlist(lead: Lead, at: datetime) -> bool:
+    """Следующий контакт назначен на потом — заявка в листе ожидания, пока не подойдёт её день."""
+    if not lead.next_contact_at or lead.next_contact_at <= at:
+        return False
+    day, today = contact_day(lead), shift_day(at)
+    if day is None or day >= lead.next_contact_at.date() or today < day:
+        return True                                    # ждём времени контакта (или более ранней смены)
+    # более ранняя смена наступила: показываем, если с заявкой в эту смену ещё не работали
+    last = max(x for x in (lead.status_at, lead.last_action_at, lead.created_at) if x)
+    return shift_day(last) >= day
+
+
 def board_group(lead: Lead, at: datetime) -> str:
-    """Колонка доски заявок: new — новая, act — нужно действие, wait — отработана, ждём клиента, closed — бронь или отказ.
+    """Колонка доски заявок: new — новая, act — нужно действие, wait — отработана, ждём клиента, closed — бронь или отказ,
+    later — лист ожидания (назначен следующий контакт).
     Оплаченная бронь, где заполнено не всё, — в «Нужно действие», пока не дозаполнят."""
     if lead.status == BOOKED_STATUS:
         return "act" if booking_missing(lead, at) else "closed"
@@ -98,8 +135,8 @@ def board_group(lead: Lead, at: datetime) -> str:
         return "new"                                   # клиент написал ещё раз — это новое обращение (Андрей, 01.12)
     if lead.status == "новая" and lead.last_action_at is None:
         return "new"
-    if lead.next_contact_at and lead.next_contact_at > at:
-        return "wait"                                  # следующий контакт назначен на потом
+    if in_waitlist(lead, at):
+        return "later"                                 # следующий контакт назначен на потом — лист ожидания
     done = lead.last_action_at
     if done and shift_day(done) == shift_day(at) and (lead.next_contact_at is None or done >= lead.next_contact_at):
         return "wait"                                  # сегодня с ней уже поработали

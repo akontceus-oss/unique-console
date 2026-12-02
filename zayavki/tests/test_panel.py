@@ -1480,3 +1480,27 @@ def test_prepaid_date_set_today_can_be_cleared(env):
     mc.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-12-01"})
     clock.freeze(datetime(2026, 12, 3, 12, 0))
     assert mc.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-12-03"}).status_code == 403
+
+
+def test_waitlist_and_surface_on_nearest_shift(env):
+    """Следующий контакт 1.02: заявка в листе ожидания; выходит в «Нужно действие» в последнюю смену менеджера перед датой
+    (30.01), а если смен перед датой нет — в день контакта. Менеджер у заявки не меняется."""
+    from app import clock
+    c = login(env)
+    mid = make_manager(c, "wl1", "Лиана")
+    lid = c.post("/api/leads", json={"phone": "+79160000101", "manager_id": mid}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"status": "думает", "next_contact_at": "2027-02-01T12:00"})
+    def group(day, hm="12:00"):
+        clock.freeze(datetime.fromisoformat(f"{day}T{hm}"))
+        return c.get(f"/api/leads/{lid}").json()["lead"]["group"]
+    assert group("2027-01-20") == "later"
+    assert group("2027-01-30") == "later" and group("2027-02-01", "11:00") == "later"     # смен нет — ждём времени контакта
+    assert group("2027-02-01", "12:30") == "act"
+    for d in ("2027-01-28", "2027-01-30", "2027-02-03"):
+        c.put("/api/shifts", json={"day": d, "manager_id": mid})
+    assert group("2027-01-28") == "later"                 # не последняя смена перед датой
+    assert group("2027-01-30") == "act"                   # последняя смена перед 1.02
+    row = [x for x in c.get("/api/board", params={"date_from": "2027-01-30", "date_to": "2027-01-30"}).json()["leads"] if x["id"] == lid][0]
+    assert row["group"] == "act" and row["manager"] == "Лиана"
+    assert group("2027-01-20") == "later"
+    assert lid in [x["id"] for x in c.get("/api/board", params={"date_from": "2027-01-20", "date_to": "2027-01-20"}).json()["leads"]]
