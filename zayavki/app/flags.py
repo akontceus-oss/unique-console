@@ -54,6 +54,9 @@ BOOKING_REQUIRED = (("name", "имя"), ("source_id", "канал"), ("child_age
                     ("booking_room", "комната"), ("package", "пакет"))
 
 
+SHOW_DAYS = 7       # за сколько дней до праздника ищем последнюю смену менеджера (уточнить шоу)
+
+
 def show_due_day(lead: Lead) -> date | None:
     """День, когда пора уточнить шоу: последняя смена менеджера заявки перед праздником.
     Смен до праздника нет (или менеджера нет) — накануне праздника."""
@@ -65,7 +68,10 @@ def show_due_day(lead: Lead) -> date | None:
     s = object_session(lead)
     last = None
     if s is not None and lead.manager_id:
-        last = s.scalar(select(func.max(Shift.day)).where(Shift.manager_id == lead.manager_id, Shift.day < lead.booking_date))
+        # смены ищем только в последнюю неделю перед праздником: расписание ставят на неделю вперёд,
+        # и «последняя известная смена» за три недели до праздника — ещё не последняя (бронь Алины 20.12, 02.12)
+        last = s.scalar(select(func.max(Shift.day)).where(Shift.manager_id == lead.manager_id, Shift.day < lead.booking_date,
+                                                          Shift.day >= lead.booking_date - timedelta(days=SHOW_DAYS)))
     return last or lead.booking_date - timedelta(days=1)
 
 
