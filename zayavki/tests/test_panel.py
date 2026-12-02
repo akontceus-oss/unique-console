@@ -1145,6 +1145,7 @@ def test_new_lead_message_and_reaction(env, monkeypatch):
             reacts.append((kw["message_id"], kw["reaction"]))
         return {"message_id": 1}
     tick(); assert reacts == []                               # ещё не трогали
+    clock.freeze(clock.now() + timedelta(minutes=1))
     c.post(f"/api/leads/{site_id}/take")                     # взяли — уже в работе
     tick()
     assert [m for m, _ in reacts] == [101] and "💯" in reacts[0][1]
@@ -1328,6 +1329,7 @@ def test_reaction_on_marked_action_and_on_repeat(env, monkeypatch):
     h = {"x-intake-token": "in-tok"}
     lid = c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651164"}).json()["id"]
     first = calls[-1]
+    clock.freeze(clock.now() + timedelta(minutes=1))
     assert c.post(f"/api/leads/{lid}/action", json={"kind": "sms", "result": "waiting"}).status_code == 200
     with session_scope() as s:
         tg_alerts.react_processed(s, api)
@@ -1363,6 +1365,7 @@ def test_reaction_100_for_comment(env, monkeypatch):
     with session_scope() as s:
         tg_alerts.react_processed(s, api)
     assert calls[-1][0] == "sendMessage"
+    clock.freeze(clock.now() + timedelta(minutes=1))
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "В максе закрытый аккаунт, написала смс"})
     with session_scope() as s:
         tg_alerts.react_processed(s, api)
@@ -1440,3 +1443,25 @@ def test_paid_day_locked_and_owner_alarm(env):
     assert "пытались перенести дату оплаты 04.11.2026 → 02.12.2026" in txt
     assert "снята оплаченная бронь" in txt and "дата оплаты 04.11.2026 → 01.12.2026" in txt
     assert len(moves) == 3 and m.get("/api/manager-stats?month=2026-12").json()["paid_moves"] == []
+
+
+def test_no_reaction_for_untouched_after_restart(env, monkeypatch):
+    """Заявку никто не трогал, панель перезапустили — 💯 не ставится (заявка №390)."""
+    from app import tg_alerts, tg_booking
+    from app.db import session_scope
+    from app.main import backfill_status_at
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    calls = []
+    def api(method, **kw):
+        calls.append(method)
+        return {"message_id": 500 + len(calls)}
+    monkeypatch.setattr(tg_booking, "_api", api)
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    lid = c.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"}, json={"phone": "+79154202536"}).json()["id"]
+    with session_scope() as s:
+        backfill_status_at(s)
+    with session_scope() as s:
+        tg_alerts.react_processed(s, api)
+    assert "setMessageReaction" not in calls
