@@ -1109,8 +1109,8 @@ function boardSource(l) {
   const src = l.source ? l.source.split(" · ").pop() : "";
   const site = isSite(l) ? siteLabel(l.channel) : "";
   const utm = [l.utm?.source, l.utm?.campaign].filter(Boolean).join(" / ");
-  const top = [src, site && site !== src ? site : ""].filter(Boolean).join(" · ") || "Канал не указан";
-  return `<div class="b-src">${esc(top)}</div>${utm ? `<div class="b-utm">utm: ${esc(utm)}</div>` : ""}`;
+  const top = [src, site && site !== src ? site : ""].filter(Boolean).join(" · ");
+  return `<div class="b-src">${top ? esc(top) : '<span class="b-nosrc">Канал не указан — уточнить</span>'}</div>${utm ? `<div class="b-utm">utm: ${esc(utm)}</div>` : ""}`;
 }
 const boardLast = (l) => (l.last_action ? `<div class="b-last">✓ ${fmtDT(l.last_action.at)} · ${esc(ACT_SHORT[l.last_action.kind] || "")} · ${esc(resultText(l.last_action.kind, l.last_action.result))}${l.actions_count > 1 ? ` · попыток ${l.actions_count}` : ""}</div>` : "");
 
