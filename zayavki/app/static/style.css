@@ -1584,3 +1584,14 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .b-islands .b-island { margin-bottom: 0; }
 .board.with-two { grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(3, minmax(0, .72fr)); }
 .b-later .b-card { background: #f4f4f6; border-left-color: #b9b4e8; }
+
+/* перетаскивание как в YCLIENTS: блок за курсором, место посадки подсвечено сразу (без анимаций) */
+.j-slot { position: absolute; left: 5px; right: 5px; border-radius: 16px; background: rgba(91,75,232,.14); box-shadow: inset 0 0 0 1.5px #5b4be8; pointer-events: none; z-index: 1; will-change: transform; }
+.j-b.dragging { opacity: .92 !important; cursor: grabbing; }
+#j-grid.drag-on { cursor: grabbing; user-select: none; }
+#j-grid.drag-on .j-col { overflow: visible; }
+
+/* островки «Закрыты» и «Лист ожидания» — одинаковой ширины, число выровнено по правому краю */
+.b-islands { align-items: stretch; }
+.b-islands .b-island { display: flex; }
+.b-islands .b-closed-btn { flex: 1; min-width: 64px; justify-content: space-between; font-variant-numeric: tabular-nums; }

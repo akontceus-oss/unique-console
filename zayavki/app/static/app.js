@@ -1978,43 +1978,44 @@ $("#j-grid").addEventListener("pointerdown", (e) => {
   jDrag = { blk, mine, x: e.clientX, y: e.clientY, room: blk.closest(".j-col").dataset.room, start: toMin(blk.dataset.start), len: +blk.dataset.len, on: false,
     colEls, ci, cols: colEls.map((c) => c.getBoundingClientRect()) };
 });
-// Блок прилипает к сетке: прыгает по клеткам (шаг 30 минут, соседняя комната — после трети её ширины),
-// без «свободного плавания» и без контура. На блоке подпись «Монако · 14:30» — куда встанет.
-// Перерисовка — не чаще одного раза за кадр и только когда клетка сменилась: перетаскивание не тормозит.
-let jRaf = 0, jLastEv = null;
-function jDragFrame() {
-  jRaf = 0;
-  const d = jDrag, e = jLastEv;
-  if (!d || !e) return;
+// Перетаскивание как в YCLIENTS: блок едет точно за курсором (без шагов и задержек),
+// а место, куда он встанет, сразу подсвечено в сетке (шаг 30 минут, соседняя комната — после трети её ширины).
+// Отпустили — блок встаёт в подсвеченное место. На блоке подпись «Монако · 14:30».
+function jDragMove(e) {
+  const d = jDrag;
+  // блок — за курсором: одна запись transform, без пересчёта вёрстки
+  d.blk.style.transform = `translate3d(${e.clientX - d.x}px, ${e.clientY - d.y}px, 0)`;
   const t = jDropTarget(e, d), key = t.ci + "|" + t.time;
   d.t = t;
-  if (key === d.key) return;                                       // та же клетка — ничего не трогаем
+  if (key === d.key) return;                                       // место то же — подсветку не трогаем
   d.key = key;
-  d.blk.style.transform = `translate3d(${t.dx}px, ${t.dy}px, 0)`;
+  d.slot.style.transform = `translate3d(${t.dx}px, ${t.dy}px, 0)`;
   d.tag.textContent = `${t.room} · ${t.time}`;
-  if (d.col !== t.col) { d.col?.classList.remove("drop"); t.col?.classList.add("drop"); d.col = t.col; }
 }
 window.addEventListener("pointermove", (e) => {
   const d = jDrag;
   if (!d) return;
-  if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+  if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return;
   if (!d.on) {
     d.on = true;
     try { d.blk.setPointerCapture(e.pointerId); } catch { /* старые браузеры */ }
     d.tag = document.createElement("span");
     d.tag.className = "j-dragtag";
     d.blk.appendChild(d.tag);
+    // подсветка места: лежит в колонке блока на его месте и сдвигается через transform
+    d.slot = document.createElement("div");
+    d.slot.className = "j-slot";
+    d.slot.style.cssText = `top:${d.blk.offsetTop}px;height:${d.blk.offsetHeight}px`;
+    d.blk.parentNode.appendChild(d.slot);
     d.blk.classList.add("dragging");
     $("#j-grid").classList.add("drag-on");                      // пока тащим — кнопки «+ 14:00» не мешают
   }
   e.preventDefault();
-  jLastEv = e;
-  if (!jRaf) jRaf = requestAnimationFrame(jDragFrame);
+  jDragMove(e);
 }, { passive: false });
 function jDragEnd(d) {
-  cancelAnimationFrame(jRaf); jRaf = 0; jLastEv = null;
   d.tag?.remove();
-  d.col?.classList.remove("drop");
+  d.slot?.remove();
   d.blk.classList.remove("dragging");
   $("#j-grid").classList.remove("drag-on");
 }
@@ -2023,8 +2024,7 @@ window.addEventListener("pointerup", (e) => {
   jDrag = null;
   if (!d || !d.on) return;
   jDragged = true; setTimeout(() => { jDragged = false; }, 0);
-  if (jRaf) { jLastEv = e; jDrag = d; jDragFrame(); jDrag = null; }    // последнее положение — без ожидания кадра
-  const t = d.t || jDropTarget(e, d);
+  const t = jDropTarget(e, d);
   jDragEnd(d);
   const same = !t.col || (t.room === d.room && toMin(t.time) === d.start);
   // блок остаётся там, куда его поставили; при запрете правилами — вернётся с объяснением
