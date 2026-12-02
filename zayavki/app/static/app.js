@@ -86,6 +86,7 @@ async function boot() {
   const today = isoDay(serverNow());
   setPeriod(today, today, "today");
   startNotifications();
+  pushRefresh();
   setInterval(() => {
     if (state.editing || $("#tab-leads").classList.contains("hidden")) return;
     // после полуночи «Сегодня» само переходит на новый день
@@ -1525,11 +1526,32 @@ function soundCheck() {
   $("#sound-off")?.classList.toggle("hidden", !off);
 }
 document.addEventListener("click", () => { try { audioCtx = SOUNDS.audio(); audioCtx.resume().then(soundCheck); } catch {} }, { capture: true });
+// ---- уведомления на телефон и компьютер от самой панели (Web Push): приходят, даже когда панель закрыта ----
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const b64ToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+async function pushSubscribe() {
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.ready;
+  const key = (await api("/api/push/key")).key;
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }));
+  await api("/api/push/subscribe", { method: "POST", body: sub.toJSON() });
+}
 $("#btn-notify").onclick = async () => {
-  if ("Notification" in window) await Notification.requestPermission();
   beep();
-  toast("Уведомления включены. Держите вкладку открытой.");
+  if (!pushSupported()) {
+    const ios = /iPhone|iPad/.test(navigator.userAgent);
+    return toast(ios ? "На iPhone: в Safari нажмите «Поделиться» → «На экран Домой», откройте панель с нового значка и нажмите 🔔 ещё раз"
+      : "Этот браузер не умеет присылать уведомления. Откройте панель в Chrome, Яндекс Браузере или Safari");
+  }
+  if ((await Notification.requestPermission()) !== "granted") return toast("Уведомления запрещены. Разрешите их для этого сайта в настройках браузера или телефона");
+  try {
+    await pushSubscribe();
+    const r = await api("/api/push/test", { method: "POST" });
+    toast(r.sent ? "Уведомления включены: о новых бронях придёт сообщение, даже если панель закрыта. Сейчас придёт проверочное" : "Не получилось подписаться — попробуйте ещё раз");
+  } catch (e) { toast("Не получилось включить уведомления: " + e.message); }
 };
+// разрешение уже дано — тихо обновляем подписку при каждом входе
+function pushRefresh() { if (pushSupported() && Notification.permission === "granted") pushSubscribe().catch(() => {}); }
 function notify(title, body, leadId) {
   beep();
   toast(`<b>${esc(title)}</b><br>${esc(body)}`, () => openLead(leadId));

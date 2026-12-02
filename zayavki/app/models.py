@@ -223,12 +223,24 @@ SETTINGS = {
     "tg_site": "Заявки с сайтов",
     "tg_react": "Реакция на обработанные заявки",
     "tg_schedule": "Напоминание о расписании по воскресеньям",
+    "push_bookings": "Уведомления о бронях на телефон (без Telegram)",
 }
 
 
 def setting_on(s, key: str) -> bool:
     row = s.get(Setting, key)
     return row is None or row.value != "0"
+
+
+class PushSub(Base):
+    """Подписка браузера или телефона сотрудника на уведомления панели (Web Push)."""
+    __tablename__ = "push_subs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(255))
+    auth: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class Notice(Base):
@@ -281,6 +293,7 @@ class Lead(Base):
     taken_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # что ушло в Telegram о брони (JSON); пусто — не отправляли
     booking_sent: Mapped[str | None] = mapped_column(Text, nullable=True, default="")
+    push_sent: Mapped[str | None] = mapped_column(Text, nullable=True, default="")      # бронь, о которой уже ушло уведомление на телефон
     booking_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # id этого сообщения в чате
     # сообщение «Новая заявка» в чате (с сайта или вручную): id и поставлена ли реакция «обработана»
     new_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

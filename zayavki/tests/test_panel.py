@@ -1561,3 +1561,34 @@ def test_show_not_required_weeks_before_party(env):
     assert r["group"] == "closed" and r["booking_missing"] == []
     clock.freeze(datetime(2026, 12, 19, 12, 0))                      # накануне праздника — пора уточнить
     assert c.get(f"/api/leads/{lid}").json()["lead"]["group"] == "act"
+
+
+def test_web_push_for_bookings(env, monkeypatch):
+    """Подписка на уведомления панели; новая бронь, перенос и отмена — уведомление; ползунок выключает."""
+    import json
+    from app import push
+    sent = []
+    monkeypatch.setattr(push, "_deliver", lambda private, subs, payload: sent.append((len(subs), json.loads(payload))))
+    monkeypatch.setattr(push.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    key = c.get("/api/push/key").json()["key"]
+    assert len(key) > 80 and c.get("/api/push/key").json()["key"] == key              # ключ создаётся один раз
+    assert c.post("/api/push/subscribe", json={"endpoint": "http://x", "keys": {}}).status_code == 422
+    sub = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "p" * 80, "auth": "a" * 20}}
+    assert c.post("/api/push/subscribe", json=sub).status_code == 200
+    assert c.post("/api/push/subscribe", json=sub).status_code == 200                # повтор — та же подписка
+    assert c.post("/api/push/test").json()["sent"] == 1 and sent[-1][1]["title"] == "Уведомления включены"
+    lid = c.post("/api/leads", json={"phone": "+79160000301", "name": "Ольга"}).json()["lead"]["id"]
+    book = {"status": "бронь оплачена", "prepaid_amount": 5000, "booking_date": "2026-12-20", "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"}
+    c.patch(f"/api/leads/{lid}", json=book)
+    c.post(f"/api/leads/{lid}/tg-flush")
+    assert sent[-1][1]["title"] == "Новая бронь" and "Монако" in sent[-1][1]["body"] and "Ольга" in sent[-1][1]["body"]
+    n = len(sent)
+    c.patch(f"/api/leads/{lid}", json={"booking_show": "Мафия"}); c.post(f"/api/leads/{lid}/tg-flush")
+    assert len(sent) == n                                                             # шоу — молча
+    c.patch(f"/api/leads/{lid}", json={"booking_time": "15:00"}); c.post(f"/api/leads/{lid}/tg-flush")
+    assert sent[-1][1]["title"] == "Бронь перенесена"
+    c.put("/api/settings", json={"push_bookings": False})
+    n = len(sent)
+    c.patch(f"/api/leads/{lid}", json={"status": "отказ"}); c.post(f"/api/leads/{lid}/tg-flush")
+    assert len(sent) == n
