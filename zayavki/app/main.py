@@ -369,6 +369,14 @@ def parse_hm(v: str) -> str:
         raise HTTPException(422, f"Время в формате ЧЧ:ММ: {v}")
 
 
+def _tint(v) -> str:
+    """Цвет карточки: только #rrggbb или пусто (сбросить)."""
+    v = str(v or "").strip().lower()
+    if v and not re.fullmatch(r"#[0-9a-f]{6}", v):
+        raise HTTPException(422, "Цвет — в виде #rrggbb")
+    return v
+
+
 def _str(v) -> str:
     return "" if v is None else str(v).strip()
 
@@ -478,7 +486,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "next_contact_at": d(lead.next_contact_at),
         "excursion_at": d(lead.excursion_at),
         "manager_comment": lead.manager_comment,
-        "review": lead.review,
+        "review": lead.review, "tint": lead.tint or "",
         "booking_date": d(lead.booking_date),
         "booking_time": lead.booking_time,
         "booking_room": lead.booking_room,
@@ -521,7 +529,7 @@ EDITABLE = {
     "holiday_date": parse_date, "holiday_text": _str, "admin_comment": _str,
     "status": _str, "refusal_reason": _str, "refusal_note": _str, "contact_channel": _str,
     "child_age": _str, "kids": _str, "adults": _str, "package": _str,
-    "next_contact_at": parse_dt, "excursion_at": parse_dt, "manager_comment": _str, "review": _str,
+    "next_contact_at": parse_dt, "excursion_at": parse_dt, "manager_comment": _str, "review": _str, "tint": _tint,
     "booking_date": parse_date, "booking_time": _str, "booking_room": _str, "booking_show": _str, "tags": _str,
     "booking_hours": lambda v: max(3, min(12, _int(v) or 3)),
     "booking_room_hours": lambda v: _room_hours(v),
