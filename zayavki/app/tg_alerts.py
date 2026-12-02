@@ -143,7 +143,9 @@ def processed(lead: Lead, s=None) -> bool:
     t = lead.new_msg_at
     if t is None:                                    # сообщения до 01.12 — по-старому
         return lead.status != "новая" or lead.last_action_at is not None or lead.taken_at is not None
-    return any(x and x >= t for x in (lead.taken_at, lead.touched_at, lead.last_action_at, lead.status_at))
+    # строго позже сообщения и позже появления заявки: то, что записала сама панель при приёме заявки, не считается
+    after = max(t, lead.created_at) if lead.created_at else t
+    return any(x and x > after for x in (lead.taken_at, lead.touched_at, lead.last_action_at, lead.status_at))
 
 
 def react(api, mid: int, emoji: str = PROCESSED_REACTION) -> None:

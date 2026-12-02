@@ -151,11 +151,16 @@ def backfill_first_touch(s: Session) -> None:
 
 
 def backfill_status_at(s: Session) -> None:
-    """Один раз для старых заявок: когда ставили статус — из истории (последняя смена статуса), иначе время заявки."""
+    """Для старых заявок: когда ставили статус — из истории (последняя смена статуса).
+    Если статус не меняли — поле пустое (доска берёт время заявки). Время заявки сюда не пишем:
+    иначе бот принимал нетронутую заявку за обработанную и ставил 💯 (заявка №390, 02.12)."""
     last = dict(s.execute(select(LeadEvent.lead_id, func.max(LeadEvent.at)).where(LeadEvent.field == "status")
                           .group_by(LeadEvent.lead_id)).all())
-    for lead in s.scalars(select(Lead).where(Lead.status_at.is_(None))):
-        lead.status_at = last.get(lead.id) or lead.created_at
+    for lead in s.scalars(select(Lead).where(Lead.status_at.is_not(None), Lead.status_at == Lead.created_at)):
+        if lead.id not in last:
+            lead.status_at = None                          # прошлое ошибочное заполнение временем заявки
+    for lead in s.scalars(select(Lead).where(Lead.status_at.is_(None), Lead.id.in_(list(last)))) if last else []:
+        lead.status_at = last[lead.id]
 
 
 PAID_RE = re.compile(r"(?:оплат\w*|оплачен\w*|предоплат\w*\s+внесен\w*)\s*✅?\s*(\d{1,2})(?:\.(\d{1,2})(?!\d)|\s+(январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр))",
