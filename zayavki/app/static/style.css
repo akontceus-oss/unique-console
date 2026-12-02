@@ -1590,3 +1590,8 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .j-b.dragging { opacity: .92 !important; cursor: grabbing; }
 #j-grid.drag-on { cursor: grabbing; user-select: none; }
 #j-grid.drag-on .j-col { overflow: visible; }
+
+/* островки «Закрыты» и «Лист ожидания» — одинаковой ширины, число выровнено по правому краю */
+.b-islands { align-items: stretch; }
+.b-islands .b-island { display: flex; }
+.b-islands .b-closed-btn { flex: 1; min-width: 64px; justify-content: space-between; font-variant-numeric: tabular-nums; }
