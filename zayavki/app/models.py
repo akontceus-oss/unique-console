@@ -300,7 +300,8 @@ class Lead(Base):
     excursion_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)   # когда экскурсия (+10 минут катания)
     manager_comment: Mapped[str] = mapped_column(Text, default="")
     review: Mapped[str] = mapped_column(Text, default="")
-    tint: Mapped[str] = mapped_column(String(9), default="")    # свой цвет карточки (#rrggbb): правые 30% карточки на доске
+    tint: Mapped[str] = mapped_column(String(9), default="")
+    prepaid_set_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)   # когда поставили дату оплаты (в тот же день её можно поправить)    # свой цвет карточки (#rrggbb): правые 30% карточки на доске
 
     # Бронь (как сообщение «Бронь: …» в чате)
     booking_date: Mapped[date | None] = mapped_column(Date, nullable=True)
