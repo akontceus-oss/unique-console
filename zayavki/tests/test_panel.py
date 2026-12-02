@@ -1592,3 +1592,26 @@ def test_web_push_for_bookings(env, monkeypatch):
     n = len(sent)
     c.patch(f"/api/leads/{lid}", json={"status": "отказ"}); c.post(f"/api/leads/{lid}/tg-flush")
     assert len(sent) == n
+
+
+def test_push_personal_prefs(env, monkeypatch):
+    """Директор оставил себе только брони: о новой заявке ему не приходит, о брони — приходит. Менеджеру — только его заявки."""
+    import json
+    from app import push
+    sent = []
+    monkeypatch.setattr(push, "_deliver", lambda private, subs, payload: sent.append((sorted(i["endpoint"][-3:] for _, i in subs), json.loads(payload)["title"])))
+    monkeypatch.setattr(push.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    c.post("/api/users", json={"login": "dir1", "password": "pass123", "name": "Директор", "role": "director"})
+    m1, m2 = make_manager(c, "pm1", "Лиана"), make_manager(c, "pm2", "Егор")
+    d, a, b = login(env, "dir1", "pass123"), login(env, "pm1", "pass123"), login(env, "pm2", "pass123")
+    for cl, tail in ((d, "dir"), (a, "pm1"), (b, "pm2")):
+        cl.post("/api/push/subscribe", json={"endpoint": "https://push.example/" + tail, "keys": {"p256dh": "p" * 80, "auth": "a" * 20}})
+    assert d.get("/api/me").json()["push_leads"] is True
+    assert d.patch("/api/me", json={"push_leads": False}).json()["push_leads"] is False
+    lid = c.post("/api/leads", json={"phone": "+79160000401", "name": "Ольга", "manager_id": m1}).json()["lead"]["id"]
+    assert sent[-1] == (["pm1"], "Новая заявка")                       # директору — нет, чужому менеджеру — нет
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "booking_date": "2026-12-20",
+                                       "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"})
+    c.post(f"/api/leads/{lid}/tg-flush")
+    assert sent[-1] == (["dir", "pm1", "pm2"], "Новая бронь")

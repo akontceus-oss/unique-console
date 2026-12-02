@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import object_session
 
 from .clock import now
-from .models import Lead, PushSub, Setting, setting_on
+from .models import Lead, PushSub, Setting, User, setting_on
 
 log = logging.getLogger("zayavki.push")
 PUSH_KEYS = ("date", "time", "room")          # их изменение — «Бронь перенесена»
@@ -61,11 +61,13 @@ def _deliver(private: str, subs: list[tuple[int, dict]], payload: str) -> None:
                 s.delete(sub)
 
 
-def send(s, title: str, body: str, tag: str = "", user_id: int | None = None) -> int:
-    """Отправить всем подписанным (или одному сотруднику). Возвращает число подписок."""
+def send(s, title: str, body: str, tag: str = "", user_id: int | None = None, users=None) -> int:
+    """Отправить подписанным: одному сотруднику (user_id), выбранным (users — условие по User) или всем. Возвращает число подписок."""
     q = select(PushSub)
     if user_id is not None:
         q = q.where(PushSub.user_id == user_id)
+    elif users is not None:
+        q = q.join(User, User.id == PushSub.user_id).where(User.active, users)
     subs = [(x.id, {"endpoint": x.endpoint, "keys": {"p256dh": x.p256dh, "auth": x.auth}}) for x in s.scalars(q)]
     if not subs:
         return 0
@@ -97,7 +99,26 @@ def booking(lead: Lead) -> None:
         title = "Бронь перенесена"
     else:
         return                                      # поменяли шоу, пакет, имя — молча
-    send(s, title, f"{snap['date']}, {snap['time']} · {snap['room']}\n{snap['client']} · {snap['package']} · {who}", tag=f"booking-{lead.id}")
+    send(s, title, f"{snap['date']}, {snap['time']} · {snap['room']}\n{snap['client']} · {snap['package']} · {who}", tag=f"booking-{lead.id}",
+         users=User.push_bookings_off.is_not(True))             # кроме тех, кто выключил себе брони
+
+
+def lead(lead: Lead, repeat: bool = False, author_id: int | None = None) -> None:
+    """Новая заявка (или клиент написал ещё раз). Руководителям и администраторам — все заявки,
+    банкетному менеджеру — только его. Тому, кто сам завёл заявку, не шлём."""
+    s = object_session(lead)
+    if s is None:
+        return
+    from .models import SITE_LABELS, STAFF_ROLES
+    from .phones import format_phone
+    who = (lead.manager.name if lead.manager else "") or "без менеджера"
+    src = SITE_LABELS.get(lead.channel, "") or ("добавлена вручную" if lead.channel == "manual" else lead.channel or "")
+    title = "Клиент написал ещё раз" if repeat else "Новая заявка"
+    body = " · ".join(x for x in (lead.name or "", format_phone(lead.phone_norm) or lead.phone or "", src, who) if x)
+    cond = User.push_leads_off.is_not(True) & (User.role.in_(STAFF_ROLES) | (User.id == (lead.manager_id or 0)))
+    if author_id:
+        cond = cond & (User.id != author_id)
+    send(s, title, body, tag=f"lead-{lead.id}", users=cond)
 
 
 def mark_existing(s) -> None:
