@@ -1526,3 +1526,19 @@ def test_booking_with_next_contact_in_both_lists(env):
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "уточнила меню"})
     assert lead("2027-02-01", "12:40")["group"] == "closed"
 
+
+
+def test_show_not_required_weeks_before_party(env):
+    """Праздник 20.12, сегодня 02.12 и у менеджера сегодня смена (дальше расписания ещё нет) — шоу не требуем, бронь в «Брони»."""
+    from app import clock
+    c = login(env)
+    mid = make_manager(c, "dan5", "Даниил")
+    c.put("/api/shifts", json={"day": "2026-12-02", "manager_id": mid})
+    src = c.get("/api/meta").json()["sources"][0]["id"]
+    lid = c.post("/api/leads", json={"phone": "+79160374295", "name": "Алина", "manager_id": mid}).json()["lead"]["id"]
+    clock.freeze(datetime(2026, 12, 2, 13, 30))
+    r = c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "source_id": src, "child_age": "7", "kids": "9", "adults": "7",
+                                           "booking_date": "2026-12-20", "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"}).json()["lead"]
+    assert r["group"] == "closed" and r["booking_missing"] == []
+    clock.freeze(datetime(2026, 12, 19, 12, 0))                      # накануне праздника — пора уточнить
+    assert c.get(f"/api/leads/{lid}").json()["lead"]["group"] == "act"
