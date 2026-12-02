@@ -1526,3 +1526,15 @@ def test_booking_with_next_contact_in_both_lists(env):
     c.patch(f"/api/leads/{lid}", json={"manager_comment": "уточнила меню"})
     assert lead("2027-02-01", "12:40")["group"] == "closed"
 
+
+
+def test_wait_lead_shown_on_day_of_marked_action(env):
+    """Вчера поставили «ждём ответа», сегодня отметили действие — заявка видна в «Ждём клиента» за сегодня (заявка №387)."""
+    from app import clock
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79858993273"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"status": "написали, ждём ответа"})
+    clock.freeze(datetime(2026, 11, 6, 14, 55))
+    assert c.post(f"/api/leads/{lid}/action", json={"kind": "tg", "result": "waiting"}).status_code == 200
+    rows = [x for x in c.get("/api/board", params={"date_from": "2026-11-06", "date_to": "2026-11-06"}).json()["leads"] if x["id"] == lid]
+    assert rows and rows[0]["group"] == "wait"

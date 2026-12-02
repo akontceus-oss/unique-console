@@ -1003,7 +1003,9 @@ def register(app: FastAPI) -> None:
             # не в декабре, даже если праздник в декабре; правки её не двигают (Андрей, 01.12)
             if r["status"] == BOOKED_STATUS and r.get("prepaid_at"):
                 return in_days(r["prepaid_at"])
-            return lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat()
+            # день заявки в «Ждём» и «Закрыты» — когда с ней последний раз работали: правка или отмеченное действие
+            worked = max(x for x in (r["status_at"] or r["created_at"], (r.get("last_action") or {}).get("at")) if x)
+            return lo.isoformat() <= worked < hi.isoformat()
         return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act", "later") or r["waitlist"] or in_period(r)]}
 
     @app.post("/api/leads/{lead_id}/action")
