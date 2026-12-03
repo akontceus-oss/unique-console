@@ -179,6 +179,16 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
+class TariffDay(Base):
+    """Календарь тарифов: день, у которого тариф не по дню недели. kind: weekend — выходной/праздничный
+    (цены выходного, без «Мини», сетка выходного), weekday — будний. Дней без записи это не касается: пн–пт будни, сб–вс выходные."""
+    __tablename__ = "tariff_days"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class Shift(Base):
     """Смена на день: заявки с 22:00 предыдущего дня до 21:59 этого дня получает этот менеджер.
 

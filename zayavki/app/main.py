@@ -19,7 +19,7 @@ from . import push, tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, prev_month
 from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, in_waitlist, is_again, is_alert, is_stale, lead_flag
-from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, PushSub, Setting, setting_on
+from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, PushSub, Setting, TariffDay, setting_on
 from .models import (
     BOOKING_TIMES,
     CONTACT_CHANNELS,
@@ -72,6 +72,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             s.execute(update(Lead).where(Lead.refusal_reason == old).values(refusal_reason=new))
         tg_booking.mark_existing(s)
         push.mark_existing(s)
+        booking.load_tariffs(s)
         tg_booking.refresh_room_order(s)
         backfill_booking_at(s)
         backfill_status_at(s)
@@ -881,7 +882,7 @@ def register(app: FastAPI) -> None:
             "contact_channels": CONTACT_CHANNELS, "flags": FLAGS, "flag_order": FLAG_ORDER,
             "action_kinds": ACTION_KINDS, "action_results": ACTION_RESULTS,
             "booking_times": [{"group": g, "times": t} for g, t in BOOKING_TIMES],
-            "rooms": ROOMS, "shows": SHOWS, "prepaid_presets": PREPAID_PRESETS, "prices": PRICES, "sites": SITE_LABELS, "site_urls": SITE_URLS,
+            "rooms": ROOMS, "shows": SHOWS, "prepaid_presets": PREPAID_PRESETS, "prices": PRICES, "tariff_days": {d.isoformat(): k for d, k in booking.TARIFFS.items()}, "sites": SITE_LABELS, "site_urls": SITE_URLS,
             "employees": [{"id": x.id, "name": x.name, "active": x.active}
                           for x in s.scalars(select(Employee).order_by(Employee.name))],
             "sources": [{"id": x.id, "group": x.group, "name": x.name, "active": x.active} for x in sources],
@@ -1290,7 +1291,7 @@ def register(app: FastAPI) -> None:
         day = parse_date(date)
         leads = sorted((l for l in booking.day_leads(s, day) if l.id != exclude_id), key=lambda l: booking.parse_hm(l.booking_time))
         bookings = booking.day_bookings(s, day, exclude_id)
-        return {"date": day.isoformat(), "weekend": day.weekday() in booking.WEEKEND, "rooms": ROOMS,
+        return {"date": day.isoformat(), "weekend": booking.is_weekend(day), "rooms": ROOMS,
                 "bookings": [_booking_out(l, user, r) for l in leads for r in booking.rooms_of(l.booking_room)],
                 "slots": {r: booking.slots(bookings, day, r) for r in ROOMS},
                 "party_minutes": booking.PARTY, "cleaning_minutes": booking.CLEANING, "gap_minutes": booking.ROOM_GAP}
@@ -1494,6 +1495,36 @@ def register(app: FastAPI) -> None:
         return {"ok": True}
 
     # --- настройки: только разработчик
+
+    # --- календарь тарифов: смотреть могут все, менять — разработчик, директор, старший менеджер
+
+    @app.get("/api/tariffs")
+    def tariffs(user: User = Depends(current_user), s: Session = Depends(db)):
+        booking.load_tariffs(s)
+        return {"days": {d.isoformat(): k for d, k in booking.TARIFFS.items()}, "can_edit": user.role in SCHEDULE_ROLES}
+
+    @app.put("/api/tariffs")
+    def put_tariff(body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
+        """{"day": "2026-12-31", "kind": "weekend" | "weekday"}. Тариф совпал с обычным для этого дня недели — запись убирается."""
+        if user.role not in SCHEDULE_ROLES:
+            raise HTTPException(403, "Календарь тарифов меняют разработчик, директор и старший менеджер")
+        day, kind = parse_date(_str(body.get("day"))), _str(body.get("kind"))
+        if not day or kind not in ("weekend", "weekday"):
+            raise HTTPException(422, "Нужны день и тариф: weekend или weekday")
+        row = s.get(TariffDay, day)
+        usual = "weekend" if day.weekday() in booking.WEEKEND else "weekday"
+        if kind == usual:
+            if row:
+                s.delete(row)
+        else:
+            row = row or TariffDay(day=day)
+            row.kind, row.user_id, row.at = kind, user.id, now()
+            s.add(row)
+        s.flush()
+        booking.load_tariffs(s)
+        booked = [l for l in booking.day_leads(s, day) if l.status == BOOKED_STATUS]
+        return {"days": {d.isoformat(): k for d, k in booking.TARIFFS.items()}, "kind": kind,
+                "bookings": len(booked), "mini": sum(1 for l in booked if "Мини" in (l.package or ""))}
 
     def developer(user: User = Depends(current_user)) -> User:
         if user.role != "owner":

@@ -32,6 +32,7 @@
       <button data-tab="leads" class="tab active">Заявки</button>
       <button data-tab="journal" class="tab">Журнал записи</button>
       <button data-tab="schedule" class="tab">Расписание</button>
+      <button data-tab="tariffs" class="tab">Календарь тарифов</button>
       <button data-tab="users" class="tab owner-only">Менеджеры</button>
       <button data-tab="sources" class="tab owner-only">Источники</button>
       <button data-tab="employees" class="tab staff-only">Сотрудники</button>
@@ -98,6 +99,21 @@
       </div>
     </section>
 
+    <section id="tab-tariffs" class="tab-body hidden">
+      <div class="toolbar">
+        <button class="btn" id="tf-prev">‹</button>
+        <strong id="tf-title"></strong>
+        <button class="btn" id="tf-next">›</button>
+        <span class="spacer"></span>
+        <div class="seg tf-mode tf-edit" id="tf-mode">
+          <label class="seg-tab"><input type="radio" name="tf-kind" value="weekend" checked><span>Выходной, праздничный тариф</span></label>
+          <label class="seg-tab"><input type="radio" name="tf-kind" value="weekday"><span>Будний тариф</span></label>
+        </div>
+      </div>
+      <div id="tf-grid" class="tf-grid"></div>
+      <p class="muted small tf-edit">Выберите тариф и нажимайте на дни. Обычно с понедельника по пятницу — будний тариф, в субботу и воскресенье — выходной. Отметьте праздничный будний день выходным тарифом: в этот день действуют цены выходного дня, пакет «Мини» недоступен, праздники начинаются по сетке выходного дня.</p>
+      <div id="tf-prices" class="card tf-prices"></div>
+    </section>
     <section id="tab-schedule" class="tab-body hidden">
       <div class="toolbar">
         <button class="btn" id="cal-prev">‹</button>
