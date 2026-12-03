@@ -63,8 +63,8 @@ def snapshot(lead: Lead) -> dict | None:
 
 
 def message(lead: Lead, snap: dict, old: dict | None) -> str:
-    head = "✏️ Бронь изменена" if old else "🎉 Бронь"
-    rows = [f"<b>{head}</b>", f"Менеджер: {escape(lead.manager.name if lead.manager else '—')}",
+    # изменённая бронь — то же сообщение, исправленное на месте: заголовок прежний, ниже пометка, что и когда поменяли
+    rows = ["<b>🎉 Бронь</b>" + (f" · ✏️ изменена {now().strftime('%d.%m %H:%M')}" if old else ""), f"Менеджер: {escape(lead.manager.name if lead.manager else '—')}",
             f"Бронь: заявка от {_day(lead.created_at)}"]
     for k, label in LINES:
         if k == "gap" and not snap.get(k) and not (old or {}).get(k):
@@ -85,20 +85,21 @@ def _api(method: str, **params):
 
 
 def _post(lead_id: int, text: str | None, old_id: int | None, old_text: str | None, cancel: bool) -> None:
-    """В отдельном потоке: старое сообщение удалить (бот может только в первые 48 часов — иначе
-    зачеркнуть), новое отправить и запомнить его id. Отмена — старое зачёркивается, нового нет."""
+    """В отдельном потоке. Бронь изменили — прежнее сообщение исправляется на месте (новое не шлём, чтобы
+    не выглядело как ещё одна бронь; Андрей, 03.12.2026). Не получилось исправить (сообщение удалили вручную) —
+    отправляем новое. Отмена — прежнее зачёркивается. Новая бронь — новое сообщение."""
     try:
-        if old_id:
-            done = False
-            if not cancel:
-                try:
-                    done = bool(_api("deleteMessage", message_id=old_id))
-                except Exception:
-                    pass
-            if not done:
-                tail = "❌ <b>Бронь отменена</b>" if cancel else "↓ Бронь изменена — актуальная ниже"
-                _api("editMessageText", message_id=old_id, parse_mode="HTML", text=f"<s>{old_text}</s>\n{tail}")
-        new_id = _api("sendMessage", text=text, parse_mode="HTML", disable_web_page_preview="true")["message_id"] if text else None
+        new_id = None
+        if old_id and cancel:
+            _api("editMessageText", message_id=old_id, parse_mode="HTML", text=f"<s>{old_text}</s>\n❌ <b>Бронь отменена</b>")
+        elif old_id and text:
+            try:
+                _api("editMessageText", message_id=old_id, parse_mode="HTML", text=text, disable_web_page_preview="true")
+                new_id = old_id
+            except Exception:
+                pass
+        if text and not new_id:
+            new_id = _api("sendMessage", text=text, parse_mode="HTML", disable_web_page_preview="true")["message_id"]
         from .db import session_scope
         with session_scope() as s:
             lead = s.get(Lead, lead_id)
