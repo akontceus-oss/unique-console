@@ -1061,7 +1061,13 @@ applyView();
 
 function renderBoard() {
   const by = { new: [], act: [], wait: [], booked: [], later: [], closed: [] };
-  state.leads.forEach((l) => by[l.group === "closed" && l.status === "бронь оплачена" ? "booked" : l.group]?.push(l));
+  // «Брони» — все оплаченные брони выбранного периода, заполненные и нет: по этой колонке считаем брони.
+  // Незаполненная бронь дополнительно стоит задачей в «Нужно действие» (или ждёт в листе ожидания).
+  state.leads.forEach((l) => {
+    if (l.status !== "бронь оплачена") return by[l.group]?.push(l);
+    if (l.in_period !== false) by.booked.push(l);
+    if (l.group !== "closed") by[l.group]?.push(l);
+  });
   for (const g in by) by[g].sort(g === "later" ? (a, b) => ((a.next_contact_at || "") < (b.next_contact_at || "") ? -1 : 1) : byGroup[g]);
   $("#board").classList.toggle("with-closed", showClosed !== showLater);
   $("#board").classList.toggle("with-two", showClosed && showLater);
@@ -1069,7 +1075,7 @@ function renderBoard() {
   const laterSort = () => by.later.sort((a, b) => ((a.next_contact_at || "") < (b.next_contact_at || "") ? -1 : 1));
   // заявка только что переехала в другую колонку — один раз плавно «подмигнёт»
   const nowMs = Date.now();
-  for (const g in by) for (const l of by[g]) { if (boardWas.size && boardWas.has(l.id) && boardWas.get(l.id) !== g) boardFlash.set(l.id, nowMs); boardWas.set(l.id, g); }
+  for (const l of state.leads) { const g = l.group; if (boardWas.size && boardWas.has(l.id) && boardWas.get(l.id) !== g) boardFlash.set(l.id, nowMs); boardWas.set(l.id, g); }
   // «Нужно действие» и «Ждём клиента»: сверху — заявки, пришедшие в эту смену (смена — с 22:00 прошлого вечера,
   // как в панели: прошлый менеджер работает до 22:00), ниже, после разделителя, — пришедшие раньше
   const shiftOf = (d) => isoDay(new Date(d.getTime() + 2 * 3600e3));
@@ -1149,10 +1155,11 @@ function boardStrip(l) {
   const open = boardOpen.has(l.id);
   const book = l.booking_date ? `Бронь ${fmtDate(l.booking_date).slice(0, 5)}${l.booking_time ? " " + l.booking_time : ""}${l.booking_room ? ", " + l.booking_room : ""}` : "";
   return `<article class="b-strip ${open ? "open" : ""} ${l.status === "бронь оплачена" ? "b-paid" : ""} ${l.again ? "b-repeat" : ""} ${l.tint ? "b-tinted" : ""}" data-strip="${l.id}" ${l.tint ? `style="--tint:${l.tint}"` : ""}>
-    <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}</strong><span>${l.status === "бронь оплачена" && l.prepaid_at ? "оплачено " + fmtDate(l.prepaid_at).slice(0, 5) : esc(stLabel(l.status))}</span></div>
+    <div class="b-strip-head"><span class="b-dot ${STATUS_CLASS[l.status] || ""}"></span><strong>${esc(l.name || l.phone)}${l.booking_missing?.length ? ` <em class="b-fill" title="Дозаполнить: ${esc(l.booking_missing.join(", "))}">!</em>` : ""}</strong><span>${l.status === "бронь оплачена" && l.prepaid_at ? "оплачено " + fmtDate(l.prepaid_at).slice(0, 5) : esc(stLabel(l.status))}</span></div>
     ${open ? `<div class="b-strip-body">
       <div>${esc(l.phone)}${l.manager ? ` · ${esc(l.manager)}` : ""}</div>
       ${book ? `<div>${esc(book)}${l.package ? " · " + esc(l.package) : ""}</div>` : ""}
+      ${l.booking_missing?.length ? `<div class="b-missing">Дозаполнить: ${esc(l.booking_missing.join(", "))}</div>` : ""}
       ${l.refusal_reason ? `<div>Причина: ${esc(l.refusal_reason)}${l.refusal_note ? " — " + esc(l.refusal_note) : ""}</div>` : ""}
       ${l.manager_comment ? `<div class="b-note">${esc(l.manager_comment)}</div>` : ""}
       <button type="button" class="btn small" data-open="${l.id}">Открыть карточку</button></div>` : ""}
