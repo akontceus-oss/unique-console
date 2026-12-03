@@ -172,7 +172,9 @@ def check(bookings: list[Booking], day: date, room: str, start: int, minutes: in
                                                 + (". Требуется согласование с Татьяной" if gap >= MIN_GAP else ", минимум 30 минут"))
     for b in bookings:
         if b.room != room and abs(b.start - start) < STAGGER:
-            red(f"Старт в {hm(start)} слишком близко к старту в {b.room} ({hm(b.start)}): нужно 30 мин разницы")
+            # не запрет, а предупреждение с кнопкой «Ок»: бронировать можно (Андрей, 03.12.2026)
+            yellow(f"Не соблюдена разница 30 минут между началом праздников в разных комнатах: "
+                   f"{room} в {hm(start)} и {b.room} в {hm(b.start)}")
 
     if is_weekend(day):
         chains = room_chains(bookings)

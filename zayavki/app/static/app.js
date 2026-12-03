@@ -2042,6 +2042,7 @@ async function moveOwnBooking(id, from, to, time) {
   const r = await api(`/api/leads/${id}`, { method: "PATCH", body: { booking_date: sel.date, booking_time: sel.time, booking_room: room,
     booking_hours: Math.max(...Object.values(rh)), booking_room_hours: rh, booking_room_packages: Object.fromEntries(sel.rooms.filter((x) => sel.pk[x]).map((x) => [x, sel.pk[x]])) } });
   if (typeof updateRow === "function") updateRow(r.lead);
+  if (warnings.length) toast("Перенесено. " + warnings.map((w) => esc(w.text)).join("; "));   // жёлтые предупреждения — не запрет
   api(`/api/leads/${id}/tg-flush`, { method: "POST" }).catch(() => {});   // перенос в журнале — сразу в Telegram
   toast(`Бронь перенесена: ${sel.rooms.join(", ")}, ${sel.time}` + (warnings.length ? ". " + warnings.map((w) => w.text).join("; ") : ""));
   renderJournal();
