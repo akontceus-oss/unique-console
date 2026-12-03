@@ -34,8 +34,8 @@ def test_room_needs_hour_after_party():
 
 def test_rooms_start_30_min_apart():
     day = [B("Монако", "11:00")]
-    assert "red" in levels(check(day, WED, "Сингапур", parse_hm("11:15")))
-    assert "red" in levels(check(day, WED, "Сингапур", parse_hm("11:00")))
+    assert levels(check(day, WED, "Сингапур", parse_hm("11:15"))) == ["yellow"]      # не запрет: предупреждение с «Ок»
+    assert levels(check(day, WED, "Сингапур", parse_hm("11:00"))) == ["yellow"]
     assert "red" not in levels(check(day, WED, "Сингапур", parse_hm("11:30")))
 
 
@@ -75,7 +75,7 @@ def test_weekday_free_time():
 def test_slots_mark_grid_and_busy():
     sl = {x["time"]: x for x in slots([B("Монако", "14:30")], SAT, "Барселона")}
     assert sl["11:00"]["grid"] and sl["11:00"]["level"] is None
-    assert sl["14:30"]["level"] == "red"           # тот же старт, что у Монако
+    assert sl["14:30"]["level"] == "yellow"        # тот же старт, что у Монако: можно, но с предупреждением
     assert sl["12:00"]["level"] == "yellow" and not sl["12:00"]["grid"]
 
 

@@ -303,11 +303,11 @@ def test_journal_and_booking_check(env):
     mon = next(b for b in j["bookings"] if b["id"] == a)
     assert mon["end"] == "14:00" and mon["paid"] and mon["show"] == "Игровой бум" and mon["name"] == "Ирина"
     sl = {x["time"]: x for x in j["slots"]["Монако"]}
-    assert sl["15:00"]["grid"] and sl["14:30"]["level"] == "red"
+    assert sl["15:00"]["grid"] and sl["14:30"]["level"] == "yellow"
     assert c.get("/api/journal/month?month=2026-11").json()["days"] == {"2026-11-28": 2}
 
     w = c.get("/api/bookings/check", params={"date": "2026-11-28", "room": "Монако", "time": "14:30"}).json()["warnings"]
-    assert any(x["level"] == "red" for x in w)
+    assert w and not any(x["level"] == "red" for x in w) and any("разница 30 минут" in x["text"] for x in w)
     # своя бронь не мешает сама себе при переносе
     assert c.get("/api/bookings/check", params={"date": "2026-11-28", "room": "Монако", "time": "11:00", "exclude_id": a}).json()["warnings"] == []
 
@@ -626,7 +626,8 @@ def test_booking_several_rooms_and_long_party(env):
     assert any("согласование с Татьяной" in w["text"] for w in chk("room=Монако&time=16:30"))     # 30 минут — по согласованию
     assert not any(w["level"] == "red" for w in chk("room=Монако&time=17:00"))
     assert not any(w["level"] == "red" for w in chk(f"room=Монако%20%2B%20Сингапур&time=10:00&exclude_id={lid}"))  # свои комнаты не мешают
-    assert any(w["level"] == "red" for w in chk("room=Барселона&time=10:00"))                     # чужой старт в то же время — нельзя
+    w = chk("room=Барселона&time=10:00")                                                           # чужой старт в то же время — можно, с предупреждением
+    assert w and {x["level"] for x in w} == {"yellow"} and "разница 30 минут" in w[0]["text"]
     lead = c.get(f"/api/leads/{lid}").json()["lead"]
     assert lead["booking_hours"] == 6
     from app.db import session_scope
