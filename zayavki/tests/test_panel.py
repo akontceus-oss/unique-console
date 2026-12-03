@@ -1615,3 +1615,35 @@ def test_push_personal_prefs(env, monkeypatch):
                                        "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"})
     c.post(f"/api/leads/{lid}/tg-flush")
     assert sent[-1] == (["dir", "pm1", "pm2"], "Новая бронь")
+
+
+def test_room_order_keeps_bookings_and_no_false_message(env, monkeypatch):
+    """Порядок колонок: Монако, Барселона, Сингапур. Бронь остаётся в своих комнатах; у брони на две комнаты
+    сохранённый текст со старым порядком не даёт ложного «Бронь изменена»."""
+    import json
+    from app import tg_booking
+    from app.db import session_scope
+    from app.models import Lead, Setting
+    c = login(env)
+    assert c.get("/api/meta").json()["rooms"] == ["Монако", "Барселона", "Сингапур"]
+    lid = c.post("/api/leads", json={"phone": "+79160000501", "name": "Ольга"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "booking_date": "2026-12-20", "booking_time": "10:00",
+                                       "booking_room": "Сингапур + Барселона", "booking_room_hours": {"Сингапур": 6}, "package": "Стандарт"})
+    j = c.get("/api/journal", params={"date": "2026-12-20"}).json()
+    assert j["rooms"] == ["Монако", "Барселона", "Сингапур"]
+    assert {b["room"]: b["end"] for b in j["bookings"] if b["id"] == lid} == {"Сингапур": "16:00", "Барселона": "13:00"}
+    sent = []
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "send", lambda *a, **k: sent.append(a))
+    with session_scope() as s:                         # как было сохранено до перестановки
+        lead = s.get(Lead, lid)
+        snap = tg_booking.snapshot(lead)
+        assert snap["room"] == "Барселона (3 ч) + Сингапур (6 ч)"
+        lead.booking_sent = json.dumps({**snap, "room": "Сингапур (6 ч) + Барселона (3 ч)"}, ensure_ascii=False)
+        s.delete(s.get(Setting, "room_order_v2"))
+    with session_scope() as s:
+        tg_booking.refresh_room_order(s)
+    with session_scope() as s:
+        tg_booking.sync(s.get(Lead, lid))
+    assert sent == []
