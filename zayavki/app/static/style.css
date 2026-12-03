@@ -1644,3 +1644,9 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   .tf-day i::before { content: "праздн."; font-size: 10px; }
   .tf-day.changed:not(.we) i::before { content: "будний"; }
 }
+
+/* календарь тарифов: выбор тарифа — две кнопки с контуром, выбранная фиолетовая */
+#tf-mode { background: none !important; padding: 0 !important; gap: 8px; display: flex; }
+#tf-mode .seg-tab span { border: 1.5px solid #5b4be8; border-radius: 999px; padding: 9px 18px !important; background: #fff !important; color: #5b4be8 !important; font-weight: 600; }
+#tf-mode .seg-tab input:checked + span { background: #5b4be8 !important; color: #fff !important; }
+@media (max-width: 760px) { #tf-mode { flex-wrap: wrap; } #tf-mode .seg-tab span { padding: 8px 14px !important; } }
