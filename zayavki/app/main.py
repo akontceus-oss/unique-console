@@ -73,6 +73,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         tg_booking.mark_existing(s)
         push.mark_existing(s)
         booking.load_tariffs(s)
+        tg_booking.refresh_room_order(s)
         backfill_booking_at(s)
         backfill_status_at(s)
         backfill_prepaid_at(s)
