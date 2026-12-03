@@ -569,30 +569,39 @@ def test_booking_telegram_one_live_message(env, monkeypatch):
     c.patch(f"/api/leads/{lid}", json={"booking_time": "16:00"})
     c.post(f"/api/leads/{lid}/tg-flush")
     text, old_id, cancel = sent[-1]
-    assert old_id == 77 and not cancel and "✏️ Бронь изменена" in text and "(было: 14:30–17:30)" in text
+    assert old_id == 77 and not cancel and "🎉 Бронь</b> · ✏️ изменена" in text and "(было: 14:30–17:30)" in text
     c.post(f"/api/leads/{lid}/booking/delete")
     assert sent[-1][0] is None and sent[-1][2] is True                             # отмена: старое зачёркнуто
 
 
-def test_booking_telegram_post_deletes_or_strikes(env, monkeypatch):
+def test_booking_telegram_post_edits_in_place(env, monkeypatch):
+    """Бронь изменили — прежнее сообщение исправляется на месте, новое не шлём; не вышло исправить — шлём новое;
+    отмена — прежнее зачёркивается."""
     from app import tg_booking
     from app.db import session_scope
     from app.models import Lead
-    calls = []
+    calls, broken = [], []
 
     def api(method, **p):
         calls.append((method, p))
-        if method == "deleteMessage":
-            raise RuntimeError("старше 48 часов")
+        if method == "editMessageText" and broken:
+            raise RuntimeError("сообщение удалили")
         return {"message_id": 501} if method == "sendMessage" else True
     monkeypatch.setattr(tg_booking, "_api", api)
     c = login(env)
     lid = c.post("/api/leads", json={"phone": "+79260001001"}).json()["lead"]["id"]
     tg_booking._post(lid, "новая", 77, "старая", cancel=False)
-    assert [m for m, _ in calls] == ["deleteMessage", "editMessageText", "sendMessage"] and "<s>старая</s>" in calls[1][1]["text"]
+    assert [m for m, _ in calls] == ["editMessageText"] and calls[0][1]["message_id"] == 77 and calls[0][1]["text"] == "новая"
+    with session_scope() as s:
+        assert s.get(Lead, lid).booking_msg_id == 77
+    calls.clear(); broken.append(1)
+    tg_booking._post(lid, "новая", 77, "старая", cancel=False)
+    assert [m for m, _ in calls] == ["editMessageText", "sendMessage"]
     with session_scope() as s:
         assert s.get(Lead, lid).booking_msg_id == 501
-
+    calls.clear(); broken.clear()
+    tg_booking._post(lid, None, 501, "старая", cancel=True)
+    assert [m for m, _ in calls] == ["editMessageText"] and "<s>старая</s>" in calls[0][1]["text"] and "отменена" in calls[0][1]["text"]
 
 
 def test_booking_telegram_mixed_package_note():
