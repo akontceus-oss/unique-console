@@ -33,6 +33,8 @@ const isMobile = () => matchMedia("(max-width: 760px)").matches;
 // (заявки как менеджер + ведёт расписание); manager — банкетный менеджер
 const isStaff = () => !!state.me && ["owner", "director", "admin"].includes(state.me.role);
 const isManager = () => !!state.me && ["manager", "senior"].includes(state.me.role);
+// тариф дня: по календарю тарифов, иначе по дню недели (сб, вс — выходной)
+const isWeekendDay = (iso) => { const k = state.meta?.tariff_days?.[iso]; return k ? k === "weekend" : [0, 6].includes(parseISO(iso).getDay()); };
 const canSchedule = () => !!state.me && ["owner", "director", "senior"].includes(state.me.role);
 // день оплаты брони прошёл — менеджер и администратор его уже не меняют (на сервере то же правило)
 // день оплаты прошёл — менеджер его не меняет; но дату, поставленную сегодня, можно поправить и стереть
@@ -1587,7 +1589,7 @@ function startNotifications() {
 $$("#tabs .tab").forEach((b) => (b.onclick = () => {
   $$("#tabs .tab").forEach((x) => x.classList.toggle("active", x === b));
   $$(".tab-body").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
-  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, employees: renderEmployees, settings: renderSettings })[b.dataset.tab]();
+  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, employees: renderEmployees, settings: renderSettings, tariffs: renderTariffs })[b.dataset.tab]();
 }));
 
 // ------------------------------------------------------------ расписание
@@ -1844,7 +1846,46 @@ const fromMin = (x) => pad(Math.floor(x / 60)) + ":" + pad(x % 60);
 const roomColor = (r) => (TAB_COLORS[r] || NEUTRAL)[0];
 const journal = { day: null, month: null };
 
+// ---- календарь тарифов: какие дни идут по выходному (праздничному) тарифу ----
+const tf = { month: null };
+async function renderTariffs() {
+  const data = await api("/api/tariffs");
+  state.meta.tariff_days = data.days;
+  if (!tf.month) { const n = serverNow(); tf.month = new Date(n.getFullYear(), n.getMonth(), 1); }
+  const m = tf.month, today = isoDay(serverNow()), edit = data.can_edit;
+  $$(".tf-edit").forEach((el) => el.classList.toggle("hidden", !edit));
+  $("#tf-title").textContent = `${MONTHS_NOM[m.getMonth()]} ${m.getFullYear()}`;
+  const start = new Date(m); start.setDate(1 - ((m.getDay() + 6) % 7));
+  let html = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"].map((d) => `<div class="tf-dow">${d}</div>`).join("");
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+    const k = isoDay(d), we = isWeekendDay(k), changed = !!data.days[k];
+    html += `<button type="button" data-d="${k}" ${edit ? "" : "disabled"} class="tf-day ${we ? "we" : ""} ${changed ? "changed" : ""} ${d.getMonth() !== m.getMonth() ? "out" : ""} ${k === today ? "today" : ""}">
+      <b>${d.getDate()}</b><span>${we ? "выходной тариф" : "будний тариф"}</span>${changed ? `<i>${we ? "праздничный день" : "как будний"}</i>` : ""}</button>`;
+  }
+  $("#tf-grid").innerHTML = html;
+  const P = state.meta.prices?.packages || {}, money = (x) => (x ? x.toLocaleString("ru-RU") + " ₽" : "—");
+  $("#tf-prices").innerHTML = `<h3>Цены пакетов</h3><table class="tf-table"><tr><th></th><th>Будний тариф</th><th>Выходной, праздничный</th></tr>${
+    Object.entries(P).map(([name, p]) => `<tr><td><b>${esc(name)}</b></td><td>${money(p.weekday)}${name === "Мини" ? " <small>пн–чт</small>" : ""}</td><td>${money(p.weekend)}</td></tr>`).join("")}</table>`;
+}
+$("#tf-prev").onclick = () => { tf.month = new Date(tf.month.getFullYear(), tf.month.getMonth() - 1, 1); renderTariffs(); };
+$("#tf-next").onclick = () => { tf.month = new Date(tf.month.getFullYear(), tf.month.getMonth() + 1, 1); renderTariffs(); };
+$("#tf-grid").onclick = async (e) => {
+  const b = e.target.closest("[data-d]");
+  if (!b || b.disabled) return;
+  const kind = document.querySelector("input[name=tf-kind]:checked").value;
+  try {
+    const r = await api("/api/tariffs", { method: "PUT", body: { day: b.dataset.d, kind } });
+    state.meta.tariff_days = r.days;
+    await renderTariffs();
+    // в этот день уже есть брони — цены и пакеты у них теперь считаются по новому тарифу
+    if (r.bookings) toast(`${fmtDate(b.dataset.d)}: уже ${r.bookings} бр.${r.mini && kind === "weekend" ? `, из них с пакетом «Мини»: ${r.mini}` : ""}. Проверьте пакеты и стоимость — они считаются по новому тарифу`);
+  } catch (err) { toast(esc(err.message)); }
+};
+
 async function renderJournal() {
+  api("/api/tariffs").then((d) => { state.meta.tariff_days = d.days; }).catch(() => {});      // свежий календарь тарифов
   if (!journal.day) { const n = serverNow(); journal.day = new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
   if (!journal.month) journal.month = new Date(journal.day.getFullYear(), journal.day.getMonth(), 1);
   await Promise.all([renderJournalMonth(), renderJournalDay()]);
@@ -1861,7 +1902,7 @@ async function renderJournalMonth() {
     const d = new Date(start); d.setDate(start.getDate() + i);
     if (i >= 35 && d.getMonth() !== m.getMonth()) break;
     const k = isoDay(d), n = days[k] || 0;
-    html += `<button type="button" data-d="${k}" class="${d.getMonth() !== m.getMonth() ? "out" : ""} ${k === today ? "today" : ""} ${k === sel ? "on" : ""} ${[0, 6].includes(d.getDay()) ? "we" : ""}" title="${n ? "Броней: " + n : ""}">${d.getDate()}${n ? `<i>${n}</i>` : ""}</button>`;
+    html += `<button type="button" data-d="${k}" class="${d.getMonth() !== m.getMonth() ? "out" : ""} ${k === today ? "today" : ""} ${k === sel ? "on" : ""} ${isWeekendDay(k) ? "we" : ""}" title="${n ? "Броней: " + n : ""}">${d.getDate()}${n ? `<i>${n}</i>` : ""}</button>`;
   }
   $("#j-month").innerHTML = html;
 }
@@ -2104,7 +2145,8 @@ function pickAdd(date, time, room) {
   pickSave();
 }
 // Мини — только с понедельника по четверг
-const pkgAllowed = (date) => (state.meta.packages || []).filter((x) => x !== "Мини" || [1, 2, 3, 4].includes(parseISO(date).getDay()));
+// …и только в день с будним тарифом (праздник в календаре тарифов — как выходной)
+const pkgAllowed = (date) => (state.meta.packages || []).filter((x) => x !== "Мини" || ([1, 2, 3, 4].includes(parseISO(date).getDay()) && !isWeekendDay(date)));
 function pickAct(act, room, pkg) {
   if (act === "askpkg") { journal.pick.ask = journal.pick.ask === room ? null : room; return renderJournalDay(); }
   if (act === "pkg") {
@@ -2122,7 +2164,7 @@ function pickAct(act, room, pkg) {
   if (act === "plus1") {
     if (toMin(sel.time) + (h + 1) * 60 > J_CLOSE || h >= 12) return pickWarn("Праздник выходит за часы работы 10:00–22:00");
     sel.rh[room] = h + 1;
-    if ([0, 6].includes(parseISO(sel.date).getDay())) journal.pick.note = `Продление комнаты ${room} на час в выходной день. Требуется согласование с Татьяной`;
+    if (isWeekendDay(sel.date)) journal.pick.note = `Продление комнаты ${room} на час в выходной день. Требуется согласование с Татьяной`;
   }
   if (act === "minus1") sel.rh[room] = Math.max(3, h - 1);
   if (act === "del") { sel.rooms = sel.rooms.filter((r) => r !== room); delete sel.rh[room]; delete sel.pk[room]; if (!sel.rooms.length) journal.pick.sel = null; }
@@ -2394,7 +2436,7 @@ function calcLead(l) {
   const P = state.meta.prices, pk = l.booking_room_packages || {}, rh = l.booking_room_hours || {};
   const rooms = splitMulti(l.booking_room).filter((r) => pk[r]);
   if (!l.booking_date || !rooms.length) return null;
-  const weekend = [0, 6].includes(parseISO(l.booking_date).getDay()), money = (x) => x.toLocaleString("ru-RU") + " ₽";
+  const weekend = isWeekendDay(l.booking_date), money = (x) => x.toLocaleString("ru-RU") + " ₽";
   const lines = [], add = (text, sum) => { lines.push([text, sum]); };
   // пакеты: 6 часов в комнате — два пакета; час сверх — продление
   const cnt = new Map(); let extraHours = 0;

@@ -17,7 +17,7 @@ from html import escape
 
 from sqlalchemy.orm import object_session
 
-from .booking import room_hours, short_gap
+from .booking import is_weekend, room_hours, short_gap
 from .clock import now
 from .models import BOOKED_STATUS, Lead, mixed_package
 from .phones import format_phone
@@ -48,7 +48,7 @@ def snapshot(lead: Lead) -> dict | None:
         return None
     rh = room_hours(lead)
     # продление на час (+5000) в субботу или воскресенье — по согласованию
-    ext = any(h % 3 for h in rh.values()) and lead.booking_date and lead.booking_date.weekday() >= 5
+    ext = any(h % 3 for h in rh.values()) and lead.booking_date and is_weekend(lead.booking_date)
     paid = f"Оплачено ✅ {lead.prepaid_amount:,} ₽".replace(",", " ") if lead.prepaid_amount else "Оплачено ✅"
     snap = {"client": lead.name or "—", "phone": format_phone(lead.phone_norm) or lead.phone or "—",
             "date": _day(lead.booking_date), "time": _time(lead.booking_time, max(rh.values(), default=3)) + (", продление согласовано с Татьяной" if ext else ""),

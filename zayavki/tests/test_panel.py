@@ -1615,3 +1615,26 @@ def test_push_personal_prefs(env, monkeypatch):
                                        "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"})
     c.post(f"/api/leads/{lid}/tg-flush")
     assert sent[-1] == (["dir", "pm1", "pm2"], "Новая бронь")
+
+
+def test_tariff_calendar(env):
+    """Календарь тарифов: праздничный будний день — выходной тариф (сетка выходного, признак в журнале);
+    менять могут разработчик, директор и старший менеджер; смотреть — все."""
+    c = login(env)
+    mid = make_manager(c, "tf1", "Лиана")
+    m = login(env, "tf1", "pass123")
+    wed = "2026-12-09"                                      # среда
+    assert c.get("/api/journal", params={"date": wed}).json()["weekend"] is False
+    assert m.put("/api/tariffs", json={"day": wed, "kind": "weekend"}).status_code == 403
+    r = c.put("/api/tariffs", json={"day": wed, "kind": "weekend"}).json()
+    assert r["days"] == {wed: "weekend"} and r["bookings"] == 0
+    assert m.get("/api/tariffs").json() == {"days": {wed: "weekend"}, "can_edit": False}
+    j = c.get("/api/journal", params={"date": wed}).json()
+    assert j["weekend"] is True and any(x["grid"] for x in j["slots"]["Монако"])
+    assert c.get("/api/meta").json()["tariff_days"] == {wed: "weekend"}
+    assert c.put("/api/tariffs", json={"day": wed, "kind": "weekday"}).json()["days"] == {}        # вернули как обычно — записи нет
+    sat = "2026-12-12"
+    assert c.put("/api/tariffs", json={"day": sat, "kind": "weekday"}).json()["days"] == {sat: "weekday"}
+    assert c.get("/api/journal", params={"date": sat}).json()["weekend"] is False
+    c.post("/api/users", json={"login": "sen1", "password": "pass123", "name": "Старший", "role": "senior"})
+    assert login(env, "sen1", "pass123").put("/api/tariffs", json={"day": wed, "kind": "weekend"}).status_code == 200

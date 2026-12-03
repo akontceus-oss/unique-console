@@ -31,6 +31,21 @@ OPEN, CLOSE = 10 * 60, 22 * 60
 CHAIN_STEP = PARTY + ROOM_GAP           # 4 часа
 CHAIN_OFFSETS = (0, 30, 60)             # цепочки выходного: старт в 10:00, 10:30, 11:00
 WEEKEND = (5, 6)
+# календарь тарифов: дни, у которых тариф не по дню недели ({день: "weekend" | "weekday"}); читается из базы
+TARIFFS: dict[date, str] = {}
+
+
+def is_weekend(day: date) -> bool:
+    """Тариф выходного дня: суббота, воскресенье или день, отмеченный в календаре тарифов (праздник)."""
+    kind = TARIFFS.get(day)
+    return kind == "weekend" if kind else day.weekday() in WEEKEND
+
+
+def load_tariffs(s) -> None:
+    from .models import TariffDay
+    rows = {t.day: t.kind for t in s.scalars(select(TariffDay))}
+    TARIFFS.clear()
+    TARIFFS.update(rows)
 
 
 def parse_hm(v: str) -> int | None:
@@ -159,14 +174,14 @@ def check(bookings: list[Booking], day: date, room: str, start: int, minutes: in
         if b.room != room and abs(b.start - start) < STAGGER:
             red(f"Старт в {hm(start)} слишком близко к старту в {b.room} ({hm(b.start)}): нужно 30 мин разницы")
 
-    if day.weekday() in WEEKEND:
+    if is_weekend(day):
         chains = room_chains(bookings)
         off = _offset(start)
         mine = chains.get(room)
         # комнаты этой же брони (одна компания, один старт) сетку друг другу не занимают
         used = {o: r for r, o in chains.items() if r != room and r not in own_rooms}
         if off is None:
-            yellow(f"Бронь {room}, {day.strftime('%d.%m')}, {hm(start)} — вне сетки выходного дня. В субботу и воскресенье "
+            yellow(f"Бронь {room}, {day.strftime('%d.%m')}, {hm(start)} — вне сетки выходного дня. В выходные и праздничные дни "
                    f"праздники начинаются в 10:00, 10:30 или 11:00 и дальше через 4 часа, иначе в комнате не поместятся 3 праздника")
         elif mine is not None and off != mine and not any("Перерыв" in w["text"] or "занята" in w["text"] for w in warn):
             # про короткий перерыв или занятую комнату уже сказано выше — второй раз не пугаем
@@ -198,7 +213,7 @@ SLOT_TIMES = range(OPEN, CLOSE - PARTY + 1, 30)
 def slots(bookings: list[Booking], day: date, room: str, minutes: int = PARTY) -> list[dict]:
     """Все старты с шагом 30 мин для комнаты: уровень предупреждения, входит ли время в сетку выходного (grid)
     и показывать ли его подсказкой «+ 14:30» в журнале (hint — в любой день)."""
-    weekend = day.weekday() in WEEKEND
+    weekend = is_weekend(day)
     out = []
     for t in range(OPEN, CLOSE - minutes + 1, 30):
         w = check(bookings, day, room, t, minutes)
