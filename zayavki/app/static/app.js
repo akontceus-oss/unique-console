@@ -1874,7 +1874,13 @@ $("#tf-next").onclick = () => { tf.month = new Date(tf.month.getFullYear(), tf.m
 $("#tf-grid").onclick = async (e) => {
   const b = e.target.closest("[data-d]");
   if (!b || b.disabled) return;
-  const kind = document.querySelector("input[name=tf-kind]:checked").value;
+  let kind = document.querySelector("input[name=tf-kind]:checked").value;
+  // повторное нажатие на отмеченный день снимает отметку (день возвращается к обычному тарифу)
+  const cur = isWeekendDay(b.dataset.d) ? "weekend" : "weekday", marked = !!state.meta.tariff_days?.[b.dataset.d];
+  if (cur === kind) {
+    if (!marked) return;                       // и так этот тариф по дню недели — менять нечего
+    kind = kind === "weekend" ? "weekday" : "weekend";
+  }
   try {
     const r = await api("/api/tariffs", { method: "PUT", body: { day: b.dataset.d, kind } });
     state.meta.tariff_days = r.days;
