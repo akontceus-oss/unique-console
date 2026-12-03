@@ -1047,7 +1047,9 @@ def register(app: FastAPI) -> None:
             if r["status"] == BOOKED_STATUS and r.get("prepaid_at"):
                 return in_days(r["prepaid_at"])
             return lo.isoformat() <= (r["status_at"] or r["created_at"]) < hi.isoformat()
-        return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act", "wait", "later") or r["waitlist"] or in_period(r)]}
+        for r in rows:
+            r["in_period"] = in_period(r)      # для «Брони» и «Закрыты»: бронь в выбранном периоде (по дате предоплаты)
+        return {"now": at.isoformat(), "leads": [r for r in rows if r["group"] in ("new", "act", "wait", "later") or r["waitlist"] or r["in_period"]]}
 
     @app.post("/api/leads/{lead_id}/action")
     def lead_action(lead_id: int, body: dict, user: User = Depends(current_user), s: Session = Depends(db)):

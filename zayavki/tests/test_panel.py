@@ -1670,3 +1670,25 @@ def test_room_order_keeps_bookings_and_no_false_message(env, monkeypatch):
     with session_scope() as s:
         tg_booking.sync(s.get(Lead, lid))
     assert sent == []
+
+
+def test_incomplete_booking_hidden_until_next_contact(env):
+    """Незаполненная бронь: задача в «Нужно действие». Назначили следующий контакт — уходит в лист ожидания
+    (и остаётся бронью выбранного периода); пришло время — снова «Нужно действие»."""
+    from app import clock
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79160000601", "name": "Ольга"}).json()["lead"]["id"]
+    r = c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "booking_date": "2026-12-20",
+                                           "booking_time": "14:00", "booking_room": "Монако", "package": "Стандарт"}).json()["lead"]
+    assert r["group"] == "act" and "участники" in r["booking_missing"]
+    def row(day, hm="12:00"):
+        clock.freeze(datetime.fromisoformat(f"{day}T{hm}"))
+        return [x for x in c.get("/api/board", params={"date_from": "2026-11-01", "date_to": "2026-11-30"}).json()["leads"] if x["id"] == lid][0]
+    x = row("2026-11-05")
+    assert x["group"] == "act" and x["in_period"]                      # и задача, и бронь ноября (оплачена 05.11)
+    c.patch(f"/api/leads/{lid}", json={"next_contact_at": "2026-11-10T12:00"})
+    x = row("2026-11-06")
+    assert x["group"] == "closed" and x["waitlist"] and x["in_period"] and x["booking_missing"]
+    assert row("2026-11-10", "12:30")["group"] == "act"
+    dec = [x for x in c.get("/api/board", params={"date_from": "2026-12-01", "date_to": "2026-12-31"}).json()["leads"] if x["id"] == lid][0]
+    assert dec["group"] == "act" and dec["in_period"] is False         # в декабре — только задача, в «Брони» декабря её нет
