@@ -223,6 +223,28 @@ def sync(lead: Lead) -> None:
         lead.booking_sent = json.dumps(snap, ensure_ascii=False)
 
 
+def refresh_room_order(s) -> None:
+    """Один раз после смены порядка комнат: у броней на несколько комнат в сохранённом тексте сообщения
+    комнаты шли в старом порядке («Сингапур (6 ч) + Барселона (3 ч)»). Комнаты те же — обновляем только запись,
+    чтобы следующая правка такой брони не прислала ложное «Бронь изменена»."""
+    from sqlalchemy import select
+    from .models import Setting
+    if s.get(Setting, "room_order_v2"):
+        return
+    names = lambda text: sorted(x.split(" (")[0].strip() for x in (text or "").split("+"))
+    for lead in s.scalars(select(Lead).where(Lead.status == BOOKED_STATUS)):
+        snap = snapshot(lead)
+        for col in ("booking_sent", "push_sent"):
+            raw = getattr(lead, col)
+            if not raw or not snap:
+                continue
+            old = json.loads(raw)
+            if old and old.get("room") != snap["room"] and names(old.get("room")) == names(snap["room"]):
+                old["room"] = snap["room"]
+                setattr(lead, col, json.dumps(old, ensure_ascii=False))
+    s.add(Setting(key="room_order_v2", value="1"))
+
+
 def mark_existing(s) -> None:
     """Брони, сделанные до включения оповещений, считаем уже отправленными (иначе любая правка
     старой брони прислала бы её в чат). У них колонка пустая (NULL) только один раз — после обновления."""
