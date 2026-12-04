@@ -282,7 +282,8 @@ class DemoBuilder:
     # Заявки, которые администратор вписал в панель руками: меток нет, источник — тег «Как узнали».
     PANEL_TAGS = [("Знакомые", "Были на чужом празднике", 0.35, 0.55), ("Поиск и карты", "2ГИС", 0.25, 0.35),
                   ("Реклама", "Реклама на Ozon", 0.12, 0.25), ("Реклама", "Яндекс Директ", 0.15, 0.3),
-                  ("Сайт и соцсети", "Instagram", 0.12, 0.3), ("Уже знают нас", "Приходили раньше", 0.12, 0.6)]
+                  ("Сайт и соцсети", "Instagram", 0.12, 0.3), ("Уже знают нас", "Приходили раньше", 0.12, 0.6),
+                  ("Поиск и карты", "Google", 0.08, 0.35), ("Реклама", "Комсомольская правда", 0.04, 0.4), ("Реклама", "Time Out", 0.04, 0.4)]
 
     def _panel_leads(self, d: date, k: float):
         rng = self.panel_rng
@@ -467,6 +468,10 @@ class DemoBuilder:
         plan = [("organic", "yandex", "", 62, 1.45), ("organic", "google", "", 34, 0.78), ("organic", "", "", 3, 1.0),
                 ("social", "", "instagram", 14, 1.35), ("social", "", "vkontakte", 4, 0.9), ("direct", "", "", 40, 1.05),
                 ("referral", "", "", 9, 1.0), ("messenger", "", "", 6, 1.2), ("internal", "", "", 5, 1.0)]
+        # детальный источник Метрики — для плиток «Источники» (ссылки с сайтов и Карты)
+        details = {("organic", "yandex", ""): "Яндекс", ("organic", "google", ""): "Google", ("social", "", "instagram"): "Instagram",
+                   ("social", "", "vkontakte"): "ВКонтакте"}
+        referrals = [("2gis.ru", 0.35), ("Яндекс.Карты", 0.3), ("ozon.ru", 0.12), ("kp.ru", 0.08), ("timeout.ru", 0.07), ("", 0.08)]
         d = self.start
         while d <= self.end:
             t = (d - self.start).days / span
@@ -478,8 +483,19 @@ class DemoBuilder:
                     landing = int(visits * rng.uniform(0.12, 0.2)) if src in ("ad", "organic") else 0
                     for site, v in (("happy-birthday-msk.ru", visits - landing), ("vnukovo-crazydrift.ru", landing)):
                         if v:
-                            self.s.add(TrafficStat(date=d, source=src, engine=eng, network=net, visits=v, site=site,
-                                                   bounces=int(v * rng.uniform(0.15, 0.35)), goal_reaches=_poisson(rng, v * 0.012)))
+                            row = TrafficStat(date=d, source=src, engine=eng, network=net, visits=v, site=site,
+                                              bounces=int(v * rng.uniform(0.15, 0.35)), goal_reaches=_poisson(rng, v * 0.012),
+                                              detail=details.get((src, eng, net), ""))
+                            if src != "referral":
+                                self.s.add(row)
+                                continue
+                            left = v  # ссылки раскладываем по сайтам; округление уходит в «прочие»
+                            for name, share in referrals:
+                                part = left if not name else int(round(v * share))
+                                left -= part if name else 0
+                                if part > 0:
+                                    self.s.add(TrafficStat(date=d, source=src, visits=part, site=site, detail=name,
+                                                           bounces=int(part * 0.25), goal_reaches=0))
             d += timedelta(days=1)
 
     # ---------------------------------------------------------- build ---

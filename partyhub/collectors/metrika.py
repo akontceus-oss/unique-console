@@ -45,7 +45,11 @@ TRAFFIC_DIMENSIONS = [
     "ym:s:lastsignTrafficSource",
     "ym:s:lastsignSearchEngineRoot",
     "ym:s:lastsignSocialNetwork",
+    # для плиток «Источники»: сайт или рекламная система («2gis.ru», «Яндекс: Директ») и метка визита
+    "ym:s:lastsignSourceEngine",
+    "ym:s:UTMSource",
 ]
+TRAFFIC_DIMENSIONS_BASIC = TRAFFIC_DIMENSIONS[:4]  # если Метрика не приняла детальный запрос
 # При первом сборе источников трафика берём год истории: на дашборде сразу есть с чем сравнивать,
 # а связь погоды с заходами считается по всем сезонам.
 TRAFFIC_BACKFILL_DAYS = 365
@@ -206,7 +210,8 @@ class MetrikaCollector(Collector):
         (например, happy-birthday-msk.ru и лендинг на Тильде). Цель «заявка» есть только у первого счётчика.
         """
         goal = get_settings().metrika_goal_id.strip()
-        cursor_key = f"metrika:traffic_backfill:{self.client.counter_id}"[:100]
+        # «2» — после 04.12.2026 год истории собирается заново: появились детальный источник и метка
+        cursor_key = f"metrika:traffic_backfill2:{self.client.counter_id}"[:100]
         cursor = session.get(SyncCursor, cursor_key)
         if cursor is None:
             date_from = min(date_from, date_to - timedelta(days=TRAFFIC_BACKFILL_DAYS - 1))
@@ -215,7 +220,10 @@ class MetrikaCollector(Collector):
         for i, cid in enumerate(self.client.counter_ids):
             metrics = ["ym:s:visits", "ym:s:bounceRate"] + ([f"ym:s:goal{goal}reaches"] if goal and i == 0 else [])
             try:
-                rows = self.client.stat(date_from, date_to, TRAFFIC_DIMENSIONS, metrics, ids=cid)
+                try:
+                    rows = self.client.stat(date_from, date_to, TRAFFIC_DIMENSIONS, metrics, ids=cid)
+                except httpx.HTTPStatusError:
+                    rows = self.client.stat(date_from, date_to, TRAFFIC_DIMENSIONS_BASIC, metrics, ids=cid)
             except Exception as e:
                 if i == 0:
                     raise
@@ -228,12 +236,16 @@ class MetrikaCollector(Collector):
         for site, rows in fetched:
             for r in rows:
                 keys = r.get("keys") or r["dims"]
-                d, src, engine, network = [str(x or "") for x in keys]
+                d, src, engine, network = [str(x or "") for x in keys[:4]]
+                # детальный источник и метку берём названием, а не машинным id
+                names = [str(x or "") for x in r["dims"][4:6]] + ["", ""]
+                detail, utm = names[0], names[1]
                 m = r["metrics"]
                 visits = int(_num(m[0]))
                 session.add(TrafficStat(date=date.fromisoformat(d[:10]), source=src[:64], engine=engine[:128], network=network[:128],
                                         visits=visits, bounces=int(round(visits * _num(m[1]) / 100)),
-                                        goal_reaches=int(_num(m[2])) if len(m) > 2 else 0, site=site[:128]))
+                                        goal_reaches=int(_num(m[2])) if len(m) > 2 else 0, site=site[:128],
+                                        detail=detail[:255], utm_source=utm[:255]))
                 n += 1
         if cursor is None:
             session.add(SyncCursor(key=cursor_key, value=date_from.isoformat()))

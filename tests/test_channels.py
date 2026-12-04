@@ -207,3 +207,61 @@ def test_metrika_check(session, monkeypatch):
     assert C.FRIENDS not in rows
     sm = res["summary"]
     assert sm["leads_online"] == 13 and sm["metrika_goals"] == 17 and sm["with_client_id"] == 5
+
+
+def test_tile_detail_splits_search_and_other_ads():
+    """Плитки дашборда: поиск — на Яндекс и Google, из «Другой рекламы» — Комсомольская правда и Time Out."""
+    assert C.detail([T("yandex", "cpc")], C.DIRECT) == "direct"
+    assert C.detail([], C.MAPS) == "maps" and C.detail([], C.OZON) == "ozon" and C.detail([], C.VK) == "vk"
+    assert C.detail([T(system="callibri", extra={"callibri_channel": "Поиск Google"})], C.SEARCH) == "search_google"
+    assert C.detail([T("yandex", "organic")], C.SEARCH) == "search_yandex"
+    assert C.detail([T(system="zayavki", extra={"tag": "Гугл", "tag_group": "Интернет"})], C.SEARCH) == "search_google"
+    assert C.detail([T(system="zayavki", extra={"tag": "Интернет"})], C.SEARCH) == C.SEARCH_UNKNOWN
+    assert C.detail([T(system="zayavki", extra={"tag": "Комсомольская правда", "tag_group": "Реклама"})], C.OTHER_ADS) == "kp"
+    assert C.detail([T("timeout", "")], C.OTHER_ADS) == "timeout"
+    assert C.detail([T("biglion", "")], C.OTHER_ADS) == ""
+    assert C.detail([], C.FRIENDS) == ""
+
+
+def test_traffic_tile():
+    assert C.traffic_tile("organic", "yandex", "", "Яндекс") == "search_yandex"
+    assert C.traffic_tile("organic", "google") == "search_google"
+    assert C.traffic_tile("organic", "yandex", "", "Яндекс: Картинки") == "search_yandex"
+    assert C.traffic_tile("organic", "yandex", "", "Яндекс.Карты") == "maps"
+    assert C.traffic_tile("ad", "", "", "Яндекс: Директ", "yandex") == "direct"
+    assert C.traffic_tile("referral", "", "", "2gis.ru") == "gis"
+    assert C.traffic_tile("referral", "", "", "www.kp.ru") == "kp"
+    assert C.traffic_tile("referral", "", "", "timeout.ru") == "timeout"
+    assert C.traffic_tile("referral", "", "", "ozon.ru") == "ozon"
+    assert C.traffic_tile("social", "", "vkontakte", "ВКонтакте") == "vk"
+    assert C.traffic_tile("social", "", "instagram") == "instagram"
+    assert C.traffic_tile("ad", "", "", "", "kp") == "kp"
+    assert C.traffic_tile("direct", "", "", "") is None
+
+
+def test_source_tiles(session):
+    from partyhub.models import AdStat, TrafficStat
+
+    d = date(2026, 11, 10)
+    for src, eng, net, det, utm, v in [("organic", "yandex", "", "Яндекс", "", 100), ("organic", "google", "", "Google", "", 40),
+                                       ("referral", "", "", "2gis.ru", "", 7), ("ad", "", "", "Яндекс: Директ", "yandex", 55),
+                                       ("internal", "", "", "", "", 999)]:
+        session.add(TrafficStat(date=d, source=src, engine=eng, network=net, detail=det, utm_source=utm, visits=v, site="a.ru"))
+    lead = dict(first_touch_at=datetime(2026, 11, 10, 12), last_touch_at=datetime(2026, 11, 10, 12), channel="call", source_label="SEO")
+    session.add(Lead(phone="+7916", status="prepaid", source_channel=C.SEARCH, source_detail="search_google", **lead))
+    session.add(Lead(phone="+7917", status="new", source_channel=C.SEARCH, source_detail="search_google", **lead))
+    session.add(Lead(phone="+7918", status="prepaid", source_channel=C.SEARCH, source_detail=C.SEARCH_UNKNOWN, **lead))
+    session.add(Lead(phone="+7919", status="prepaid", source_channel=C.OTHER_ADS, source_detail="kp", **lead))
+    session.flush()
+    t = {r["key"]: r for r in M.source_tiles(session, d, d)}
+    assert [k for k, _ in C.TILES] == list(t)[:len(C.TILES)]
+    assert t["search_yandex"]["visits"] == 100 and t["search_yandex"]["bookings"] == 0
+    assert t["search_google"]["visits"] == 40 and t["search_google"]["leads"] == 2 and t["search_google"]["bookings"] == 1
+    assert t["gis"]["visits"] == 7 and t["timeout"]["visits"] == 0
+    assert t["direct"]["visits"] == 55 and t["direct"]["visits_from"] == "metrika"
+    assert t["kp"]["bookings"] == 1 and t[C.SEARCH_UNKNOWN]["bookings"] == 1
+    # Директ подключён — переходы берутся его кликами
+    session.add(AdStat(date=d, campaign_id=1, campaign_name="c", network="SEARCH", placement="", clicks=61, cost=100))
+    session.flush()
+    t = {r["key"]: r for r in M.source_tiles(session, d, d)}
+    assert t["direct"]["visits"] == 61 and t["direct"]["visits_from"] == "direct"

@@ -138,6 +138,98 @@ def classify(touches, tag: str | None = None) -> tuple[str, str]:
     return (OTHER, METHOD_UTM) if unknown_utm else (NONE, "")
 
 
+# ------------------------------------------------------------ плитки «Источники» на дашборде ---
+# Андрей 04.12.2026: у каждого источника — своя плитка: переходы на сайт мелко, брони крупно зелёным.
+# Поиск делится на Яндекс и Google, из «Другой рекламы» выделены Комсомольская правда и Time Out.
+TILES = [
+    ("direct", "Яндекс Директ"),
+    ("search_yandex", "Яндекс Поиск"),
+    ("search_google", "Google Поиск"),
+    ("maps", "Яндекс Карты"),
+    ("instagram", "Instagram"),
+    ("timeout", "Time Out"),
+    ("gis", "2ГИС"),
+    ("vk", "ВКонтакте"),
+    ("kp", "Комсомольская правда"),
+    ("ozon", "Ozon"),
+]
+TILE_NAMES = dict(TILES)
+SEARCH_UNKNOWN = "search"  # из поиска, но система не известна
+
+_BY_CHANNEL = {DIRECT: "direct", MAPS: "maps", INSTAGRAM: "instagram", GIS: "gis", VK: "vk", OZON: "ozon"}
+_TILE_WORDS: list[tuple[str, tuple[str, ...]]] = [
+    ("kp", ("комсомольск", "kp.ru", " kp ", " кп ")),
+    ("timeout", ("time out", "timeout", "time_out", "тайм аут", "таймаут", "тайм-аут")),
+    ("search_google", ("google", "гугл")),
+    ("search_yandex", ("яндекс", "yandex", " ya ")),
+]
+
+
+def tile_from_text(text: str | None) -> str | None:
+    """«Поиск Google», «utm_source=kp», «Комсомолка · реклама» → ключ плитки (только поиск, КП и Time Out)."""
+    t = " " + re.sub(r"[\s_]+", " ", (text or "").lower().replace("ё", "е")) + " "
+    for key, words in _TILE_WORDS:
+        if any(w in t for w in words):
+            return key
+    return None
+
+
+def detail(touches, channel: str, tag: str | None = None) -> str:
+    """Плитка дашборда для заявки с источником channel: ключ из TILES, SEARCH_UNKNOWN или ''.
+
+    Директ, Карты, Instagram, 2ГИС, ВКонтакте и Ozon берутся прямо из источника. Для «Поиска» ищем
+    название системы, для «Другой рекламы» — Комсомольскую правду и Time Out: в канале колтрекинга,
+    UTM-метке и теге панели.
+    """
+    if channel in _BY_CHANNEL:
+        return _BY_CHANNEL[channel]
+    if channel not in (SEARCH, OTHER_ADS, OTHER):
+        return ""
+    texts = [callibri_channel(t.extra) for t in touches if t.system == "callibri"]
+    texts += [t.utm_source for t in touches]
+    texts += [tag] if tag else []
+    for t in touches:
+        if t.system == "zayavki":
+            extra = t.extra or {}
+            texts += [extra.get("tag"), extra.get("tag_group")]
+    found = [k for k in (tile_from_text(x) for x in texts) if k]
+    if channel == SEARCH:
+        return next((k for k in found if k.startswith("search_")), SEARCH_UNKNOWN)
+    return next((k for k in found if k in ("kp", "timeout")), "")
+
+
+def traffic_tile(source: str, engine: str = "", network: str = "", detail_: str = "", utm_source: str = "") -> str | None:
+    """Строка посещаемости Метрики → ключ плитки или None.
+
+    source — тип источника (organic, ad, social, referral…), engine — поисковая система, network — соцсеть,
+    detail_ — «детальный источник» Метрики («Яндекс: Директ», «2gis.ru», «kp.ru»), utm_source — метка визита.
+    """
+    src = (source or "").lower()
+    low = " ".join((engine or "", network or "", detail_ or "")).lower().replace("ё", "е")
+    utm = (utm_source or "").strip().lower()
+    for key, words in (("kp", ("kp.ru", "комсомольск")), ("timeout", ("timeout.ru", "time out", "timeout")),
+                       ("ozon", ("ozon",)), ("gis", ("2gis", "2гис")),
+                       ("maps", ("карты", "maps")),
+                       ("instagram", ("instagram", "инстаграм")),
+                       ("vk", ("vkontakte", "вконтакте", "vk.com", "vk.ru"))):
+        if any(w in low for w in words):
+            return key
+    if utm:
+        by_utm = {"kp": "kp", "kp.ru": "kp", "timeout": "timeout", "time_out": "timeout", "ozon": "ozon", "ozon_ads": "ozon",
+                  "2gis": "gis", "dgis": "gis", "instagram": "instagram", "ig": "instagram", "vk": "vk", "vkontakte": "vk",
+                  "yandex_maps": "maps", "ymaps": "maps"}
+        if utm in by_utm:
+            return by_utm[utm]
+    if src == "organic" or "поисков" in src:
+        if "yandex" in low or "яндекс" in low:
+            return "search_yandex"
+        return "search_google" if "google" in low else None
+    if src == "ad" or "реклам" in src:
+        if "директ" in low or "direct" in low or utm in _YANDEX:
+            return "direct"
+    return None
+
+
 def split_tag(value: str | None) -> tuple[str, str]:
     """«Знакомые · Друзья, подруга» → ('Друзья, подруга', 'Знакомые'): название канала важнее группы."""
     value = (value or "").strip()

@@ -401,6 +401,78 @@ def channels(session: Session, d1: date, d2: date) -> list[dict]:
     return rows
 
 
+def source_tiles(session: Session, d1: date, d2: date) -> list[dict]:
+    """Плитки «Источники» на дашборде: переходы на сайт с ресурса и брони — по каждому источнику отдельно.
+
+    Переходы — визиты Метрики по всем счётчикам (без переходов внутри сайта); у Директа — клики из самого
+    Директа, если он подключён. Брони — заявки периода со статусом брони (как в «Заявки и брони по источникам»),
+    плитка заявки — Lead.source_detail. Строки идут в порядке channels.TILES, пустые тоже: плитка видна всегда.
+    """
+    from .channels import SEARCH_UNKNOWN, TILES, traffic_tile
+
+    days = (d2 - d1).days + 1
+    p2 = d1 - timedelta(days=1)
+    p1 = p2 - timedelta(days=days - 1)
+
+    visits: dict[str, int] = {}
+    prev_visits: dict[str, int] = {}
+    has_cur = has_prev = False
+    rows = session.execute(select(TrafficStat.date, TrafficStat.source, TrafficStat.engine, TrafficStat.network,
+                                  TrafficStat.detail, TrafficStat.utm_source, TrafficStat.visits)
+                           .where(TrafficStat.date.between(p1, d2))).all()
+    for d, src, eng, net, det, utm, v in rows:
+        cur = d >= d1
+        if cur:
+            has_cur = True
+        else:
+            has_prev = True
+        if (src or "").lower() in ("internal", "внутренние переходы"):
+            continue
+        key = traffic_tile(src, eng, net, det, utm)
+        if key:
+            box = visits if cur else prev_visits
+            box[key] = box.get(key, 0) + int(v or 0)
+
+    clicks = session.execute(select(func.sum(AdStat.clicks)).where(AdStat.date.between(d1, d2))).scalar() or 0
+    prev_clicks = session.execute(select(func.sum(AdStat.clicks)).where(AdStat.date.between(p1, p2))).scalar() or 0
+    direct_from = "direct" if clicks else "metrika"
+    if clicks:
+        visits["direct"] = int(clicks)
+        prev_visits["direct"] = int(prev_clicks)
+
+    leads = _leads(session, d1, d2)
+    prev_leads = _leads(session, p1, p2)
+
+    def count(df: pd.DataFrame) -> tuple[dict, dict]:
+        if df.empty or "source_detail" not in df:
+            return {}, {}
+        real = df[~df["is_spam"]]
+        det = real["source_detail"].fillna("")
+        return det.value_counts().to_dict(), det[real["is_booked"]].value_counts().to_dict()
+
+    n_leads, n_booked = count(leads)
+    _, p_booked = count(prev_leads)
+    out = []
+    for key, name in TILES:
+        v = visits.get(key, 0) if has_cur or (key == "direct" and clicks) else None
+        pv = prev_visits.get(key, 0) if has_prev or (key == "direct" and prev_clicks) else None
+        out.append({
+            "key": key,
+            "name": name,
+            "visits": v,
+            "visits_previous": pv,
+            "visits_change": _div((v or 0) - pv, pv) if isinstance(v, int) and pv else None,
+            "visits_from": direct_from if key == "direct" else "metrika",
+            "leads": int(n_leads.get(key, 0)),
+            "bookings": int(n_booked.get(key, 0)),
+            "bookings_previous": int(p_booked.get(key, 0)),
+        })
+    out.append({"key": SEARCH_UNKNOWN, "name": "Поиск, система не известна", "visits": None, "visits_previous": None,
+                "visits_change": None, "visits_from": "", "leads": int(n_leads.get(SEARCH_UNKNOWN, 0)),
+                "bookings": int(n_booked.get(SEARCH_UNKNOWN, 0)), "bookings_previous": int(p_booked.get(SEARCH_UNKNOWN, 0))})
+    return out
+
+
 # ------------------------------------------------------------ сверка с Метрикой ---
 ONLINE_CHANNELS = ("call", "form", "chat", "site_form")  # заявки, которые прошли через сайт или колтрекинг
 

@@ -148,17 +148,21 @@ def test_metrika_collects_traffic_sources(session, monkeypatch):
 
     def handler(request):
         dims = request.url.params["dimensions"]
-        if "lastsignTrafficSource" not in dims or "lastsignSourceEngine" in dims:  # не «Дашборд»
+        if "lastsignTrafficSource" not in dims or "UTMMedium" in dims:  # не «Дашборд»
             return httpx.Response(200, json={"total_rows": 0, "data": []})
         seen["metrics"] = request.url.params["metrics"]
         seen.setdefault("date1", []).append(request.url.params["date1"])
         day = {"name": "2026-10-20"}
+        assert dims.endswith("ym:s:lastsignSourceEngine,ym:s:UTMSource")
         return httpx.Response(200, json={"total_rows": 3, "data": [
-            {"dimensions": [day, {"id": "organic", "name": "Переходы из поисковых систем"}, {"id": "yandex", "name": "Яндекс"}, {"name": None}],
+            {"dimensions": [day, {"id": "organic", "name": "Переходы из поисковых систем"}, {"id": "yandex", "name": "Яндекс"}, {"name": None},
+                            {"id": "yandex", "name": "Яндекс"}, {"name": None}],
              "metrics": [120, 20.0, 4]},
-            {"dimensions": [day, {"id": "organic", "name": "Переходы из поисковых систем"}, {"id": "google", "name": "Google"}, {"name": None}],
+            {"dimensions": [day, {"id": "organic", "name": "Переходы из поисковых систем"}, {"id": "google", "name": "Google"}, {"name": None},
+                            {"id": "google", "name": "Google"}, {"name": None}],
              "metrics": [50, 30.0, 1]},
-            {"dimensions": [day, {"id": "social", "name": "Переходы из социальных сетей"}, {"name": None}, {"id": "instagram", "name": "Instagram"}],
+            {"dimensions": [day, {"id": "social", "name": "Переходы из социальных сетей"}, {"name": None}, {"id": "instagram", "name": "Instagram"},
+                            {"id": "instagram", "name": "Instagram"}, {"name": "instagram"}],
              "metrics": [30, 50.0, 0]},
         ]})
 
@@ -167,6 +171,8 @@ def test_metrika_collects_traffic_sources(session, monkeypatch):
     assert seen["metrics"] == "ym:s:visits,ym:s:bounceRate,ym:s:goal11reaches"
     rows = {(t.source, t.engine, t.network): (t.visits, t.bounces, t.goal_reaches) for t in session.query(TrafficStat)}
     assert rows == {("organic", "yandex", ""): (120, 24, 4), ("organic", "google", ""): (50, 15, 1), ("social", "", "instagram"): (30, 15, 0)}
+    ig = session.query(TrafficStat).filter_by(network="instagram").one()
+    assert (ig.detail, ig.utm_source) == ("Instagram", "instagram")  # детальный источник — названием
     # первый сбор берёт год истории, следующие — только свой период
     MetrikaCollector(client).collect(session, date(2026, 10, 20), date(2026, 10, 20))
     assert seen["date1"] == ["2025-10-21", "2026-10-20"]  # первый сбор — год истории

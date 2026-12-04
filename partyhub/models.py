@@ -131,6 +131,10 @@ class TrafficStat(Base):
     goal_reaches: Mapped[int] = mapped_column(Integer, default=0)  # основная цель «заявка»
     # сайт (домен счётчика) — чтобы на дашборде показать посещаемость каждого сайта; пусто у строк до 01.12.2026
     site: Mapped[str] = mapped_column(String(128), default="", server_default="")
+    # «детальный источник» Метрики («Яндекс: Директ», «2gis.ru», «kp.ru») и utm_source визита —
+    # для плиток «Источники» на дашборде; пусто у строк до 04.12.2026
+    detail: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    utm_source: Mapped[str] = mapped_column(String(255), default="", server_default="")
 
 
 class MetrikaSourceStat(Base):
@@ -222,6 +226,8 @@ class Lead(Base):
     # utm | call (колтрекинг) | tag (тег администратора в панели заявок) | "" (не определён)
     source_channel: Mapped[str] = mapped_column(String(40), default="")
     source_method: Mapped[str] = mapped_column(String(8), default="")
+    # плитка дашборда «Источники»: search_yandex / search_google / kp / timeout … (channels.detail)
+    source_detail: Mapped[str] = mapped_column(String(20), default="", server_default="")
     utm_source: Mapped[str] = mapped_column(String(255), default="")
     utm_medium: Mapped[str] = mapped_column(String(255), default="")
     utm_campaign: Mapped[str] = mapped_column(String(255), default="")
