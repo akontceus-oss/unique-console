@@ -574,6 +574,32 @@ def test_booking_telegram_one_live_message(env, monkeypatch):
     assert sent[-1][0] is None and sent[-1][2] is True                             # отмена: старое зачёркнуто
 
 
+def test_booking_telegram_old_booking_without_message_is_silent(env, monkeypatch):
+    """Старая бронь без сообщения в чате: поменяли шоу или пакет — молчим; перенесли — пишем."""
+    from app import tg_booking
+    from app.db import session_scope
+    from app.models import Lead
+    sent = []
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "send", lambda lead_id, text, old_id=None, old_text=None, cancel=False: sent.append((text, old_id, cancel)))
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79153777779", "name": "Наталья"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "package": "Премиум", "booking_date": "2026-12-05",
+                                       "booking_time": "11:00", "booking_room": "Сингапур"})
+    c.post(f"/api/leads/{lid}/tg-flush")
+    assert len(sent) == 1                                                          # сообщение ушло, но id не запомнен — как у старой брони
+    c.patch(f"/api/leads/{lid}", json={"booking_show": "Выберут на месте"})
+    c.post(f"/api/leads/{lid}/tg-flush")
+    assert len(sent) == 1                                                          # шоу — молчим
+    with session_scope() as s:
+        assert "Выберут на месте" in s.get(Lead, lid).booking_sent                 # запись обновилась
+    c.patch(f"/api/leads/{lid}", json={"booking_time": "15:00"})
+    c.post(f"/api/leads/{lid}/tg-flush")
+    assert len(sent) == 2 and "изменена" in sent[-1][0] and "(было: 11:00–14:00)" in sent[-1][0]
+    assert "Шоу: Выберут на месте" in sent[-1][0] and "<b>Шоу" not in sent[-1][0]  # шоу уже учтено, выделен только перенос
+
+
 def test_booking_telegram_post_edits_in_place(env, monkeypatch):
     """Бронь изменили — прежнее сообщение исправляется на месте, новое не шлём; не вышло исправить — шлём новое;
     отмена — прежнее зачёркивается."""
