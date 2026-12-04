@@ -255,6 +255,26 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-wdbars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #6a6a72; }
 .ph-wdbars i { width: 14px; border-radius: 8px; background: #f6c3a3; display: block; }
 .ph-wdbars i.ph-hot { background: #ee7a3b; }
+/* Плитки «Источники» (04.12.2026): переходы мелко | брони крупно зелёным */
+.ph-src { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: 12px; }
+.ph-src > div { background: var(--color-bg-subtle); border-radius: 18px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
+.ph-src-name { font-size: 14px; font-weight: 500; color: var(--color-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-src-nums { display: flex; align-items: flex-end; gap: 12px; }
+.ph-src-nums > span { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.ph-src-nums small { font-size: 11px; color: var(--color-fg-muted); line-height: 1.2; }
+.ph-src-v { font-size: 18px; font-weight: 400; color: var(--color-fg-muted); line-height: 1.1; }
+.ph-src-bar { width: 1px; align-self: stretch; background: var(--color-fg-muted); opacity: .35; }
+.ph-src-b { font-size: 30px; font-weight: 700; color: #1f7a4d; line-height: 1; }
+.ph-src-b.ph-zero { color: #9bbfab; }
+.ph-src-foot { font-size: 11px; color: var(--color-fg-muted); }
+@media (max-width: 520px) {
+  .ph-src { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ph-src > div { padding: 12px; border-radius: 16px; gap: 6px; }
+  .ph-src-nums { gap: 8px; }
+  .ph-src-v { font-size: 15px; }
+  .ph-src-b { font-size: 24px; }
+  .ph-src-name { font-size: 13px; }
+}
 </style>
 
 <div class="ph">
@@ -308,6 +328,13 @@ body { -webkit-font-smoothing: antialiased; }
     </div>
 
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
+
+    <div class="ph-card ph-block" id="card-src">
+      <h2>Источники: переходы и брони</h2>
+      <p class="ph-sub" id="src-sub">Слева — переходы на сайт с ресурса (Яндекс Метрика, у Директа — клики), справа зелёным — брони из заявок за период</p>
+      <div class="ph-src" id="dash-src"></div>
+      <p class="ph-note" id="src-note" hidden></p>
+    </div>
 
     <div class="ph-grid" id="dash-mix" style="align-items:start">
       <div class="ph-card" style="display:flex;flex-direction:column;gap:12px">
@@ -2233,6 +2260,44 @@ dash.calc('journal_counts', {
     }
   }
 
+  function dashSources() {
+    const box = document.getElementById('dash-src');
+    const note = document.getElementById('src-note');
+    box.replaceChildren();
+    note.hidden = true;
+    const st = state('source_tiles');
+    if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(box); return; }
+    const rows = rowsOf('source_tiles');
+    for (const r of rows.filter((x) => x.key !== 'search')) {
+      const c = el('div');
+      c.title = r.name + ': заявок ' + int(r.leads) + ', броней ' + int(r.bookings) +
+        (isNum(num(r.bookings_previous)) ? ' (прошлый период — ' + int(r.bookings_previous) + ')' : '');
+      c.append(el('div', 'ph-src-name', r.name));
+      const nums = el('div', 'ph-src-nums');
+      const v = el('span');
+      const hasV = isNum(num(r.visits));
+      v.append(el('b', 'ph-src-v', hasV ? int(r.visits) : '—'),
+        el('small', '', hasV ? (r.visits_from === 'direct' ? plural(num(r.visits), ['клик', 'клика', 'кликов']) : plural(num(r.visits), ['переход', 'перехода', 'переходов'])) : 'нет данных'));
+      const b = el('span');
+      const nb = num(r.bookings) || 0;
+      b.append(el('b', 'ph-src-b' + (nb ? '' : ' ph-zero'), int(nb)), el('small', '', plural(nb, ['бронь', 'брони', 'броней'])));
+      nums.append(v, el('i', 'ph-src-bar'), b);
+      c.append(nums);
+      const foot = el('div', 'ph-src-foot');
+      const parts = ['заявок ' + int(r.leads)];
+      if (num(r.leads) && nb) parts.push('конверсия ' + Math.round(100 * nb / num(r.leads)) + '%');
+      foot.textContent = parts.join(' · ');
+      c.append(foot);
+      box.append(c);
+    }
+    const unk = rows.find((x) => x.key === 'search');
+    if (unk && (num(unk.leads) || num(unk.bookings))) {
+      note.hidden = false;
+      note.textContent = 'Ещё из поиска без указания системы (Яндекс или Google не понять по колтрекингу, метке и тегу): заявок ' +
+        int(unk.leads) + ', броней ' + int(unk.bookings) + '.';
+    }
+  }
+
   function drawDashboard() {
     const st = state('dash_kpi');
     if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(document.getElementById('dash-news')); return; }
@@ -2250,6 +2315,7 @@ dash.calc('journal_counts', {
       ['bookings_all', 'Брони'], ['cpb', 'Цена брони из Директа'], ['cost', 'Расход на Директ']]) {
       if (K[m]) kp.append(dashTile(K[m], label));
     }
+    dashSources();
     dashDonut();
     dashWeekdays();
     dashSites(pd);

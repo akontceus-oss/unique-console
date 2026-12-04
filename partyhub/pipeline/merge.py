@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from ..config import load_rules
 from ..models import CrmRecord, Lead, Touch
-from .channels import classify
+from .channels import classify, detail
 from .normalize import parse_campaign_id, parse_utm_content, source_label
 
 STATUS_PRIORITY = {"done": 6, "prepaid": 5, "booked": 4, "in_progress": 3, "new": 2, "lost": 1, "spam": 0}
@@ -154,6 +154,7 @@ def rebuild_leads(session: Session) -> int:
         )
         _apply_attribution(lead, attr.utm_source, attr.utm_medium, attr.utm_campaign, attr.utm_content, attr.utm_term)
         lead.source_channel, lead.source_method = classify(group)
+        lead.source_detail = detail(group, lead.source_channel)
         calls = [t for t in group if t.source == "call"]
         lead.missed_call = bool(calls) and not any(t.answered for t in calls) and all(t.source == "call" for t in group)
         session.add(lead)
@@ -223,7 +224,9 @@ def rebuild_leads(session: Session) -> int:
             amount=0,
         )
         _apply_attribution(lead, first.utm_source, "", first.utm_campaign, first.utm_content, "")
-        lead.source_channel, lead.source_method = classify([_CrmTouch(r) for r in records])
+        crm_touches = [_CrmTouch(r) for r in records]
+        lead.source_channel, lead.source_method = classify(crm_touches)
+        lead.source_detail = detail(crm_touches, lead.source_channel)
         _apply_crm(lead, _pick_crm(records), records)
         session.add(lead)
 

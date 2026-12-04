@@ -149,6 +149,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "daily": sm["daily"],
         "sources": sources,
         "dash_kpi": dashboard_kpi(session, d1, d2, sm, tr, sources),
+        "source_tiles": M.source_tiles(session, d1, d2),
         "traffic_sources": tr["sources"],
         "traffic_daily": tr["daily"],
         "traffic_weekly": tr["weekly"],
