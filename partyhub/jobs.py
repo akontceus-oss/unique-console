@@ -130,6 +130,23 @@ def leads_sync() -> dict:
     return result
 
 
+# Сбор «за сегодня» в течение дня: Метрика и Директ отдают сегодняшние данные с задержкой в минуты.
+LIVE_SOURCES = ("metrika", "direct")
+
+
+def live_sync(name: str) -> dict:
+    """Сегодняшние визиты Метрики или статистика Директа — для режима «Сегодня» на дашборде.
+
+    Не подключённый источник пропускается без записи в журнал сборщиков (иначе запись каждые 10 минут).
+    Вчерашний день добирает утренний сбор: он пересобирает последние 3 дня.
+    """
+    cls = COLLECTORS[name]
+    if not cls().configured():
+        return {"collector": name, "status": "off"}
+    today = today_local()
+    return collect(date_from=today, date_to=today, only=[name])[0]
+
+
 def daily(day: date | None = None) -> dict:
     """Утренний цикл: сбор → склейка заявок → оценка правок → правила → инструменты Директа → офлайн-конверсии.
 
@@ -185,9 +202,11 @@ def _ran_today(name: str) -> bool:
 
     start = datetime.combine(today_local(), datetime.min.time())
     with session_scope() as s:
-        if name == "daily":  # Директ собирается только утренним циклом (при пустом токене — запись «skipped»)
+        if name == "daily":  # утренний цикл узнаём по сбору Директа до вчера (при пустом токене — «skipped»);
+            # сбор «за сегодня» в течение дня (date_to = сегодня) утренним не считается
             return s.scalar(select(CollectorRun.id).where(CollectorRun.started_at >= start,
-                                                         CollectorRun.collector == "direct").limit(1)) is not None
+                                                         CollectorRun.collector == "direct",
+                                                         CollectorRun.date_to < today_local()).limit(1)) is not None
         return s.scalar(select(ReportLog.id).where(ReportLog.sent_at >= start).limit(1)) is not None
 
 
@@ -204,7 +223,9 @@ def _run(name: str) -> None:
 
     who = current_slug() or "—"
     try:
-        res = {"daily": daily, "report": report, "leads": leads_sync}[name]()
+        jobs = {"daily": daily, "report": report, "leads": leads_sync}
+        jobs.update({f"live:{n}": (lambda n=n: live_sync(n)) for n in LIVE_SOURCES})
+        res = jobs[name]()
         print(f"{_stamp()} [{who}] {name}: {res}", flush=True)
     except Exception as e:  # планировщик не должен падать из-за одной ошибки
         print(f"{_stamp()} [{who}] {name} упал: {type(e).__name__}: {e}", flush=True)
@@ -245,6 +266,11 @@ def _tick(slug: str | None, last_leads: dict) -> None:  # last_leads: и вре�
     if every and (slug not in last_leads or now - last_leads[slug] >= every):
         last_leads[slug] = now
         _run("leads")
+    for src, minutes in (("metrika", s.live_metrika_minutes), ("direct", s.live_direct_minutes)):
+        key = (slug, "live:" + src)
+        if minutes > 0 and (key not in last_leads or now - last_leads[key] >= timedelta(minutes=minutes)):
+            last_leads[key] = now
+            _run("live:" + src)
 
 
 def scheduler_loop(poll_seconds: int = 30) -> None:

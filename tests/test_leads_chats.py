@@ -208,3 +208,17 @@ def test_frequent_leads_sync_does_not_count_as_morning_run(session, fixed_now, m
     res = jobs.leads_sync()
     assert [c["collector"] for c in res["collect"]] == list(jobs.FAST_SOURCES) and res["sheet"] is None
     assert jobs._ran_today("daily") is False  # иначе утренний цикл, пропущенный ночью, не догнался бы
+
+
+def test_live_sync_skips_unconfigured_and_is_not_morning_run(session, fixed_now, monkeypatch):
+    """Сбор «за сегодня»: без токена — ни записи в журнал; со сбором за сегодня утренний цикл не считается сделанным."""
+    import partyhub.jobs as jobs
+    from partyhub.db import session_scope
+    from partyhub.models import CollectorRun
+
+    assert jobs.live_sync("metrika") == {"collector": "metrika", "status": "off"}
+    with session_scope() as s:
+        assert s.query(CollectorRun).count() == 0
+        today = jobs.today_local()
+        s.add(CollectorRun(started_at=jobs.now_local(), collector="direct", date_from=today, date_to=today, status="ok", rows=1))
+    assert jobs._ran_today("daily") is False

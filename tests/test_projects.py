@@ -155,7 +155,9 @@ def test_scheduler_tick_runs_each_project_once_per_day(monkeypatch, fixed_now):
             finally:
                 reset_current(token)
     # 07:00: утренний сбор (06:00) пора, отчёт (09:00) ещё нет; заявки — раз в 10 минут
-    assert sorted(ran) == [("proj-a", "daily"), ("proj-a", "leads"), ("proj-b", "daily"), ("proj-b", "leads")]
+    # плюс сбор «за сегодня»: Метрика раз в 10 минут, Директ раз в 30 — тоже по разу на проект
+    assert sorted(ran) == sorted([(p, n) for p in ("proj-a", "proj-b")
+                                  for n in ("daily", "leads", "live:metrika", "live:direct")])
 
 
 def test_metrika_and_topvisor_pickers(client, monkeypatch):
