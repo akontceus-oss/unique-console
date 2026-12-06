@@ -88,6 +88,7 @@ async function boot() {
     $("#f-status").before(row);
     row.append($("#q-box"), $("#f-status"), $("#f-quick"), $(".period-box"));
   }
+  if (["owner", "director"].includes(state.me.role)) $('#tabs [data-tab="leads"]').after($('#tabs [data-tab="team"]'));
   $$(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   $$(".owner-only").forEach((el) => el.classList.toggle("hidden", !isOwner()));
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", state.me.role !== "owner"));
@@ -2531,17 +2532,16 @@ async function renderTeam() {
   const bar = (v, color) => `<div class="t-bar"><i style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${color}"></i></div>`;
   const prevOf = (id) => prev.managers.find((x) => x.id === id) || {};
   const rows = cur.managers.filter((m) => m.leads || m.active);
-  const rub = (x) => (x || 0).toLocaleString("ru-RU") + " ₽";
   // сигнал руководителю: оплаченную бронь перенесли или сняли после дня оплаты (или пытались)
   const alarm = moves.length ? `
     <div class="t-alarm"><h3>⚠️ Переносы оплаченных броней ${MONTH_IN[mo - 1]}: ${moves.length}</h3>
       <p class="muted small">День оплаты определяет, в каком месяце бронь засчитана. Менеджеры и администраторы прошедший день оплаты менять не могут.</p>
       <ul>${moves.map((x) => `<li><a href="#" data-open-lead="${x.lead_id}">№${x.lead_id} ${esc(x.name)}</a> · ${esc(x.what)}
         <span class="muted small">— ${esc(x.who)}, ${new Date(x.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${x.manager ? ", менеджер " + esc(x.manager) : ""}</span></li>`).join("")}</ul></div>` : "";
-  $("#team").innerHTML = alarm + `
+  $("#team").innerHTML = `
     <h3 class="t-sec">Брони</h3>
     <div class="t-kpis t-book">
-      ${kpi(`Оформлено броней ${monIn}`, t.sold, `<small>на любые даты · предоплаты ${rub(t.sold_sum)}</small>${delta(t.sold, pt.sold, "")}`)}
+      ${kpi(`Оформлено броней ${monIn}`, t.sold, `<small>на любые даты</small>${delta(t.sold, pt.sold, "")}`)}
       ${kpi(`Праздников ${monIn}`, t.party, `<small>оплаченные брони с датой ${monIn}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${delta(t.party, pt.party, "")}`)}
     </div>
     <h3 class="t-sec">Заявки, поступившие ${monIn}</h3>
@@ -2560,7 +2560,7 @@ async function renderTeam() {
         <header><i style="background:${esc(m.color)}"></i><h3>${esc(m.name)}</h3><span class="muted small">${m.leads} заяв.</span></header>
         <div class="t-hero"><b>${pctTxt(m.conversion)}</b><span>конверсия в бронь${delta(m.conversion, p.conversion)}</span></div>
         <div class="t-funnel"><div><b>${m.leads}</b><span>заявок</span></div><div><b>${m.qualified}</b><span>квалиф.</span></div><div><b>${m.booked}</b><span>стали бронью</span></div></div>
-        <div class="t-funnel t-funnel-b"><div><b>${m.sold}</b><span>оформил броней</span></div><div><b>${rub(m.sold_sum)}</b><span>предоплаты</span></div><div><b>${m.party}${m.hold ? `<i> +${m.hold}</i>` : ""}</b><span>праздников ${monIn}</span></div></div>
+        <div class="t-funnel t-funnel-b"><div><b>${m.sold}</b><span>оформил броней</span></div><div><b>${m.party}${m.hold ? `<i> +${m.hold}</i>` : ""}</b><span>праздников ${monIn}</span></div></div>
         <dl>
           <dt>Скорость обработки</dt><dd>${minTxt(m.speed_median_min)}${delta(m.speed_median_min, p.speed_median_min, " мин", true)}</dd>
           <dd class="t-sub">${m.processed} из ${m.leads} обработаны · ${pctTxt(m.fast_share)} за первый час</dd>
@@ -2574,6 +2574,7 @@ async function renderTeam() {
       <section class="t-card"><h3>По источникам</h3>${cur.sources.length ? `<table class="t-tab"><tr><th></th><th>Заявок</th><th>Стали бронью</th></tr>${cur.sources.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.leads}</td><td>${x.booked}</td></tr>`).join("")}</table>` : '<p class="muted">Заявок нет</p>'}</section>
       <section class="t-card"><h3>Причины отказа</h3>${cur.refusals.length ? `<table class="t-tab">${cur.refusals.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("")}</table>` : '<p class="muted">Отказов нет</p>'}</section>
     </div>
+    ${alarm}
     <details class="t-rules"><summary>Как считается</summary>
       <p><b>Оформлено броней</b> — брони, предоплату по которым внесли в этом месяце, на праздник в любом месяце. <b>Праздников в месяце</b> — оплаченные брони с датой праздника в этом месяце, когда бы их ни оформили; «+N» — ещё держат время без предоплаты.</p>
       <p><b>Квалифицированная заявка</b> — все, кроме статусов: ${cur.rules.unqualified.map(esc).join(", ")}.</p>
