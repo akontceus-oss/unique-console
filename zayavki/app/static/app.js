@@ -164,7 +164,10 @@ $("#f-range").onclick = (e) => {
   rng.start = null; rng.hover = null;
   renderRange();
   pop.classList.remove("hidden");
+  // телефон: календарь по ширине экрана, прямо под кнопкой (кнопка узкая — привязка к ней уводила его вправо)
+  pop.style.top = innerWidth <= 760 ? Math.round($("#f-range").getBoundingClientRect().bottom + 8) + "px" : "";
 };
+addEventListener("scroll", () => { if (innerWidth <= 760) $("#f-range-pop")?.classList.add("hidden"); }, { passive: true });
 $("#f-range-pop").addEventListener("click", (e) => {
   e.stopPropagation();
   const mb = e.target.closest("[data-m]");
