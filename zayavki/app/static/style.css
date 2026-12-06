@@ -1800,7 +1800,7 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
     background: transparent !important; color: #111114 !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: -.2px; justify-content: center; }
   #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico .ch-ico { display: none !important; }
   #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico .ch-txt { display: inline !important; font-style: normal; }
-  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico input:checked + span { background: #111114 !important; color: #fff !important; box-shadow: none !important; outline: 0 !important; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico input:checked + span { background: #d8cff1 !important; color: #111114 !important; font-weight: 600 !important; box-shadow: none !important; outline: 0 !important; }  /* как выбранный статус (Андрей, 06.12.2026) */
 
   /* экскурсия — отдельный островок под «Следующим контактом» */
   #l-body .card-exc { background: var(--panel); border-radius: 18px; padding: 10px 12px; margin: 12px 0; }
@@ -1829,3 +1829,33 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #f-range.on svg { display: none; }
 }
 @media (min-width: 761px) { .board.with-closed { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, .7fr) minmax(0, .95fr); } .board.with-two { grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(2, minmax(0, .7fr)) minmax(0, .95fr); } }
+
+/* плюс — значком, ровно по центру круга; на компьютере — «+ Новая заявка» */
+#btn-new .bn-plus { display: inline-flex; align-items: center; justify-content: center; line-height: 0; margin: 0 6px 0 0 !important; font-size: 0 !important; }
+#btn-new .bn-plus svg { width: 16px; height: 16px; }
+@media (max-width: 760px) {
+  #btn-new { display: inline-flex !important; align-items: center; justify-content: center; }
+  #btn-new .bn-plus { margin: 0 !important; }
+  #btn-new .bn-plus svg { width: 22px; height: 22px; }
+  /* банкетным менеджерам плюс на телефоне не нужен (Андрей, 06.12.2026) */
+  body.role-manager #btn-new, body.role-senior #btn-new { display: none !important; }
+  /* второй ряд: поиск · статусы · «Сегодня | Месяц» · календарь — без переноса; раскрытый поиск сдвигает остальное вправо */
+  #tab-leads .filters > .f-row2 { flex: 1 1 100% !important; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; min-width: 0; }
+  .f-row2 > .q-box { order: 0; flex: 0 0 40px; width: 40px; }
+  .f-row2 > .q-box.open { flex: 0 0 190px; width: 190px; }
+  #tab-leads .toolbar { grid-template-columns: minmax(0, 1fr); }      /* ряд не распирает страницу вбок */
+  .f-row2 > #f-status { flex: 1 1 0; min-width: 88px; width: auto !important; padding-left: 12px !important; padding-right: 24px !important; background-position: right 8px center !important; }
+  .f-row2 > #f-quick { flex: 0 0 auto !important; width: auto !important; }
+  .f-row2 > #f-quick button { flex: none; padding: 0 7px !important; font-size: 13px; }
+  .f-row2 > .period-box { flex: 0 0 auto !important; width: auto !important; }
+  .f-row2 #f-range:not(.on) { width: 40px !important; }
+  .q-box { background: #fff; }
+}
+@media (max-width: 760px) {
+  /* «5 000 ₽» и статусы — одним потоком: кнопка той же высоты, за ней с небольшим отступом голубь, «инфо отправлена»… */
+  #l-body .status-bar > .st-sep:first-of-type { display: none !important; }
+  #l-body .status-bar > .st-sep:first-of-type + .seg-wrap,
+  #l-body .status-bar > .st-sep:first-of-type + .seg-wrap > .seg { display: contents !important; }
+  #l-body .pb-mob { height: 34px; min-width: 0; padding: 0 14px; font-size: 15px; border-width: 1.5px; margin-right: 6px; }
+  #l-body .pb-mob svg { width: 16px; height: 16px; }
+}
