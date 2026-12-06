@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> None:
     c = sub.add_parser("collect", help="забрать данные из источников")
     c.add_argument("--from", dest="date_from")
     c.add_argument("--to", dest="date_to")
-    c.add_argument("--only", help="direct,metrika,callibri,bitrix24,bitrix_chat,topvisor")
+    c.add_argument("--only", help="direct,metrika,metrika_logs,callibri,bitrix24,bitrix_chat,topvisor")
 
     sub.add_parser("rebuild-leads", help="пересобрать заявки из обращений и CRM")
 

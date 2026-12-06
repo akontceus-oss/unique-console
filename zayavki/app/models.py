@@ -361,6 +361,9 @@ class Lead(Base):
     bumped_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # Клиент уже обращался раньше (больше суток назад): прошлая заявка
     prev_lead_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # ClientID Метрики (cookie _ym_uid) из форм сайта через пробел: по нему консоль находит все визиты
+    # клиента и строит путь «первое, второе, третье касание». У повторных заявок дописываются новые
+    ym_client_ids: Mapped[str] = mapped_column(String(255), default="")
 
     # когда заявку последний раз меняли (не считая автоматических полей)
     touched_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

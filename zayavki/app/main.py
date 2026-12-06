@@ -392,6 +392,36 @@ def _str(v) -> str:
     return "" if v is None else str(v).strip()
 
 
+# ClientID Метрики в заявке с сайта: свой сайт шлёт ym_client_id, Тильда — строку COOKIES
+# (галочка «Передавать Cookies» в настройках вебхука), в ней _ym_uid и utm-метки.
+CLIENT_ID_KEYS = ("ym_client_id", "client_id", "clientid", "metrika_client_id", "_ym_uid", "ym_uid")
+
+
+def parse_cookies(raw) -> dict:
+    out = {}
+    for part in _str(raw).split(";"):
+        k, _, v = part.strip().partition("=")
+        if k and v:
+            out[k.strip().lower()] = v.strip()
+    return out
+
+
+def client_id_from(data: dict) -> str:
+    """ClientID из полей заявки (ключи уже в нижнем регистре). Только цифры: _ym_uid — число из 10–30 цифр."""
+    cookies = parse_cookies(data.get("cookies"))
+    for k in CLIENT_ID_KEYS:
+        v = _str(data.get(k) or cookies.get(k))
+        if re.fullmatch(r"\d{10,30}", v):
+            return v
+    return ""
+
+
+def add_client_id(lead: Lead, cid: str) -> None:
+    ids = (lead.ym_client_ids or "").split()
+    if cid and cid not in ids:
+        lead.ym_client_ids = " ".join(ids + [cid])[-255:].strip()
+
+
 def _room_hours(v) -> str:
     """{"Монако": 6, "Сингапур": 3} или та же строка JSON → строка JSON только с нашими комнатами, 3–12 часов."""
     if isinstance(v, str):
@@ -756,9 +786,11 @@ def find_recent(s: Session, norm: str, at: datetime) -> Lead | None:
     return None
 
 
-def merge_into(s: Session, lead: Lead, payload: dict, channel: str, at: datetime) -> None:
+def merge_into(s: Session, lead: Lead, payload: dict, channel: str, at: datetime, client_id: str = "") -> None:
     """Повторная заявка клиента: пустые поля дополняем, в комментарий — строка о новой заявке,
-    заявка поднимается наверх у своего менеджера (bumped_at)."""
+    заявка поднимается наверх у своего менеджера (bumped_at). ClientID и метки повторной заявки
+    сохраняются в событии merged: консоль покажет её отдельным касанием в пути клиента."""
+    add_client_id(lead, client_id)
     fields = {k: v for k, v in expand_holiday_dates(payload).items() if k in EDITABLE and k not in ("phone", "manager_id", "status")}
     for k, v in fields.items():
         if k == "admin_comment":
@@ -772,7 +804,9 @@ def merge_into(s: Session, lead: Lead, payload: dict, channel: str, at: datetime
     lead.merged_count = (lead.merged_count or 0) + 1
     lead.bumped_at = at
     s.add(LeadEvent(lead_id=lead.id, field="merged", new=json.dumps({"channel": channel, "form": payload.get("source_text", ""),
-                    "comment": payload.get("admin_comment", "")[:500]}, ensure_ascii=False), at=at))
+                    "comment": payload.get("admin_comment", "")[:500], "ym_client_id": client_id,
+                    **{k: payload.get(k) for k in ("utm_source", "utm_medium", "utm_campaign") if payload.get(k)}},
+                    ensure_ascii=False), at=at))
 
 
 def duplicates(s: Session, norm: str, exclude: int | None = None) -> list[dict]:
@@ -1655,6 +1689,10 @@ def register(app: FastAPI) -> None:
         if raw.get("test") == "test" and len(raw) <= 2:
             return {"ok": True, "test": True}
         data = {k.lower(): v for k, v in raw.items()}
+        for k, v in parse_cookies(data.get("cookies")).items():   # метки из cookies Тильды — если в полях их нет
+            if k.startswith("utm_") and not data.get(k):
+                data[k] = v
+        cid = client_id_from(data)
         phone = data.get("phone") or data.get("телефон") or data.get("tel") or ""
         if not normalize_phone(str(phone)):
             return JSONResponse({"ok": False, "error": "нет телефона"}, status_code=422)
@@ -1685,7 +1723,7 @@ def register(app: FastAPI) -> None:
         if recent:
             from .tg_alerts import processed
             fresh = not recent.new_msg_reacted and not processed(recent)   # заявку ещё не взяли (id сообщения поток бота дождётся сам)
-            merge_into(s, recent, payload, site[:32], at)
+            merge_into(s, recent, payload, site[:32], at, cid)
             if excursion:
                 add_tag(recent, EXCURSION_TAG)
             s.commit()
@@ -1693,6 +1731,7 @@ def register(app: FastAPI) -> None:
             push.lead(recent, repeat=True)
             return {"ok": True, "id": recent.id, "merged": True}
         lead, res = create_lead(s, payload, None, site[:32], at)
+        add_client_id(lead, cid)
         if excursion:
             add_tag(lead, EXCURSION_TAG)
         s.commit()                       # поток бота запишет id сообщения в уже сохранённую заявку
@@ -1721,7 +1760,21 @@ def register(app: FastAPI) -> None:
         if d2:
             q = q.where(Lead.created_at < datetime.combine(d2 + timedelta(days=1), datetime.min.time()))
         out = []
-        for l in s.scalars(q.limit(5000)):
+        leads = list(s.scalars(q.limit(5000)))
+        # повторные заявки с сайта: когда пришли, с каким ClientID и метками — касания в пути клиента
+        merges: dict[int, list[dict]] = {}
+        ids = [l.id for l in leads if l.merged_count]
+        for i in range(0, len(ids), 500):
+            for ev in s.scalars(select(LeadEvent).where(LeadEvent.lead_id.in_(ids[i:i + 500]), LeadEvent.field == "merged")
+                                .order_by(LeadEvent.at)):
+                try:
+                    info = json.loads(ev.new or "{}")
+                except ValueError:
+                    info = {}
+                merges.setdefault(ev.lead_id, []).append(
+                    {"at": ev.at.isoformat(timespec="seconds"), "channel": info.get("channel", ""),
+                     **{k: info[k] for k in ("ym_client_id", "utm_source", "utm_medium", "utm_campaign") if info.get(k)}})
+        for l in leads:
             r = lead_out(l, at)
             row = {k: r[k] for k in ("id", "created_at", "updated_at", "channel", "phone_norm", "name", "source", "utm",
                                      "manager", "status", "refusal_reason", "package", "booking_date",
@@ -1729,6 +1782,8 @@ def register(app: FastAPI) -> None:
             # тег «Как узнали» отдельно группой и каналом: консоль считает по нему источник
             row["source_group"] = l.source.group if l.source else ""
             row["source_name"] = l.source.name if l.source else ""
+            row["ym_client_ids"] = (l.ym_client_ids or "").split()
+            row["merges"] = merges.get(l.id, [])
             out.append(row)
         return {"now": at.isoformat(), "leads": out}
 

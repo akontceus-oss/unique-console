@@ -26,6 +26,7 @@ from .models import (
     DirectSliceStat,
     Lead,
     MetrikaSourceStat,
+    MetrikaVisit,
     ReportLog,
     SearchQuery,
     SeoPosition,
@@ -533,7 +534,7 @@ class DemoBuilder:
 
 def reset(session: Session):
     for model in (Touch, Lead, CrmRecord, Action, SettingsChange, CampaignSnapshot, AdStat, SearchQuery, WebStat, TrafficStat, SeoPosition,
-                  ReportLog, CollectorRun, DirectSliceStat, MetrikaSourceStat):
+                  ReportLog, CollectorRun, DirectSliceStat, MetrikaSourceStat, MetrikaVisit):
         session.execute(delete(model))
     session.flush()
 
@@ -542,6 +543,7 @@ def build_demo(session: Session, end: date, days: int = 90, seed: int = 42):
     reset(session)
     DemoBuilder(session, end, days, seed).build()
     metrika_sources(session, seed)
+    metrika_visits(session, seed)
 
 
 # Как Метрика назвала бы источник заявки консоли: (тип трафика, система)
@@ -570,4 +572,35 @@ def metrika_sources(session: Session, seed: int = 42):
     for lead in leads:  # ClientID есть у большинства заявок с сайта
         if rng.random() < 0.8:
             session.query(Touch).filter(Touch.lead_id == lead.id).update({"ym_client_id": str(10**15 + lead.id)})
+    session.flush()
+
+
+# Визит Метрики для канала заявки: (тип трафика, поисковик, рекламная система, сайт-источник)
+_VISIT_OF = {"Яндекс Директ": ("ad", "", "ya_direct", ""), "Поиск": ("organic", "yandex", "", ""),
+             "Instagram": ("social", "", "", ""), "2ГИС": ("referral", "", "", "2gis.ru"),
+             "Яндекс Карты": ("referral", "", "", "yandex.ru/maps")}
+_EARLIER = [("organic", "yandex", "", ""), ("organic", "google", "", ""), ("ad", "", "ya_direct", ""),
+            ("referral", "", "", "2gis.ru"), ("referral", "", "", "kp.ru"), ("social", "", "", "")]
+
+
+def metrika_visits(session: Session, seed: int = 42):
+    """Визиты Logs API для заявок с ClientID: 1–4 касания до заявки, последнее — канал самой заявки."""
+    rng = random.Random(seed + 3)
+    rows = session.query(Lead, Touch.ym_client_id).join(Touch, Touch.lead_id == Lead.id).filter(Touch.ym_client_id.is_not(None)).all()
+    seen = set()
+    n = 0
+    for lead, cid in rows:
+        if cid in seen:
+            continue
+        seen.add(cid)
+        last = _VISIT_OF.get(lead.source_channel, ("direct", "", "", ""))
+        chain = [rng.choice(_EARLIER) for _ in range(rng.choice([0, 0, 1, 1, 2, 3]))] + [last]
+        at = lead.first_touch_at - timedelta(minutes=rng.randint(2, 15))
+        for i, (src, eng, adv, ref) in enumerate(reversed(chain)):
+            n += 1
+            social = "instagram" if src == "social" else ""
+            session.add(MetrikaVisit(counter_id="1", site="demo.ru", visit_id=f"demo-{n}", client_id=cid, started_at=at,
+                                     traffic_source=src, search_engine=eng, adv_engine=adv, referal_source=ref,
+                                     social_network=social, referer=("https://" + ref) if ref else ""))
+            at -= timedelta(days=rng.randint(1, 12), hours=rng.randint(0, 20))
     session.flush()

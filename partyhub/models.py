@@ -155,6 +155,39 @@ class MetrikaSourceStat(Base):
     goal_reaches: Mapped[int] = mapped_column(Integer, default=0)  # основная цель «заявка» (METRIKA_GOAL_ID)
 
 
+class MetrikaVisit(Base):
+    """Отдельный визит из Logs API Метрики: кто (ClientID), когда и откуда пришёл.
+
+    По ClientID из заявки находятся все визиты клиента до неё — из них строится путь клиента
+    (первое, второе, третье касание, pipeline/journey.py). Источник — самого визита (атрибуция «last»),
+    а не «последний значимый»: прямой заход виден как прямой заход.
+    """
+
+    __tablename__ = "metrika_visits"
+    __table_args__ = (UniqueConstraint("counter_id", "visit_id", name="uq_metrika_visit"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    counter_id: Mapped[str] = mapped_column(String(20), index=True)
+    site: Mapped[str] = mapped_column(String(128), default="")
+    visit_id: Mapped[str] = mapped_column(String(32))
+    client_id: Mapped[str] = mapped_column(String(32), index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, index=True)  # время счётчика (Москва)
+    traffic_source: Mapped[str] = mapped_column(String(32), default="")  # organic | ad | direct | referral | social | internal…
+    search_engine: Mapped[str] = mapped_column(String(64), default="")  # yandex | google…
+    adv_engine: Mapped[str] = mapped_column(String(64), default="")  # ya_direct…
+    referal_source: Mapped[str] = mapped_column(String(255), default="")  # 2gis.ru, kp.ru…
+    social_network: Mapped[str] = mapped_column(String(64), default="")  # instagram, vkontakte…
+    utm_source: Mapped[str] = mapped_column(String(255), default="")
+    utm_medium: Mapped[str] = mapped_column(String(255), default="")
+    utm_campaign: Mapped[str] = mapped_column(String(255), default="")
+    utm_term: Mapped[str] = mapped_column(String(500), default="")
+    direct_campaign_id: Mapped[str] = mapped_column(String(32), default="")
+    referer: Mapped[str] = mapped_column(String(500), default="")
+    start_url: Mapped[str] = mapped_column(String(500), default="")
+    is_new: Mapped[bool] = mapped_column(Boolean, default=False)
+    goals: Mapped[list | None] = mapped_column(JSON, nullable=True)  # id достигнутых целей
+
+
 # ------------------------------------------------------------- Обращения ---
 class Touch(Base):
     """Сырое обращение: звонок, заявка с формы, чат. Из них собираются заявки (Lead)."""

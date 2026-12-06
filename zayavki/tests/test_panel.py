@@ -1817,3 +1817,30 @@ def test_site_repeats_merge_into_one_telegram_message(env, monkeypatch):
     c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33"})
     sends = [k for m, k in calls if m == "sendMessage"]
     assert len(sends) == 2 and "Клиент написал ещё раз" in sends[-1]["text"] and "обращений: 4" in sends[-1]["text"]
+
+
+def test_intake_client_id_for_customer_journey(env):
+    """ClientID Метрики из формы сайта и из COOKIES Тильды копится в заявке; повторная заявка — отдельное касание в выгрузке."""
+    c = login(env)
+    olga = make_manager(c, "olga_cid", "Ольга")
+    c.put("/api/shifts", json={"day": "2026-11-05", "manager_id": olga})
+    anon = TestClient(env)
+    clock.freeze(datetime(2026, 11, 5, 10, 0))
+    r = anon.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"},
+                  json={"phone": "+79200100777", "ym_client_id": "1733000000123456789", "utm_source": "yandex"}).json()
+    lid = r["id"]
+    clock.freeze(datetime(2026, 11, 5, 18, 30))
+    # Тильда: метки и _ym_uid только в строке COOKIES
+    r2 = anon.post("/api/intake?site=tilda-vnukovo", headers={"x-intake-token": "in-tok"},
+                   data={"Phone": "+7 920 010-07-77",
+                         "COOKIES": "_ym_uid=1699999999000111222; utm_source=2gis; tildauid=1"}).json()
+    assert r2["merged"] and r2["id"] == lid
+    # мусор вместо ClientID не сохраняется
+    anon.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"},
+              json={"phone": "+79200100777", "ym_client_id": "undefined"})
+    exp = anon.get("/api/export/leads", headers={"x-export-token": "out-tok"}).json()["leads"]
+    row = next(x for x in exp if x["id"] == lid)
+    assert row["ym_client_ids"] == ["1733000000123456789", "1699999999000111222"]
+    assert row["merges"][0]["ym_client_id"] == "1699999999000111222" and row["merges"][0]["utm_source"] == "2gis"
+    assert row["merges"][0]["at"].startswith("2026-11-05T18:30") and row["merges"][0]["channel"] == "tilda-vnukovo"
+    assert len(row["merges"]) == 2 and "ym_client_id" not in row["merges"][1]

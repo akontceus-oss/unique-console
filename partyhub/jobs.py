@@ -12,6 +12,7 @@ from .collectors.bitrix_chat import BitrixChatCollector
 from .collectors.callibri import CallibriCollector
 from .collectors.direct import DirectCollector
 from .collectors.metrika import MetrikaCollector, check_offline_goal, refresh_upload_statuses, upload_conversions
+from .collectors.metrika_logs import MetrikaLogsCollector
 from .collectors.topvisor import TopvisorCollector
 from .collectors.weather import WeatherCollector
 from .collectors.yclients import YclientsCollector
@@ -27,6 +28,7 @@ from .rules.engine import run_rules
 COLLECTORS = {
     "direct": DirectCollector,
     "metrika": MetrikaCollector,
+    "metrika_logs": MetrikaLogsCollector,  # визиты по одному — для пути клиента
     "callibri": CallibriCollector,
     "bitrix24": BitrixCollector,
     "bitrix_chat": BitrixChatCollector,
@@ -40,7 +42,7 @@ COLLECTORS = {
 # Топвизор проверяет позиции ночью по своему расписанию: утренний сбор берёт и сегодняшнюю проверку,
 # иначе она попала бы в пульт только через сутки.
 UP_TO_TODAY = {"topvisor", "weather"}
-LOOKBACK = {"direct": 3, "metrika": 3, "callibri": 3, "bitrix24": 45, "bitrix_chat": 3, "topvisor": 3, "yclients": 60,
+LOOKBACK = {"direct": 3, "metrika": 3, "metrika_logs": 3, "callibri": 3, "bitrix24": 45, "bitrix_chat": 3, "topvisor": 3, "yclients": 60,
             "zayavki": 60, "weather": 10}
 
 
