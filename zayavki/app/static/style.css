@@ -1859,3 +1859,11 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #l-body .pb-mob { height: 34px; min-width: 0; padding: 0 14px; font-size: 15px; border-width: 1.5px; margin-right: 6px; }
   #l-body .pb-mob svg { width: 16px; height: 16px; }
 }
+/* сводка: прошлый месяц под цифрой — спокойным серым; «Оформлено» и «Праздников» рядом и на телефоне */
+.t-kpi .t-prev { display: block; margin-top: 4px; color: var(--muted, #86868b); font-size: 12px; }
+.t-prev-i { color: var(--muted, #86868b); font-size: 12px; font-weight: 400; margin-left: 6px; }
+@media (max-width: 760px) {
+  .t-kpis.t-book { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .t-book .t-kpi b { font-size: 28px; }
+}
+.t-funnel.t-funnel-b { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
