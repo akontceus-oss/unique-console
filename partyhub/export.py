@@ -92,7 +92,13 @@ def _business_weather_sets(session: Session, d2: date, sm: dict, sq: dict) -> di
     """«Погода в бизнесе»: оценка, шкалы, брони на 30 дней по неделям и по дням недели."""
     from .pipeline.business_weather import business_weather
 
-    b = business_weather(session, d2 + timedelta(days=1), sm["totals"], sq["regions"])
+    # «Погода» — всегда на сегодня (заявки за неделю — 7 дней по сегодня, брони — 30 дней с завтра), какой бы
+    # период ни выбрали: иначе при периоде «по вчера» неделя сдвигалась на день и расходилась с заявками за месяц.
+    # Если период целиком в прошлом (смотрим историю), погода — на его последний день, как раньше.
+    from .pipeline.normalize import today_local
+
+    today = today_local()
+    b = business_weather(session, (today if d2 >= today - timedelta(days=1) else d2) + timedelta(days=1), sm["totals"], sq["regions"])
     return {"biz_summary": [b["summary"]], "biz_gauges": b["gauges"], "biz_weeks": b["weeks"], "biz_weekdays": b["weekdays"]}
 
 
