@@ -865,12 +865,18 @@ def register(app: FastAPI) -> None:
             user.push_bookings_off = not body["push_bookings"]
         if "push_leads" in body:
             user.push_leads_off = not body["push_leads"]
+        # фото профиля: картинка, уменьшенная в браузере; "" — убрать
+        if "avatar" in body:
+            v = _str(body["avatar"])
+            if v and (not v.startswith("data:image/") or len(v) > 400_000):
+                raise HTTPException(422, "Фото не подходит: нужна картинка до 300 КБ")
+            user.avatar = v or None
         s.flush()
-        return user_out(user)
+        return {**user_out(user), "avatar": user.avatar or ""}
 
     @app.get("/api/me")
     def me(user: User = Depends(current_user)):
-        return user_out(user)
+        return {**user_out(user), "avatar": user.avatar or ""}
 
     @app.post("/api/me/password")
     def change_password(body: dict, response: Response, user: User = Depends(current_user), s: Session = Depends(db)):

@@ -1771,3 +1771,15 @@ def test_mini_package_needs_no_show():
     assert "шоу" in booking_missing(Lead(package="Стандарт", **full), at)
     assert booking_missing(Lead(package="Мини", **full), at) == []
     assert "шоу" in booking_missing(Lead(package="Мини + Стандарт", **full), at)
+
+
+def test_me_avatar(env):
+    """Фото профиля: сохраняется картинкой, чужое — отказ, "" — убрать."""
+    c = login(env)
+    assert c.get("/api/me").json()["avatar"] == ""
+    pic = "data:image/jpeg;base64," + "A" * 1000
+    assert c.patch("/api/me", json={"avatar": pic}).json()["avatar"] == pic
+    assert c.get("/api/me").json()["avatar"] == pic
+    assert c.patch("/api/me", json={"avatar": "javascript:alert(1)"}).status_code == 422
+    assert c.patch("/api/me", json={"avatar": "data:image/png;base64," + "A" * 500_000}).status_code == 422
+    assert c.patch("/api/me", json={"avatar": ""}).json()["avatar"] == ""
