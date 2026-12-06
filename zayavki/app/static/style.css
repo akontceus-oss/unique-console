@@ -1771,3 +1771,10 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .wheel-it.on { font-weight: 700; }
 .wheel-btns { display: flex; justify-content: space-between; gap: 10px; }
 .wheel-btns .btn { height: 44px; padding: 0 18px; }
+/* выбранный период на телефоне: кнопка растягивается под даты, «Сегодня | Месяц» сжимается — текст не вылезает, страница не съезжает */
+@media (max-width: 760px) {
+  #tab-leads .filters > #f-quick { flex: 1 1 0 !important; min-width: 0 !important; }
+  #tab-leads .filters > .period-box:has(#f-range.on) { flex: 0 0 auto !important; }
+  #f-range.on { width: auto !important; padding: 0 14px !important; font-size: 14px; white-space: nowrap; }
+  #f-range.on svg { display: none; }
+}

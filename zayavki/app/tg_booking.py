@@ -116,8 +116,29 @@ def send(lead_id: int, text: str | None, old_id: int | None = None, old_text: st
     threading.Thread(target=_post, args=(lead_id, text, old_id, old_text, cancel), daemon=True).start()
 
 
-def _bg(text: str, lead_id: int | None = None) -> None:
-    """В отдельном потоке: отправить сообщение о новой заявке и запомнить его id — потом на него встанет реакция."""
+_LEAD_LOCK = threading.Lock()   # сообщения о заявках — по очереди: повтор ждёт, пока запишется id первого сообщения
+
+
+def _bg(text: str, lead_id: int | None = None, merged: str | None = None) -> None:
+    """В отдельном потоке: отправить сообщение о новой заявке и запомнить его id — потом на него встанет реакция.
+    merged — повтор пришёл, пока заявку ещё не взяли: не новое сообщение, а исправляем прежнее (одно сообщение,
+    одна реакция; Андрей, 06.12.2026). Не получилось исправить — шлём новое, как раньше."""
+    with _LEAD_LOCK:
+        _bg_locked(text, lead_id, merged)
+
+
+def _bg_locked(text: str, lead_id: int | None, merged: str | None) -> None:
+    if merged and lead_id is not None:
+        try:
+            from .db import session_scope
+            with session_scope() as s:
+                lead = s.get(Lead, lead_id)
+                mid = lead.new_msg_id if lead and not lead.new_msg_reacted else None
+            if mid:
+                _api("editMessageText", message_id=mid, text=merged, parse_mode="HTML", disable_web_page_preview="true")
+                return
+        except Exception as e:
+            log.warning("Telegram: не исправил сообщение о заявке, шлю новое: %s", type(e).__name__)
     try:
         mid = _api("sendMessage", text=text, parse_mode="HTML", disable_web_page_preview="true")["message_id"]
     except Exception as e:                          # Telegram недоступен — не мешаем работе панели
@@ -165,13 +186,19 @@ def manual(lead: Lead, author, employee=None) -> None:
     threading.Thread(target=_bg, args=(manual_text(lead, author, employee), lead.id), daemon=True).start()
 
 
-def site_text(lead: Lead, repeat: bool = False, site: str = "") -> str:
-    """Сообщение о новой заявке с сайта (repeat — тот же клиент написал ещё раз, заявка влилась в прежнюю)."""
+def site_text(lead: Lead, repeat: bool = False, site: str = "", merged: bool = False) -> str:
+    """Сообщение о новой заявке с сайта (repeat — тот же клиент написал ещё раз, заявка влилась в прежнюю;
+    merged — исправленное первое сообщение: заявку ещё не взяли, повторы дописаны в него)."""
     from .models import SITE_LABELS
     from .tg_alerts import mention
     label = escape(SITE_LABELS.get(site or lead.channel, site or lead.channel or "сайт"))
-    head = (f"🔁 <b>Клиент написал ещё раз — {label}</b>\nЗаявка влилась в прежнюю ({escape(lead.status)}), обращений: {(lead.merged_count or 0) + 1}"
-            if repeat else f"🆕 <b>Новая заявка — {label}</b>")
+    n = (lead.merged_count or 0) + 1
+    if merged:
+        head = f"🆕 <b>Новая заявка — {escape(SITE_LABELS.get(lead.channel, lead.channel or 'сайт'))}</b>\n⧉ <b>Объединены {n} одинаковые заявки</b> — последняя: {label}"
+    elif repeat:
+        head = f"🔁 <b>Клиент написал ещё раз — {label}</b>\nЗаявка влилась в прежнюю ({escape(lead.status)}), обращений: {n}"
+    else:
+        head = f"🆕 <b>Новая заявка — {label}</b>"
     rows = [head,
             " · ".join(x for x in (f"№{lead.id}", format_phone(lead.phone_norm) or escape(lead.phone or ""), escape(lead.name or "")) if x),
             f"Менеджер: {mention(lead.manager) if lead.manager else '—'}" + (" · пришла вне смены" if lead.late else "")]
@@ -185,7 +212,7 @@ def site_text(lead: Lead, repeat: bool = False, site: str = "") -> str:
     return "\n".join(rows)
 
 
-def site(lead: Lead, repeat: bool = False, channel: str = "") -> None:
+def site(lead: Lead, repeat: bool = False, channel: str = "", fresh: bool = False) -> None:
     """Новая заявка с сайта (или повтор, влившийся в прежнюю) — сообщение в чат (ползунок «Заявки с сайтов»)."""
     if not os.environ.get("ZAYAVKI_TG_BOT_TOKEN") or not os.environ.get("ZAYAVKI_TG_BOOKING_CHAT"):
         return
@@ -193,7 +220,9 @@ def site(lead: Lead, repeat: bool = False, channel: str = "") -> None:
     s = object_session(lead)
     if s is not None and not setting_on(s, "tg_site"):
         return
-    threading.Thread(target=_bg, args=(site_text(lead, repeat, channel), lead.id), daemon=True).start()
+    # fresh — прежнюю заявку ещё не взяли: повтор дописывается в её сообщение, а не приходит отдельным
+    merged = site_text(lead, repeat, channel, merged=True) if repeat and fresh else None
+    threading.Thread(target=_bg, args=(site_text(lead, repeat, channel), lead.id, merged), daemon=True).start()
 
 
 def sync(lead: Lead) -> None:
