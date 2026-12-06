@@ -87,6 +87,13 @@ PRICES = {
 HOLD_HOURS = 24          # бронь без предоплаты держим сутки, потом время можно отдавать
 
 
+def only_mini(package: str) -> bool:
+    """Бронь только на «Мини» (одна комната или несколько): шоу в пакет не входит — только за доплату,
+    поэтому не обязательно (Андрей, 06.12.2026)."""
+    names = {p.split("×")[0].strip() for p in (package or "").split(" + ") if p.strip()}
+    return names == {"Мини"}
+
+
 def mixed_package(package: str) -> bool:
     """«Медиум + Премиум» — разные пакеты (нужно согласование); «Медиум ×2» — нет."""
     return len({p.split("×")[0].strip() for p in (package or "").split(" + ") if p.strip()}) > 1

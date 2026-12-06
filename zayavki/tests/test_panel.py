@@ -1760,3 +1760,14 @@ def test_next_contact_next_shift(env):
     assert c.patch(f"/api/leads/{lid2}", json={"next_contact_at": "shift"}).json()["lead"]["next_shift_wait"]
     l = c.patch(f"/api/leads/{lid2}", json={"next_contact_at": ""}).json()["lead"]
     assert not l["next_shift_wait"] and l["next_contact_at"] is None
+def test_mini_package_needs_no_show():
+    """В «Мини» шоу не входит: бронь на «Мини» без шоу не просит дозаполнить (Андрей, 06.12.2026)."""
+    from app.flags import booking_missing
+    from app.models import Lead, only_mini
+    assert only_mini("Мини") and only_mini("Мини ×2") and not only_mini("Мини + Стандарт") and not only_mini("Стандарт") and not only_mini("")
+    full = dict(status="бронь оплачена", name="Аня", source_id=1, child_age="7", kids="7", adults="7",
+                booking_date=date(2026, 12, 10), booking_time="11:00", booking_room="Монако")
+    at = datetime(2026, 12, 9, 12, 0)                                              # накануне праздника — шоу уже спрашиваем
+    assert "шоу" in booking_missing(Lead(package="Стандарт", **full), at)
+    assert booking_missing(Lead(package="Мини", **full), at) == []
+    assert "шоу" in booking_missing(Lead(package="Мини + Стандарт", **full), at)
