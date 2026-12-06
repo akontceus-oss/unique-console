@@ -1726,3 +1726,8 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #calendar.calendar .sh { white-space: normal; text-overflow: clip; overflow: visible; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere;
     font-size: 10.5px; line-height: 1.15; padding: 3px 2px; border-radius: 8px; text-align: center; letter-spacing: -.1px; }
 }
+
+/* календарь периода на телефоне — по ширине экрана под кнопкой, не уезжает вправо (Андрей, 06.12.2026) */
+@media (max-width: 760px) {
+  #f-range-pop.range-pop { position: fixed !important; left: 12px !important; right: 12px !important; width: auto !important; max-width: 400px; margin: 0 auto; z-index: 40; }
+}
