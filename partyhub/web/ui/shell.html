@@ -66,22 +66,29 @@ window.PH = {
 (function () {
   const listeners = [];
   const calcs = {};
-  const params = { days: 30 };
+  // период по умолчанию — текущий месяц с 1-го числа по сегодня (переключатель периода — в шапке дашборда)
+  const monthToDate = () => { const t = new Date(); return { days: t.getDate(), end: `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }; };
+  const params = monthToDate();
   let store = {};
   let status = 'loading';
   const cs = getComputedStyle(document.documentElement);
   const colors = ['--series-1', '--series-2', '--series-3', '--series-4', '--series-5', '--series-6', '--series-7', '--series-8'].map((v) => cs.getPropertyValue(v).trim());
   function emit() { for (const fn of listeners) { try { fn(); } catch (e) { console.error(e); } } }
+  let seq = 0;  // быстро переключили период — показываем ответ на последний запрос, а не на тот, что пришёл позже
   async function load() {
+    const my = ++seq;
+    let data = null, st = 'ok';
     try {
-      const r = await fetch('api/datasets?days=' + params.days, { credentials: 'same-origin' });
+      const r = await fetch('api/datasets?days=' + params.days + (params.end ? '&end=' + params.end : ''), { credentials: 'same-origin' });
       if (!r.ok) throw new Error(r.statusText);
-      store = await r.json();
-      status = 'ok';
+      data = await r.json();
     } catch (e) {
       console.error(e);
-      status = 'error';
+      st = 'error';
     }
+    if (my !== seq) return;
+    if (data) store = data;
+    status = st;
     emit();
   }
   window.dash = {
@@ -104,7 +111,7 @@ window.PH = {
     setLink(name) { history.replaceState(null, '', '#' + name); },
     params() { return { ...params }; },
     setParams(p) { Object.assign(params, p); load(); },
-    resetParams() { params.days = 30; load(); },
+    resetParams() { Object.assign(params, monthToDate()); load(); },
     refresh() { load(); },
   };
   let t;
