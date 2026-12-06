@@ -1828,6 +1828,7 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #f-range.on { width: auto !important; padding: 0 14px !important; font-size: 14px; white-space: nowrap; }
   #f-range.on svg { display: none; }
 }
+@media (min-width: 761px) { .board.with-closed { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, .7fr) minmax(0, .95fr); } .board.with-two { grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(2, minmax(0, .7fr)) minmax(0, .95fr); } }
 
 /* плюс — значком, ровно по центру круга; на компьютере — «+ Новая заявка» */
 #btn-new .bn-plus { display: inline-flex; align-items: center; justify-content: center; line-height: 0; margin: 0 6px 0 0 !important; font-size: 0 !important; }

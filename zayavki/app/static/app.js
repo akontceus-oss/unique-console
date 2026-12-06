@@ -1166,6 +1166,7 @@ const BOARD = [["new", "Новые"], ["act", "Нужно действие"], ["
 let showLater = false;       // лист ожидания: заявки с назначенным следующим контактом
 const CLOCK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
 let showClosed = false;
+let lastOpened = "";          // что открыли последним — оно встаёт на место «Броней», рядом с островками
 const boardWas = new Map();   // в какой колонке заявка была при прошлой отрисовке
 const boardFlash = new Map(); // заявка → когда переехала (для «подмигивания»)
 const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1.5"/><path d="M5 8v9.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V8"/><path d="M10 12h4"/></svg>';
@@ -1232,7 +1233,14 @@ function renderBoard() {
   // бронь с назначенным контактом — и в «Брони», и в листе ожидания (добавляем после расчёта «подмигивания»)
   state.leads.forEach((l) => { if (l.waitlist && l.group !== "later") by.later.push(l); });
   laterSort();
-  $("#board").innerHTML = BOARD.filter(([g]) => shown(g)).map(([g, title]) => g === "booked" ? `
+  // островки стоят на месте: открыли «Лист ожидания» или «Закрыты» — колонка открывается на месте «Броней»
+  // (рядом с островками), а «Брони» сдвигаются левее; доска прокручивается так, чтобы островки не уехали (Андрей, 06.12.2026)
+  const opened = [showClosed && "closed", showLater && "later"].filter(Boolean);
+  const split = opened.includes(lastOpened) ? lastOpened : opened[opened.length - 1] || "booked";
+  const order = ["new", "act", "wait", "booked", ...opened.filter((g) => g !== split), ...(split !== "booked" ? [split] : [])];
+  const titles = Object.fromEntries(BOARD), bd = $("#board"), was = bd.querySelector(".b-split");
+  const rel = was ? was.offsetLeft - bd.scrollLeft : null;
+  bd.innerHTML = order.map((g) => [g, titles[g]]).map(([g, title]) => g === split ? `
     <section class="b-col b-${g} b-split">
       <div class="b-split-top"><h3 class="b-split-title">${title}<b>${by[g].length}</b></h3>
         <div class="b-islands">
@@ -1242,6 +1250,8 @@ function renderBoard() {
       <div class="b-split-body">${list(g)}</div>
     </section>` : `
     <section class="b-col b-${g}"><h3>${title}<b>${by[g].length}</b></h3>${list(g)}</section>`).join("");
+  const now$ = bd.querySelector(".b-split");
+  if (rel !== null && now$) bd.scrollLeft = now$.offsetLeft - rel;
 }
 
 // мелкая пометка: заявка сама перешла с прошлой смены
@@ -1302,8 +1312,8 @@ function boardStrip(l) {
 
 $("#board").addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]"), open = e.target.closest("[data-open]"), strip = e.target.closest("[data-strip]"), card = e.target.closest(".b-card");
-  if (e.target.closest("[data-closed]")) { showClosed = !showClosed; return renderBoard(); }
-  if (e.target.closest("[data-later]")) { showLater = !showLater; return renderBoard(); }
+  if (e.target.closest("[data-closed]")) { showClosed = !showClosed; lastOpened = showClosed ? "closed" : showLater ? "later" : ""; return renderBoard(); }
+  if (e.target.closest("[data-later]")) { showLater = !showLater; lastOpened = showLater ? "later" : showClosed ? "closed" : ""; return renderBoard(); }
   // нажали на заявку в любой колонке, кроме «Закрыты», — закрытые снова прячутся
   if ((showClosed || showLater) && (strip || card || open) && !e.target.closest(".b-closed, .b-later")) { showClosed = showLater = false; renderBoard(); }
   if (act) return askAction(state.byId.get(+act.dataset.act));
