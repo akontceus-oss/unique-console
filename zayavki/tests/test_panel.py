@@ -934,8 +934,11 @@ def test_tg_overdue_and_schedule_alerts(env):
     def sched(at):
         with session_scope() as s:
             tg_alerts.check_schedule(s, at, api)
+    c.post("/api/users", json={"login": "dir7", "name": "Татьяна", "role": "director", "password": "pass123"})
+    c.post("/api/users", json={"login": "sen7", "name": "Екатерина", "role": "senior", "password": "pass123"})
     sched(datetime(2026, 11, 29, 11, 0)); assert len(sent) == 2            # раньше 12:00 — нет
     sched(datetime(2026, 11, 29, 12, 5)); assert len(sent) == 3
+    assert "Екатерина" in sent[2]["text"] and "Татьяна" not in sent[2]["text"]   # отмечаем только старшего менеджера
     assert "не полностью" in sent[2]["text"] and "пн 30.11" in sent[2]["text"] and "вт 01.12" in sent[2]["text"]
     sched(datetime(2026, 11, 29, 12, 6)); assert len(sent) == 3            # один раз
     sched(datetime(2026, 11, 28, 12, 5)); assert len(sent) == 3            # не воскресенье
@@ -1135,7 +1138,7 @@ def test_manual_lead_telegram(env, monkeypatch):
     sent = []
     monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
     monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
-    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None, merged=None: sent.append(text))
     monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
     c = login(env)
     olga = make_manager(c, "olga11", "Лиана")
@@ -1242,7 +1245,7 @@ def test_site_repeat_goes_to_telegram(env, monkeypatch):
     sent = []
     monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
     monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
-    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None, merged=None: sent.append(text))
     monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
     c = login(env)
     h = {"x-intake-token": "in-tok"}
@@ -1783,3 +1786,34 @@ def test_me_avatar(env):
     assert c.patch("/api/me", json={"avatar": "javascript:alert(1)"}).status_code == 422
     assert c.patch("/api/me", json={"avatar": "data:image/png;base64," + "A" * 500_000}).status_code == 422
     assert c.patch("/api/me", json={"avatar": ""}).json()["avatar"] == ""
+def test_site_repeats_merge_into_one_telegram_message(env, monkeypatch):
+    """Три одинаковые заявки подряд, первую ещё не взяли — в чате одно сообщение: повторы дописываются в него
+    («Объединены 3 одинаковые заявки»), реакция одна. Взяли заявку — следующий повтор приходит отдельным сообщением."""
+    from datetime import timedelta as _td
+    from app import clock, push, tg_booking
+    calls = []
+    def api(method, **kw):
+        calls.append((method, kw))
+        return {"message_id": 700 + len(calls)}
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "_api", api)
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    monkeypatch.setattr(push, "lead", lambda *a, **k: None)
+    c = login(env)
+    h = {"x-intake-token": "in-tok"}
+    lid = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33", "name": "Мария"}).json()["id"]
+    c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33", "comment": "Экскурсия + 10 минут катания"})
+    c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33"})
+    sends = [k for m, k in calls if m == "sendMessage"]
+    edits = [k for m, k in calls if m == "editMessageText"]
+    assert len(sends) == 1 and len(edits) == 2
+    assert all(e["message_id"] == 701 for e in edits)
+    assert "Объединены 3 одинаковые заявки" in edits[-1]["text"] and "Экскурсия" in edits[-1]["text"]
+    # заявку взяли — следующий повтор отдельным сообщением «Клиент написал ещё раз»
+    clock.freeze(clock.now() + _td(minutes=1))
+    c.post(f"/api/leads/{lid}/take")
+    clock.freeze(clock.now() + _td(minutes=1))
+    c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33"})
+    sends = [k for m, k in calls if m == "sendMessage"]
+    assert len(sends) == 2 and "Клиент написал ещё раз" in sends[-1]["text"] and "обращений: 4" in sends[-1]["text"]

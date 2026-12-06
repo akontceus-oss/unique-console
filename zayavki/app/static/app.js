@@ -163,7 +163,7 @@ function setPeriod(from, to, quick = "") {
   $("#f-from").value = from || "";
   $("#f-to").value = to || "";
   $$("#f-quick [data-q]").forEach((b) => b.classList.toggle("on", b.dataset.q === quick));
-  $("#f-range").innerHTML = CAL_ICON_BIG + (from && !quick ? `${fmtDate(from).slice(0, 5)} – ${fmtDate(to || from).slice(0, 5)}` : "");
+  $("#f-range").innerHTML = CAL_ICON_BIG + (from && !quick ? (to && to !== from ? `${fmtDate(from).slice(0, 5)} – ${fmtDate(to).slice(0, 5)}` : fmtDate(from).slice(0, 5)) : "")  // один день — «02.12»;
   $("#f-range").title = "Выбрать период";
   $("#f-range").classList.toggle("on", !!from && !quick);
   loadLeads();

@@ -1683,11 +1683,13 @@ def register(app: FastAPI) -> None:
         # тот же клиент за последние 24 часа — не новая строка, а дополнение прежней заявки
         recent = find_recent(s, normalize_phone(str(phone)), at)
         if recent:
+            from .tg_alerts import processed
+            fresh = not recent.new_msg_reacted and not processed(recent)   # заявку ещё не взяли (id сообщения поток бота дождётся сам)
             merge_into(s, recent, payload, site[:32], at)
             if excursion:
                 add_tag(recent, EXCURSION_TAG)
             s.commit()
-            tg_booking.site(recent, repeat=True, channel=site[:32])      # повтор тоже виден в Telegram
+            tg_booking.site(recent, repeat=True, channel=site[:32], fresh=fresh)   # повтор: не взяли — дописываем в прежнее сообщение
             push.lead(recent, repeat=True)
             return {"ok": True, "id": recent.id, "merged": True}
         lead, res = create_lead(s, payload, None, site[:32], at)

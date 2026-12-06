@@ -18,7 +18,7 @@ from html import escape
 from sqlalchemy import select
 
 from .clock import now
-from .models import DELETED_STATUS, PROCESSED_REACTION, SCHEDULE_ROLES, Lead, Notice, Shift, User, setting_on
+from .models import DELETED_STATUS, PROCESSED_REACTION, Lead, Notice, Shift, User, setting_on
 from .handover import handover
 from .phones import format_phone
 
@@ -210,7 +210,8 @@ def check_schedule(s, at: datetime, api=_api) -> None:
         return
     week = f"{at.date() + timedelta(days=1):%d.%m}–{at.date() + timedelta(days=7):%d.%m}"
     what = "не проставлено" if len(miss) == 7 else "проставлено не полностью. Нет смен: " + ", ".join(f"{DOW[d.weekday()]} {d:%d.%m}" for d in miss)
-    who = [mention(u) for u in s.scalars(select(User).where(User.role.in_(SCHEDULE_ROLES - {"owner"}), User.active))]
+    # отмечаем только старшего менеджера — расписание ставит она; руководителей не дёргаем (Андрей, 06.12.2026)
+    who = [mention(u) for u in s.scalars(select(User).where(User.role == "senior", User.active))]
     text = f"‼️ <b>Расписание на следующую неделю ({week}) {what}</b>\nСегодня последний день."
     if who:
         text += "\n" + " ".join(who)
