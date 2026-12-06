@@ -81,7 +81,8 @@ def booking_missing(lead: Lead, at: datetime | None = None) -> list[str]:
     if lead.status != BOOKED_STATUS:
         return []
     miss = [t for k, t in BOOKING_REQUIRED if not getattr(lead, k)]
-    if not lead.booking_show and at is not None and lead.booking_date:
+    from .models import only_mini
+    if not lead.booking_show and at is not None and lead.booking_date and not only_mini(lead.package):
         due = show_due_day(lead)
         if due and due <= shift_day(at) <= lead.booking_date:
             miss.append("шоу")

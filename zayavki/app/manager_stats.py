@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .models import (
     BOOKED_STATUS, CLOSED_STATUSES, DELETED_STATUS, PROCESSED_FIELDS, QUALITY_BOOKING_FIELDS, QUALITY_FIELDS,
-    MANAGER_ROLES, UNQUALIFIED_STATUSES, Lead, LeadEvent, User,
+    MANAGER_ROLES, UNQUALIFIED_STATUSES, Lead, LeadEvent, User, only_mini,
 )
 
 FIELD_NAMES = {
@@ -45,6 +45,8 @@ def processed_at(lead: Lead, events: list[LeadEvent]) -> datetime | None:
 
 def quality(lead: Lead) -> tuple[int, int, list[str]]:
     fields = QUALITY_FIELDS + (QUALITY_BOOKING_FIELDS if lead.status == BOOKED_STATUS else ())
+    if only_mini(lead.package):
+        fields = tuple(f for f in fields if f != "booking_show")   # в «Мини» шоу не входит — не требуем
     missing = [f for f in fields if not _filled(f, getattr(lead, f))]
     return len(fields) - len(missing), len(fields), missing
 
