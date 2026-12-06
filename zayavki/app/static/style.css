@@ -1731,3 +1731,11 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 @media (max-width: 760px) {
   #f-range-pop.range-pop { position: fixed !important; left: 12px !important; right: 12px !important; width: auto !important; max-width: 400px; margin: 0 auto; z-index: 40; }
 }
+
+/* выбранный период на телефоне: кнопка растягивается под даты, «Сегодня | Месяц» сжимается — текст не вылезает, страница не съезжает */
+@media (max-width: 760px) {
+  #tab-leads .filters > #f-quick { flex: 1 1 0 !important; min-width: 0 !important; }
+  #tab-leads .filters > .period-box:has(#f-range.on) { flex: 0 0 auto !important; }
+  #f-range.on { width: auto !important; padding: 0 14px !important; font-size: 14px; white-space: nowrap; }
+  #f-range.on svg { display: none; }
+}
