@@ -1732,6 +1732,56 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #f-range-pop.range-pop { position: fixed !important; left: 12px !important; right: 12px !important; width: auto !important; max-width: 400px; margin: 0 auto; z-index: 40; }
 }
 
+/* ===== Шапка: кружок с фото и меню; телефон — одна строка (Андрей, 06.12.2026) ===== */
+#tabs [data-tab="settings"] { display: none !important; }      /* «Настройки» — в меню профиля */
+.me-box { position: relative; flex: none; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; border: 0; padding: 0; display: inline-grid; place-items: center; overflow: hidden;
+  background: #5b4be8; color: #fff; font: 600 16px/1 inherit; font-family: inherit; cursor: pointer; flex: none; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.big { width: 48px; height: 48px; font-size: 20px; cursor: default; }
+.me-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: 260px; padding: 8px; background: var(--panel, #fff);
+  border-radius: 20px; box-shadow: 0 12px 40px rgba(0,0,0,.16); display: grid; gap: 2px; }
+.me-menu.hidden { display: none; }
+.mm-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid #ececE7; margin-bottom: 4px; }
+.mm-head > div { display: grid; gap: 2px; min-width: 0; }
+.mm-item { display: block; width: 100%; text-align: left; padding: 10px 10px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 15px; color: var(--text, #111114); cursor: pointer; }
+.mm-item:hover { background: #f3f3ef; }
+.mm-item.hidden, .mm-mob { display: none; }
+.mm-info { margin: 4px 10px; }
+.mm-info:empty { display: none; }
+.mm-out { border-top: 1px solid #ececE7; border-radius: 0 0 12px 12px; margin-top: 4px; }
+.q-box { display: none; }
+#btn-logout { font-weight: 500; }
+@media (max-width: 760px) {
+  /* одна строка: фото · поиск · плюс · вкладки (прокручиваются). Имя и 🔔 — в меню фото */
+  .top { flex-wrap: nowrap !important; align-items: center; gap: 8px !important; padding: 8px 12px !important; }
+  .top-right { display: contents !important; }
+  #me, #btn-notify { display: none !important; }
+  .me-box { order: -3; }
+  .me-menu { left: 0; right: auto; width: min(280px, calc(100vw - 24px)); }
+  .mm-mob:not(.hidden) { display: block; }
+  .q-box { order: -2; display: block; position: relative; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 999px; background: var(--panel, #fff);
+    transition: flex-basis .2s ease, width .2s ease; overflow: hidden; cursor: text; }
+  .q-box::before { content: ""; position: absolute; left: 11px; top: 11px; width: 18px; height: 18px; pointer-events: none;
+    background: no-repeat center/18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111114' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E"); }
+  .q-box.has::after { content: ""; position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #5b4be8; }
+  .q-box.open { flex-basis: 210px; width: 210px; }
+  .q-box.open.has::after { display: none; }
+  .q-box #f-q { position: absolute; inset: 0; width: 100% !important; height: 40px; border: 0 !important; background: transparent !important; padding: 0 12px 0 38px !important;
+    font-size: 16px; box-shadow: none !important; outline: 0; }
+  .q-box:not(.open) #f-q { color: transparent; caret-color: transparent; }
+  .q-box:not(.open) #f-q::placeholder { color: transparent; }
+  .q-box #f-q::-webkit-search-cancel-button { display: none; }
+  body:not([data-tab="leads"]) .q-box { display: none; }
+  #btn-new { order: -1 !important; width: 40px !important; height: 40px !important; }
+  #tabs { flex: 1 1 auto; min-width: 0; width: auto !important; }
+  /* вторая строка: статусы · «Сегодня | Месяц» · календарь */
+  #tab-leads .filters > #f-status { flex: 0 0 142px !important; min-width: 0; padding-left: 14px !important; padding-right: 28px !important; }
+  #tab-leads .filters > #f-manager { flex: 1 1 100% !important; }          /* у руководителя — отдельной строкой выше */
+  #tab-leads .filters > #f-quick { flex: 1 1 0 !important; min-width: 0 !important; }
+  #f-quick button { font-size: 13.5px; padding: 0 4px; }
+}
+@media (max-width: 760px) { .me-menu #on-shift:not(:empty) { display: block !important; } }
 /* ===== Карточка на телефоне, шаг 2 (Андрей, 06.12.2026) ===== */
 .pb-mob { display: none; }
 @media (max-width: 760px) {

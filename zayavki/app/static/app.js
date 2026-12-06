@@ -76,6 +76,10 @@ async function boot() {
   $("#login").classList.add("hidden");
   $("#app").classList.remove("hidden");
   $("#me").textContent = state.me.name;
+  paintMe();
+  document.body.dataset.tab = $("#tabs .tab.active")?.dataset.tab || "leads";
+  // телефон: поиск переезжает в шапку — кружок со значком рядом с фото
+  if (matchMedia("(max-width: 760px)").matches) $("#q-box").append($("#f-q"));
   $$(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   $$(".owner-only").forEach((el) => el.classList.toggle("hidden", !isOwner()));
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", state.me.role !== "owner"));
@@ -97,6 +101,44 @@ async function boot() {
     loadLeads();
   }, 60000);
 }
+
+// ------------------------------------------------------------ профиль: кружок с фото и меню (Андрей, 06.12.2026)
+function avaHTML(me) {
+  return me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : `<span>${esc((me.name || "?").trim().charAt(0).toUpperCase())}</span>`;
+}
+function paintMe() {
+  const me = state.me;
+  $("#me-btn").innerHTML = $("#mm-ava").innerHTML = avaHTML(me);
+  $("#me-btn").style.background = $("#mm-ava").style.background = me.avatar ? "" : me.color || "#5b4be8";
+  $("#mm-name").textContent = me.name;
+  $("#mm-role").textContent = ROLE_NAMES[me.role] || "";
+  $("#mm-photo-off").classList.toggle("hidden", !me.avatar);
+  $("#mm-photo-txt").textContent = me.avatar ? "Изменить фото" : "Добавить фото";   // телефон — медиатека, компьютер — выбор файла
+}
+$("#me-btn").onclick = (e) => { e.stopPropagation(); $("#me-menu").classList.toggle("hidden"); };
+$("#me-menu").addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("click", () => $("#me-menu").classList.add("hidden"));
+$("#mm-notify").onclick = () => { $("#me-menu").classList.add("hidden"); $("#btn-notify").click(); };
+$("#mm-settings").onclick = () => { $("#me-menu").classList.add("hidden"); $('#tabs [data-tab="settings"]').click(); };
+// фото: квадрат 160×160 из середины картинки, JPEG ~15 КБ
+$("#mm-photo").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const img = await createImageBitmap(f);
+    const side = Math.min(img.width, img.height), c = document.createElement("canvas");
+    c.width = c.height = 160;
+    c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 160, 160);
+    state.me = await api("/api/me", { method: "PATCH", body: { avatar: c.toDataURL("image/jpeg", 0.85) } });
+    paintMe();
+  } catch (err) { toast("Фото не сохранилось: " + err.message); }
+};
+$("#mm-photo-off").onclick = async () => { state.me = await api("/api/me", { method: "PATCH", body: { avatar: "" } }); paintMe(); };
+// поиск в шапке телефона: нажали — раскрылся, нажали мимо — свернулся (введённое не теряется)
+$("#q-box").addEventListener("click", () => { $("#q-box").classList.add("open"); $("#f-q")?.focus(); });
+document.addEventListener("click", (e) => { if (!e.target.closest("#q-box")) $("#q-box").classList.remove("open"); });
+$("#f-q").addEventListener("input", () => $("#q-box").classList.toggle("has", !!$("#f-q").value));
 
 async function loadMeta() {
   state.meta = await api("/api/meta");
@@ -1674,6 +1716,7 @@ function startNotifications() {
 // ------------------------------------------------------------ вкладки
 $$("#tabs .tab").forEach((b) => (b.onclick = () => {
   $$("#tabs .tab").forEach((x) => x.classList.toggle("active", x === b));
+  document.body.dataset.tab = b.dataset.tab;            // поиск в шапке нужен только на «Заявках»
   $$(".tab-body").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
   ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, employees: renderEmployees, settings: renderSettings, tariffs: renderTariffs })[b.dataset.tab]();
 }));

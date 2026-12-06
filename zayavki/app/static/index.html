@@ -39,12 +39,25 @@
       <button data-tab="settings" class="tab staff-only hidden">Настройки</button>
       <button data-tab="team" class="tab">Сводка</button>
     </nav>
+    <!-- поиск в шапке (на телефоне): кружок со значком, по нажатию раскрывается -->
+    <div class="q-box" id="q-box"></div>
     <div class="top-right">
-      <span id="on-shift" class="muted small"></span>
       <button class="btn primary" id="btn-new" title="Новая заявка" aria-label="Новая заявка"><span class="bn-plus">+</span><span class="bn-text">Новая заявка</span></button>
       <button class="btn ghost" id="btn-notify" title="Включить уведомления">🔔</button>
       <span id="me" class="muted small"></span>
-      <button class="btn ghost small" id="btn-logout">Выйти</button>
+      <!-- кружок с фото: меню — имя, фото, уведомления, настройки, кто на смене, «Выйти» -->
+      <div class="me-box" id="me-box">
+        <button type="button" class="avatar" id="me-btn" title="Профиль" aria-label="Профиль"></button>
+        <div class="me-menu hidden" id="me-menu">
+          <div class="mm-head"><span class="avatar big" id="mm-ava"></span><div><b id="mm-name"></b><span class="muted small" id="mm-role"></span></div></div>
+          <label class="mm-item"><span id="mm-photo-txt">Добавить фото</span><input type="file" id="mm-photo" accept="image/*" hidden></label>
+          <button type="button" class="mm-item hidden" id="mm-photo-off">Убрать фото</button>
+          <button type="button" class="mm-item mm-mob" id="mm-notify">🔔 Уведомления на телефон</button>
+          <button type="button" class="mm-item staff-only hidden" id="mm-settings">Настройки</button>
+          <p class="muted small mm-info" id="on-shift"></p>
+          <button type="button" class="mm-item mm-out" id="btn-logout">Выйти</button>
+        </div>
+      </div>
     </div>
   </header>
 
