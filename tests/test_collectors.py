@@ -78,6 +78,30 @@ def test_direct_collector_writes_stats_queries_and_snapshot(session):
     assert snap.data["ExcludedSites"] == ["a.example", "b.example"] and snap.data["DailyBudget"] == 6000
 
 
+def test_direct_collector_merges_duplicate_keys(session):
+    """Площадки, отличающиеся только регистром, и ЕПК без группы («--») не роняют сбор на uq_ad_stat."""
+    ad_tsv = ("Date\tCampaignId\tCampaignName\tAdGroupId\tAdGroupName\tAdNetworkType\tPlacement\tImpressions\tClicks\tCost\n"
+              "2026-10-20\t703\tРСЯ\t31\tГ3\tAD_NETWORK\tYandex.ru\t100\t4\t400\n"
+              "2026-10-20\t703\tРСЯ\t31\tГ3\tAD_NETWORK\tyandex.ru\t50\t1\t100\n"
+              "2026-10-20\t704\tЕПК\t--\t--\tSEARCH\t--\t10\t1\t50\n"
+              "2026-10-20\t704\tЕПК\t--\t--\tSEARCH\t--\t20\t2\t70\n")
+
+    def handler(request):
+        if request.url.path.endswith("/reports"):
+            body = json.loads(request.content)
+            return httpx.Response(200, text=ad_tsv if body["params"]["ReportType"] == "CUSTOM_REPORT"
+                                  and "Placement" in body["params"]["FieldNames"] else "")
+        return httpx.Response(200, json={"result": {"Campaigns": []}})
+
+    client = DirectClient("T", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    DirectCollector(client).collect(session, date(2026, 10, 20), date(2026, 10, 20))
+    session.flush()
+    rsy = session.query(AdStat).filter_by(campaign_id=703).one()
+    assert (rsy.impressions, rsy.clicks, float(rsy.cost)) == (150, 5, 500)
+    epk = session.query(AdStat).filter_by(campaign_id=704).one()
+    assert (epk.impressions, epk.clicks, float(epk.cost)) == (30, 3, 120)
+
+
 def test_snapshot_diff_marks_external_changes(session):
     session.add(CampaignSnapshot(date=date(2026, 10, 19), campaign_id=1, campaign_name="A",
                                  data={"DailyBudget": 5000, "ExcludedSites": ["a.example"], "NegativeKeywords": []}))
