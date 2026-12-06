@@ -1,5 +1,5 @@
 """Подсветка строк: что менеджеру нужно сделать по заявке прямо сейчас."""
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from .config import get_settings
 from .assign import shift_day
@@ -94,6 +94,37 @@ def is_again(lead: Lead) -> bool:
 
 
 EARLY_DAYS = 7      # за сколько дней до «следующего контакта» ищем последнюю смену менеджера
+NEXT_SHIFT = "shift"   # значение «Следующего контакта» с кнопки «Следующая смена»
+CONTACT_HOUR = 10      # заявка выходит из листа ожидания к открытию, в 10:00 дня смены
+
+
+def next_shift_day(lead: Lead) -> date | None:
+    """Первая смена менеджера заявки после дня, когда нажали «Следующая смена». Менеджера нет — следующий день."""
+    if lead.next_shift_from is None:
+        return None
+    if not lead.manager_id:
+        return lead.next_shift_from + timedelta(days=1)
+    from sqlalchemy import func, select
+    from sqlalchemy.orm import object_session
+    from .models import Shift
+    s = object_session(lead)
+    return s.scalar(select(func.min(Shift.day)).where(Shift.manager_id == lead.manager_id, Shift.day > lead.next_shift_from)) if s else None
+
+
+def resolve_next_shift(lead: Lead) -> bool:
+    """Расписание появилось — «Следующая смена» превращается в обычный следующий контакт: день смены, 10:00
+    (Андрей, 06.12.2026). Пока смены нет, заявка лежит в листе ожидания."""
+    day = next_shift_day(lead)
+    if day is None:
+        return False
+    lead.next_contact_at, lead.next_shift_from = datetime.combine(day, time(CONTACT_HOUR)), None
+    return True
+
+
+def resolve_all_next_shift(s) -> None:
+    from sqlalchemy import select
+    for lead in s.scalars(select(Lead).where(Lead.next_shift_from.is_not(None))):
+        resolve_next_shift(lead)
 
 
 def contact_day(lead: Lead) -> date | None:
@@ -119,6 +150,8 @@ def contact_day(lead: Lead) -> date | None:
 
 def in_waitlist(lead: Lead, at: datetime) -> bool:
     """Следующий контакт назначен на потом — заявка в листе ожидания, пока не подойдёт её день."""
+    if lead.next_shift_from is not None:
+        return True                                    # ждёт следующую смену менеджера, расписания ещё нет
     if not lead.next_contact_at or lead.next_contact_at <= at:
         return False
     day, today = contact_day(lead), shift_day(at)

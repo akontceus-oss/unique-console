@@ -638,7 +638,10 @@ textarea[readonly] { background: var(--bg); color: var(--muted); cursor: not-all
   #tabs .tab { flex: none; white-space: nowrap; padding: 7px 12px; }
   .top-right { width: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
   #on-shift { display: none; }
-  #btn-new { order: -1; flex: 1; justify-content: center; height: 40px; }
+  /* «Новая заявка» на телефоне — круглая кнопка с плюсом (Андрей, 06.12.2026) */
+  #btn-new { order: -1; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; justify-content: center; }
+  #btn-new .bn-text { display: none; }
+  #btn-new .bn-plus { font-size: 28px; font-weight: 400; line-height: 1; margin: -3px 0 0; }
   #me { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
   main { padding: 12px 12px 80px; }
 
@@ -1406,6 +1409,7 @@ dialog:focus, dialog:focus-visible, .dlg:focus { outline: none; }
 .dp-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .dp-quick button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; color: var(--text); }
 .dp-quick button:hover { background: var(--day, #f1f1ee); }
+.dp-quick button.on { border-color: var(--brand, #5b4be8); color: var(--brand, #5b4be8); }
 .dates.nc + .dp-foot [data-clear] { display: inline-flex; }
 /* ползунок времени — по часам, с подписями каждого часа */
 .dp-tscale span { width: 0; display: flex; justify-content: center; font-variant-numeric: tabular-nums; }
@@ -1654,3 +1658,15 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 /* в «Брони» незаполненная бронь помечена */
 .b-strip .b-fill { font-style: normal; font-size: 11.5px; font-weight: 600; color: #8a4a12; background: #f7dcc4; border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; }
 .b-strip .b-fill { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; flex: none; vertical-align: 1px; }
+
+/* кнопка «Новая заявка»: на компьютере «+ Новая заявка» */
+#btn-new .bn-plus { margin-right: 6px; }
+@media (max-width: 760px) {
+  #btn-new .bn-plus { margin-right: 0; }
+  /* расписание на телефоне: имя целиком — переносится по слогам на вторую строку (Екате-рина) */
+  #calendar.calendar { gap: 3px; }
+  #calendar.calendar .d { padding: 5px 2px; min-height: 72px; border-radius: 12px; }
+  #calendar.calendar .d .n { padding-left: 3px; }
+  #calendar.calendar .sh { white-space: normal; text-overflow: clip; overflow: visible; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere;
+    font-size: 10.5px; line-height: 1.15; padding: 3px 2px; border-radius: 8px; text-align: center; letter-spacing: -.1px; }
+}
