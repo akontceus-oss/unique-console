@@ -36,7 +36,7 @@ from ..export import datasets
 from ..models import Action, CollectorRun, ReportLog, Touch
 from ..pipeline.merge import rebuild_leads
 from ..pipeline.metrics import period
-from ..pipeline.normalize import normalize_phone, now_local, parse_dt, yesterday
+from ..pipeline.normalize import normalize_phone, now_local, parse_dt, today_local, yesterday
 from ..reports.daily import build_report
 from ..reports.telegram import Telegram
 from ..rules.actions import ActionApplier, ActionError
@@ -390,6 +390,23 @@ def api_datasets(days: int = Query(30, ge=1, le=365), end: date | None = None, u
     data["meta"] = [{"currency": st.currency_symbol, "business": st.business_name, "mode": st.direct_mode,
                      "from": d1.isoformat(), "to": d2.isoformat()}]
     return JSONResponse(data)
+
+
+@app.get("/api/live")
+def api_live(user: str = Depends(auth)) -> JSONResponse:
+    """Режим «Сегодня» на дашборде: плитки источников за сегодня (сравнение — со вчера) и время последнего сбора."""
+    from ..pipeline.metrics import source_tiles
+
+    today = today_local()
+    with session_scope() as s:
+        tiles = source_tiles(s, today, today)
+        runs = {}
+        for name in ("metrika", "direct", "zayavki", "callibri"):
+            r = s.scalar(select(CollectorRun).where(CollectorRun.collector == name, CollectorRun.status == "ok",
+                                                    CollectorRun.date_to >= today)
+                         .order_by(CollectorRun.started_at.desc()).limit(1))
+            runs[name] = r.finished_at.isoformat(timespec="minutes") if r and r.finished_at else None
+    return JSONResponse({"date": today.isoformat(), "source_tiles": tiles, "updated": runs})
 
 
 @app.get("/api/health")

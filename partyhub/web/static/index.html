@@ -384,6 +384,11 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-src-bar { width: 1px; align-self: stretch; background: var(--color-fg-muted); opacity: .35; }
 .ph-src-b { font-size: 30px; font-weight: 700; color: #1f7a4d; line-height: 1; }
 .ph-src-b.ph-zero { color: #9bbfab; }
+.ph-src-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ph-src-head h2 { margin: 0; }
+.ph-src-live { font-size: 12px; color: var(--color-fg-muted); margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
+.ph-src-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2fae6a; box-shadow: 0 0 0 3px #ddf1e5; }
+.ph-src-live[hidden] { display: none; }
 .ph-src-foot { font-size: 12px; color: var(--color-fg-muted); }
 @media (max-width: 520px) {
   .ph-src { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -448,8 +453,15 @@ body { -webkit-font-smoothing: antialiased; }
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
 
     <div class="ph-card ph-block" id="card-src">
-      <h2>Источники: переходы и брони</h2>
+      <div class="ph-src-head">
+        <h2>Источники: переходы и брони</h2>
+        <div class="ph-seg" id="src-mode" role="group" aria-label="Период плиток">
+          <button type="button" data-value="today" aria-pressed="false">Сегодня</button>
+          <button type="button" data-value="period" aria-pressed="true">За период</button>
+        </div>
+      </div>
       <p class="ph-sub" id="src-sub">Слева — заявки, справа зелёным — брони за период. Снизу — переходы на сайт с ресурса по Яндекс Метрике (у Директа — клики) и конверсия заявки в бронь</p>
+      <p class="ph-src-live" id="src-live" hidden></p>
       <div class="ph-src" id="dash-src"></div>
       <p class="ph-note" id="src-note" hidden></p>
     </div>
@@ -3161,18 +3173,67 @@ dash.calc('journal_counts', {
     }
   }
 
+  // Режим «Сегодня»: плитки за сегодня из /api/live, обновляются каждые 2 минуты, пока вкладка открыта.
+  // Сервер собирает Метрику каждые 10 минут, Директ — каждые 30, заявки — каждые 10.
+  const srcLive = { mode: 'period', rows: null, updated: null, timer: null };
+  async function srcLiveLoad() {
+    try {
+      const r = await fetch('api/live', { credentials: 'same-origin' });
+      if (!r.ok) throw new Error(r.statusText);
+      const d = await r.json();
+      srcLive.rows = d.source_tiles || [];
+      srcLive.updated = d.updated || {};
+    } catch (e) {
+      console.error(e);
+      srcLive.rows = null;
+    }
+    if (srcLive.mode === 'today') dashSources();
+  }
+  function srcSetMode(mode) {
+    srcLive.mode = mode;
+    document.querySelectorAll('#src-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === mode)));
+    clearInterval(srcLive.timer);
+    srcLive.timer = null;
+    if (mode === 'today') {
+      srcLiveLoad();
+      srcLive.timer = setInterval(() => { if (!document.hidden) srcLiveLoad(); }, 120000);
+    }
+    dashSources();
+  }
+  document.querySelectorAll('#src-mode button').forEach((b) => b.addEventListener('click', () => srcSetMode(b.dataset.value)));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && srcLive.mode === 'today') srcLiveLoad(); });
+
   function dashSources() {
     const box = document.getElementById('dash-src');
     const note = document.getElementById('src-note');
+    const live = document.getElementById('src-live');
+    const today = srcLive.mode === 'today';
     box.replaceChildren();
     note.hidden = true;
-    const st = state('source_tiles');
-    if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(box); return; }
-    const rows = rowsOf('source_tiles');
+    live.hidden = !today;
+    document.getElementById('src-sub').textContent = (today ? 'Слева — заявки, справа зелёным — брони за сегодня (подсказка на плитке — сравнение со вчера). '
+      : 'Слева — заявки, справа зелёным — брони за период. ') +
+      'Снизу — переходы на сайт с ресурса по Яндекс Метрике (у Директа — клики) и конверсия заявки в бронь';
+    let rows;
+    if (today) {
+      if (!srcLive.rows) { live.textContent = 'Загружаю данные за сегодня…'; return; }
+      rows = srcLive.rows;
+      const hm = (t) => (t ? t.slice(11, 16) : null);
+      const u = srcLive.updated || {};
+      const parts = [];
+      if (hm(u.zayavki) || hm(u.callibri)) parts.push('заявки — в ' + (hm(u.zayavki) || hm(u.callibri)));
+      parts.push(hm(u.metrika) ? 'Метрика — в ' + hm(u.metrika) : 'Метрика за сегодня ещё не собиралась');
+      if (hm(u.direct)) parts.push('Директ — в ' + hm(u.direct));
+      live.textContent = 'Сегодня, обновляется само. ' + parts.join(', ') + '.';
+    } else {
+      const st = state('source_tiles');
+      if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(box); return; }
+      rows = rowsOf('source_tiles');
+    }
     for (const r of rows.filter((x) => x.key !== 'search')) {
       const c = el('div');
       c.title = r.name + ': заявок ' + int(r.leads) + ', броней ' + int(r.bookings) +
-        (isNum(num(r.bookings_previous)) ? ' (прошлый период — ' + int(r.bookings_previous) + ')' : '');
+        (isNum(num(r.bookings_previous)) ? (today ? ' (вчера — ' : ' (прошлый период — ') + int(r.bookings_previous) + ')' : '');
       c.append(el('div', 'ph-src-name', r.name));
       // слева — заявки (серым, мельче), справа — брони (крупно зелёным), снизу — клики/переходы и конверсия
       const nums = el('div', 'ph-src-nums');

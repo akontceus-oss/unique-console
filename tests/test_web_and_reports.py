@@ -185,3 +185,9 @@ def test_morning_collect_takes_tonights_topvisor_check(session, fixed_now, monke
     jobs.collect(session, only=["topvisor", "metrika"])
     assert seen["topvisor"] == (date(2026, 10, 18), date(2026, 10, 21))
     assert seen["metrika"] == (date(2026, 10, 18), date(2026, 10, 20))
+
+
+def test_api_live_today_tiles(client):
+    d = client.get("/api/live", auth=AUTH).json()
+    assert [r["key"] for r in d["source_tiles"]][:2] == ["direct", "search_yandex"]
+    assert set(d["updated"]) == {"metrika", "direct", "zayavki", "callibri"}
