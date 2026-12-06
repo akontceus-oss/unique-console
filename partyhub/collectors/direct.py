@@ -292,23 +292,37 @@ class DirectCollector(Collector):
     def collect(self, session: Session, date_from: date, date_to: date) -> int:
         rows = self.client.report("CUSTOM_REPORT", AD_FIELDS, date_from, date_to)
         session.execute(delete(AdStat).where(AdStat.date.between(date_from, date_to), AdStat.platform == "direct"))
+        # Строки с одинаковым ключом (площадки, различающиеся только регистром, «--» вместо группы
+        # в ЕПК) складываем: иначе уникальный ключ uq_ad_stat роняет весь сбор (IntegrityError).
+        merged: dict[tuple, AdStat] = {}
         for r in rows:
             network = r.get("AdNetworkType") or "SEARCH"
-            session.add(
-                AdStat(
-                    date=date.fromisoformat(r["Date"]),
+            key = (
+                date.fromisoformat(r["Date"]),
+                _num(r.get("CampaignId"), int),
+                _num(r.get("AdGroupId"), int) or None,
+                network,
+                (r.get("Placement") or ("search" if network == "SEARCH" else "unknown")).lower()[:255],
+            )
+            stat = merged.get(key)
+            if stat is None:
+                stat = merged[key] = AdStat(
+                    date=key[0],
                     platform="direct",
-                    campaign_id=_num(r.get("CampaignId"), int),
+                    campaign_id=key[1],
                     campaign_name=r.get("CampaignName") or "",
-                    ad_group_id=_num(r.get("AdGroupId"), int) or None,
+                    ad_group_id=key[2],
                     ad_group_name=r.get("AdGroupName"),
                     network=network,
-                    placement=(r.get("Placement") or ("search" if network == "SEARCH" else "unknown")).lower(),
-                    impressions=_num(r.get("Impressions"), int),
-                    clicks=_num(r.get("Clicks"), int),
-                    cost=_num(r.get("Cost")),
+                    placement=key[4],
+                    impressions=0,
+                    clicks=0,
+                    cost=0.0,
                 )
-            )
+                session.add(stat)
+            stat.impressions += _num(r.get("Impressions"), int)
+            stat.clicks += _num(r.get("Clicks"), int)
+            stat.cost = float(stat.cost) + _num(r.get("Cost"))
         n = len(rows)
 
         goals = get_settings().goal_ids
