@@ -2104,7 +2104,8 @@ async function renderJournalDay() {
     }).join("");
     // свободные времена сетки (10:00 / 10:30 / 11:00 и через 4 часа) подсказкой «+ 14:30»: в субботу и воскресенье — красные, в будни — серые
     const ghosts = j.slots[room].filter((x) => x.hint ?? x.grid).map((x) => `<button type="button" class="j-ghost ${j.weekend ? "we" : ""}" data-time="${x.time}" style="top:${y(toMin(x.time))}px">+ ${x.time}</button>`).join("");
-    return `<div class="j-col" data-room="${esc(room)}" style="height:${H}px">${ghosts}${blocks}${pickPreview(room, key, j, y)}</div>`;
+    // на телефоне шкала времени — внутри каждой комнаты (слева шкалы нет — экономим место)
+    return `<div class="j-col" data-room="${esc(room)}" style="height:${H}px"><div class="j-tin">${times}</div>${ghosts}${blocks}${pickPreview(room, key, j, y)}</div>`;
   });
   const now = serverNow();
   const nowMin = now.getHours() * 60 + now.getMinutes();

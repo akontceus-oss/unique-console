@@ -1867,3 +1867,20 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   .t-book .t-kpi b { font-size: 28px; }
 }
 .t-funnel.t-funnel-b { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+/* ===== Журнал записи на телефоне (Андрей, 06.12.2026) ===== */
+.j-tin { display: none; }
+@media (max-width: 760px) {
+  /* комнаты листаются по одной: чуть потянул — пружинит обратно, дальше — перелистывает по инерции;
+     вертикальной «резинки» у поля нет */
+  .j-grid { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scroll-padding-left: 0; }
+  .j-col, .j-head > div { scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-left: 0; }
+  /* шкала времени — внутри комнаты, справа, мелко; комната на 20% уже */
+  .j-times, .j-head > div:first-child { display: none !important; }
+  .j-head, .j-body { grid-template-columns: repeat(3, 61vw) !important; }
+  .j-tin { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+  .j-tin .j-t { position: absolute; right: 6px; left: auto; transform: translateY(-50%); font-size: 10px; line-height: 1; color: #a3a39b; font-weight: 500; }
+  .j-tin .j-t.half { font-size: 9px; color: #c4c4bd; }
+  .j-tin .j-t:first-child { transform: none; }
+}
+@media (max-width: 760px) { .j-body > .j-now { left: 0 !important; } }
