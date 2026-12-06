@@ -396,11 +396,17 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-gauge small { font-size: 11px; color: #6a6a72; line-height: 1.3; }
 .ph-gauge-scale { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 11px; color: #6a6a72; border-top: 1px solid #efeee8; padding-top: 10px; }
 .ph-donut-legend { display: grid; gap: 8px; }
-.ph-donut-legend div { display: grid; grid-template-columns: 12px 1fr 3rem 3rem; gap: 8px; align-items: center; font-size: 13px; }
+.ph-donut-legend div { display: grid; grid-template-columns: 12px 1fr 3.5rem 3.5rem; gap: 8px; align-items: center; font-size: 13px; }
 .ph-donut-legend i { width: 10px; height: 10px; border-radius: 3px; }
-.ph-donut-legend b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ph-donut-legend span:last-child { text-align: right; color: #6a6a72; font-variant-numeric: tabular-nums; }
+/* заявки и брони — в одну линию по центру своих колонок; брони зелёные и жирнее заявок (Андрей, 07.12.2026) */
+.ph-donut-legend .ph-dl-l, .ph-donut-legend .ph-dl-b { text-align: center; font-variant-numeric: tabular-nums; line-height: 20px; }
+.ph-donut-legend .ph-dl-l { font-weight: 400; color: #4a4a52; }
+.ph-donut-legend .ph-dl-b { font-weight: 700; font-size: 14px; color: #1f7a4d; }
+.ph-donut-legend .ph-dl-b.ph-zero { color: #b8b8be; font-weight: 400; }
 .ph-donut-legend .ph-head-row { color: #6a6a72; font-size: 11px; }
+.ph-donut-legend .ph-dl-none > span:nth-child(2) { color: #6a6a72; }
+.ph-donut-legend .ph-head-row .ph-dl-l, .ph-donut-legend .ph-head-row .ph-dl-b { font-size: 11px; font-weight: 500; }
+.ph-donut-legend .ph-head-row .ph-dl-l { color: #6a6a72; }
 .ph-wdbars { display: flex; align-items: flex-end; gap: 6px; height: 190px; }
 .ph-wdbars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #6a6a72; }
 .ph-wdbars i { width: 14px; border-radius: 8px; background: #f6c3a3; display: block; }
@@ -3148,13 +3154,15 @@ dash.calc('journal_counts', {
     const lg = document.getElementById('donut-legend');
     box.replaceChildren(); lg.replaceChildren();
     const total = d3.sum(known, (r) => num(r.leads));
+    // в центре — все заявки за период, как в плитке «Заявки»; без источника — серой строкой в списке, не в кольце
+    const all = total + (none ? num(none.leads) : 0);
     document.getElementById('donut-sub').textContent = total
-      ? `${int(total)} ${plural(total, ['заявка', 'заявки', 'заявок'])} с известным источником` + (none ? `. Ещё ${int(none.leads)} — без источника: в панели не заполнен «Канал»` : '') + '. Чем больше доля, тем толще сектор'
+      ? 'Доли источников за период. Чем больше доля, тем толще сектор' + (none ? `. ${int(none.leads)} ${plural(num(none.leads), ['заявка', 'заявки', 'заявок'])} без источника — в панели не заполнен «Канал»` : '')
       : 'Заявок с известным источником за период нет';
     if (!total) return;
     const W = 320, H = 250, cx = 160, cy = 125, r0 = 48, max = d3.max(known, (r) => num(r.leads));
     const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).style('max-width', '340px').attr('role', 'img')
-      .attr('aria-label', 'Доли источников заявок: ' + known.map((r) => `${r.source} ${Math.round(100 * num(r.leads) / total)}%`).join(', '));
+      .attr('aria-label', 'Доли источников заявок: ' + known.map((r) => `${r.source} ${Math.round(100 * num(r.leads) / all)}%`).join(', '));
     const pie = d3.pie().value((r) => num(r.leads)).sort(null).padAngle(0.02)(known);
     const tip = tipFor(box);
     pie.forEach((p, i) => {
@@ -3168,7 +3176,7 @@ dash.calc('journal_counts', {
           placeTip(box, tip, mx, my);
         })
         .on('pointerleave', () => { tip.hidden = true; });
-      const share = num(p.data.leads) / total;
+      const share = num(p.data.leads) / all;
       if (share >= 0.03) {
         const mid = (p.startAngle + p.endAngle) / 2, sin = Math.sin(mid), cos = -Math.cos(mid);
         const e = [cx + (r1 + 3) * sin, cy + (r1 + 3) * cos], k = [cx + (r1 + 14) * sin, cy + (r1 + 14) * cos];
@@ -3179,13 +3187,19 @@ dash.calc('journal_counts', {
       }
     });
     svg.append('text').attr('x', cx).attr('y', cy - 6).attr('text-anchor', 'middle').attr('class', 'ph-tick').text('заявок');
-    svg.append('text').attr('x', cx).attr('y', cy + 16).attr('text-anchor', 'middle').attr('font-size', 22).attr('font-weight', 500).attr('fill', 'currentColor').text(int(total));
-    const head = el('div', 'ph-head-row'); head.append(el('span'), el('span', '', 'Источник'), el('span', '', 'заявки'), el('span', '', 'брони')); lg.append(head);
+    svg.append('text').attr('x', cx).attr('y', cy + 16).attr('text-anchor', 'middle').attr('font-size', 22).attr('font-weight', 500).attr('fill', 'currentColor').text(int(all));
+    const head = el('div', 'ph-head-row'); head.append(el('span'), el('span', '', 'Источник'), el('span', 'ph-dl-l', 'заявки'), el('span', 'ph-dl-b', 'брони')); lg.append(head);
     known.forEach((r, i) => {
       const row = el('div'); const sw = el('i'); sw.style.background = dash.colors[i % dash.colors.length];
-      row.append(sw, el('span', '', r.source), el('b', '', int(r.leads)), el('span', '', int(r.bookings)));
+      row.append(sw, el('span', '', r.source), el('span', 'ph-dl-l', int(r.leads)), el('b', 'ph-dl-b' + (num(r.bookings) ? '' : ' ph-zero'), int(r.bookings)));
       lg.append(row);
     });
+    if (none && num(none.leads)) {
+      const row = el('div', 'ph-dl-none'); const sw = el('i'); sw.style.background = '#d6d6d0';
+      row.append(sw, el('span', '', 'Без источника'), el('span', 'ph-dl-l', int(none.leads)),
+        el('b', 'ph-dl-b' + (num(none.bookings) ? '' : ' ph-zero'), int(none.bookings)));
+      lg.append(row);
+    }
   }
 
   function dashWeekdays() {
