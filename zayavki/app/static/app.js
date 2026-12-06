@@ -76,10 +76,18 @@ async function boot() {
   $("#login").classList.add("hidden");
   $("#app").classList.remove("hidden");
   $("#me").textContent = state.me.name;
+  document.body.classList.add("role-" + state.me.role);           // роль — для стилей (плюс у банкетных менеджеров)
   paintMe();
   document.body.dataset.tab = $("#tabs .tab.active")?.dataset.tab || "leads";
   // телефон: поиск переезжает в шапку — кружок со значком рядом с фото
-  if (matchMedia("(max-width: 760px)").matches) $("#q-box").append($("#f-q"));
+  if (matchMedia("(max-width: 760px)").matches) {
+    // телефон: ряд без переноса — поиск · статусы · «Сегодня | Месяц» · календарь; раскрытый поиск сдвигает остальное вправо
+    $("#q-box").append($("#f-q"));
+    const row = document.createElement("div");
+    row.className = "f-row2";
+    $("#f-status").before(row);
+    row.append($("#q-box"), $("#f-status"), $("#f-quick"), $(".period-box"));
+  }
   $$(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   $$(".owner-only").forEach((el) => el.classList.toggle("hidden", !isOwner()));
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", state.me.role !== "owner"));
@@ -88,6 +96,7 @@ async function boot() {
   applyView();
   await loadMeta();
   fillFilters();
+  if (matchMedia("(max-width: 760px)").matches) $("#f-status").options[0].textContent = "Статусы";   // короче — помещается в ряд
   // по умолчанию — заявки за сегодня
   const today = isoDay(serverNow());
   setPeriod(today, today, "today");
@@ -193,8 +202,7 @@ function renderRange() {
   $("#f-range-pop").innerHTML = `<div class="rp-head"><button type="button" class="btn ghost small" data-m="-1">‹</button>
     <b>${MONTHS[m.getMonth()][0].toUpperCase() + MONTHS[m.getMonth()].slice(1)} ${m.getFullYear()}</b>
     <button type="button" class="btn ghost small" data-m="1">›</button></div>
-    <div class="rp-grid">${cells}</div>
-    <p class="muted small">${a ? "Теперь нажмите последний день" : "Нажмите первый день периода"}</p>`;
+    <div class="rp-grid">${cells}</div>`;
 }
 $("#f-range").onclick = (e) => {
   e.stopPropagation();
@@ -221,9 +229,14 @@ $("#f-range-pop").addEventListener("click", (e) => {
   $("#f-range-pop").classList.add("hidden");
   setPeriod(from, to);
 });
-$("#f-range-pop").addEventListener("mouseover", (e) => {
-  const d = e.target.closest("[data-d]")?.dataset.d;
-  if (d && rng.start && d !== rng.hover) { rng.hover = d; renderRange(); }
+// подсветка диапазона при наведении — только мышью и без перерисовки: на телефоне перерисовка
+// под пальцем «съедала» нажатие на вторую дату, и её приходилось нажимать дважды (Андрей, 06.12.2026)
+$("#f-range-pop").addEventListener("pointerover", (e) => {
+  const d = e.pointerType === "mouse" && e.target.closest("[data-d]")?.dataset.d;
+  if (!d || !rng.start || d === rng.hover) return;
+  rng.hover = d;
+  const [x, y] = [rng.start, d].sort();
+  $$("#f-range-pop [data-d]").forEach((b) => b.classList.toggle("in", b.dataset.d >= x && b.dataset.d <= y));
 });
 document.addEventListener("click", (e) => { if (!e.target.closest(".period-box")) $("#f-range-pop")?.classList.add("hidden"); });
 
@@ -1034,7 +1047,7 @@ async function openLead(id) {
     const exc = $("#l-body .exc-box"), more = $("#l-body .card-more");
     if (exc && more) { const sec = document.createElement("section"); sec.className = "card-exc"; sec.append(exc); more.after(sec); }
   }
-  // предоплата на телефоне — одна кнопка: нажали — 5 000 ₽; ещё раз — колесо суммы (5 000–20 000) или «Снять предоплату»
+  // предоплата на телефоне — одна кнопка: нажали — 5 000 ₽; ещё раз — колесо суммы (5 000–20 000, шаг 1 000) или «Снять предоплату»
   const pbm = $("#l-body .pb-mob"), pbBox = () => $("#l-body .prepaid-box");
   const PB_OK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const paintPb = () => {
@@ -1066,7 +1079,7 @@ async function openLead(id) {
   };
   const openWheel = () => {
     const vals = [];
-    for (let x = 5000; x <= 20000; x += 500) vals.push(x);
+    for (let x = 5000; x <= 20000; x += 1000) vals.push(x);   // шаг 1 000 ₽ (Андрей, 06.12.2026)
     const cur = +segValue(pbBox()) || 5000, H = 44;
     const idx = vals.reduce((b, x, i) => (Math.abs(x - cur) < Math.abs(vals[b] - cur) ? i : b), 0);
     const back = document.createElement("div");
