@@ -1138,7 +1138,7 @@ def test_manual_lead_telegram(env, monkeypatch):
     sent = []
     monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
     monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
-    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None, merged=None: sent.append(text))
     monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
     c = login(env)
     olga = make_manager(c, "olga11", "Лиана")
@@ -1245,7 +1245,7 @@ def test_site_repeat_goes_to_telegram(env, monkeypatch):
     sent = []
     monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
     monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
-    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None: sent.append(text))
+    monkeypatch.setattr(tg_booking, "_bg", lambda text, lead_id=None, merged=None: sent.append(text))
     monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
     c = login(env)
     h = {"x-intake-token": "in-tok"}
@@ -1774,3 +1774,36 @@ def test_mini_package_needs_no_show():
     assert "шоу" in booking_missing(Lead(package="Стандарт", **full), at)
     assert booking_missing(Lead(package="Мини", **full), at) == []
     assert "шоу" in booking_missing(Lead(package="Мини + Стандарт", **full), at)
+
+
+def test_site_repeats_merge_into_one_telegram_message(env, monkeypatch):
+    """Три одинаковые заявки подряд, первую ещё не взяли — в чате одно сообщение: повторы дописываются в него
+    («Объединены 3 одинаковые заявки»), реакция одна. Взяли заявку — следующий повтор приходит отдельным сообщением."""
+    from datetime import timedelta as _td
+    from app import clock, push, tg_booking
+    calls = []
+    def api(method, **kw):
+        calls.append((method, kw))
+        return {"message_id": 700 + len(calls)}
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    monkeypatch.setattr(tg_booking, "_api", api)
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    monkeypatch.setattr(push, "lead", lambda *a, **k: None)
+    c = login(env)
+    h = {"x-intake-token": "in-tok"}
+    lid = c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33", "name": "Мария"}).json()["id"]
+    c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33", "comment": "Экскурсия + 10 минут катания"})
+    c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33"})
+    sends = [k for m, k in calls if m == "sendMessage"]
+    edits = [k for m, k in calls if m == "editMessageText"]
+    assert len(sends) == 1 and len(edits) == 2
+    assert all(e["message_id"] == 701 for e in edits)
+    assert "Объединены 3 одинаковые заявки" in edits[-1]["text"] and "Экскурсия" in edits[-1]["text"]
+    # заявку взяли — следующий повтор отдельным сообщением «Клиент написал ещё раз»
+    clock.freeze(clock.now() + _td(minutes=1))
+    c.post(f"/api/leads/{lid}/take")
+    clock.freeze(clock.now() + _td(minutes=1))
+    c.post("/api/intake?site=site", headers=h, json={"phone": "+7 999 111-22-33"})
+    sends = [k for m, k in calls if m == "sendMessage"]
+    assert len(sends) == 2 and "Клиент написал ещё раз" in sends[-1]["text"] and "обращений: 4" in sends[-1]["text"]
