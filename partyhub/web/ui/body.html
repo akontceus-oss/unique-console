@@ -13,8 +13,34 @@
 .ph-badge { display: inline-block; min-width: 1.25rem; margin-left: var(--cds-gap-xs); padding: 0 6px; border-radius: 999px; font-size: var(--cds-font-size-caption); line-height: 1.5; color: var(--color-bg); background: var(--color-warn); text-align: center; }
 .ph-page[hidden] { display: none; }
 .ph-badge[hidden] { display: none; }
-.ph-period { margin-top: var(--cds-gap-sm); }
+.ph-period { margin-top: var(--cds-gap-sm); display: flex; align-items: center; gap: 8px; }
 .ph-period[hidden] { display: none; }
+/* Период как в панели заявок: «Сегодня | Месяц» и справа календарик — нажал первый день, нажал последний */
+.ph-period-box { position: relative; }
+.ph-range { font: inherit; font-size: 13px; height: 38px; min-width: 38px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--color-panel); color: var(--color-fg); display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+.ph-range:not(.on) { width: 38px; padding: 0; }
+.ph-range.on { background: var(--color-accent); color: #fff; font-weight: 600; }
+.ph-range svg { width: 18px; height: 18px; flex: none; }
+.ph-range:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.ph-range-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: 286px; background: #fff; border-radius: 18px; box-shadow: 0 12px 32px rgba(17, 17, 20, .16); padding: 12px; }
+.ph-range-pop[hidden] { display: none; }
+.ph-rp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 14px; }
+.ph-rp-head button { font: inherit; font-size: 18px; border: 0; background: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--color-fg); }
+.ph-rp-head button:hover:not(:disabled) { background: var(--color-panel); }
+.ph-rp-head button:disabled { opacity: .3; cursor: default; }
+.ph-rp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px 0; text-align: center; }
+.ph-rp-grid .dow { font-size: 11px; color: #6a6a72; padding: 4px 0; }
+.ph-rp-grid button { font: inherit; font-size: 13px; border: 0; background: none; height: 34px; border-radius: 50%; cursor: pointer; color: var(--color-fg); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .ph-rp-grid button:not(.in):hover:not(:disabled) { background: var(--color-panel); } }
+.ph-rp-grid button.out { opacity: .35; }
+.ph-rp-grid button:disabled { opacity: .2; cursor: default; }
+.ph-rp-grid button.today { box-shadow: inset 0 0 0 1.5px var(--color-fg); }
+.ph-rp-grid button.in { background: #e6e2fb; border-radius: 0; }
+.ph-rp-grid button.edge, .ph-rp-grid button.edge:hover:not(:disabled) { background: var(--color-accent); color: #fff; border-radius: 50%; }
+.ph-rp-hint { margin: 8px 2px 0; font-size: 12px; color: #6a6a72; }
+@media (max-width: 760px) {
+  .ph-range-pop { position: fixed; left: 12px; right: 12px; width: auto; max-width: 400px; margin: 0 auto; }
+}
 .ph-act { font: inherit; font-size: var(--cds-font-size-caption); margin: 4px 4px 0 0; padding: 1px var(--cds-pad-sm); border-radius: 999px; border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); cursor: pointer; }
 .ph-act[data-act="approve"] { border-color: var(--color-ok); color: var(--color-ok); }
 .ph-act[data-act="reject"], .ph-act[data-act="rollback"] { color: var(--color-fg-muted); }
@@ -288,10 +314,15 @@ body { -webkit-font-smoothing: antialiased; }
     <h1 class="ph-title">Пульт маркетинга</h1>
     <p class="ph-takeaway" id="takeaway">За последние <b data-source="kpi" data-field="value" data-where="metric=period_days" class="dash-skeleton">—</b> <span data-plural="period_days" data-forms="день|дня|дней"></span> Директ дал <b data-source="kpi" data-field="value" data-where="metric=leads_direct" class="dash-skeleton">—</b> <span data-plural="leads_direct" data-forms="заявку|заявки|заявок"></span> и <b data-source="kpi" data-field="value" data-where="metric=bookings_direct" class="dash-skeleton">—</b> <span data-plural="bookings_direct" data-forms="бронь|брони|броней"></span>. Бронь обошлась в <b data-source="kpi" data-field="value" data-where="metric=cpb" class="dash-skeleton">—</b> — <span id="cpb-verdict"></span> <span data-source="kpi" data-field="value" data-where="metric=target_cpb" class="dash-skeleton">—</span>.</p>
     <p class="ph-note" id="ph-note">Демо-данные: вымышленный детский центр в Ереване, период <span data-source="kpi" data-field="label" data-where="metric=period_days" class="dash-skeleton">—</span>. Все цифры сгенерированы платформой; живые появятся после подключения кабинета клиента.</p>
-    <div class="ph-seg ph-period" id="seg-period" role="group" aria-label="Период" hidden>
-      <button type="button" data-value="7" aria-pressed="false">7 дней</button>
-      <button type="button" data-value="30" aria-pressed="true">30 дней</button>
-      <button type="button" data-value="90" aria-pressed="false">90 дней</button>
+    <div class="ph-period" id="seg-period" hidden>
+      <div class="ph-seg" id="period-quick" role="group" aria-label="Период">
+        <button type="button" data-q="today" aria-pressed="false">Сегодня</button>
+        <button type="button" data-q="month" aria-pressed="true" id="period-month">Месяц</button>
+      </div>
+      <div class="ph-period-box">
+        <button type="button" class="ph-range" id="period-range" title="Выбрать период" aria-label="Выбрать период" aria-haspopup="dialog"></button>
+        <div class="ph-range-pop" id="period-pop" role="dialog" aria-label="Выбор периода" hidden></div>
+      </div>
     </div>
   </header>
 
@@ -338,10 +369,6 @@ body { -webkit-font-smoothing: antialiased; }
     <div class="ph-card ph-block" id="card-src">
       <div class="ph-src-head">
         <h2>Источники: переходы и брони</h2>
-        <div class="ph-seg" id="src-mode" role="group" aria-label="Период плиток">
-          <button type="button" data-value="today" aria-pressed="false">Сегодня</button>
-          <button type="button" data-value="period" aria-pressed="true">За период</button>
-        </div>
       </div>
       <p class="ph-sub" id="src-sub">Слева — заявки, справа зелёным — брони за период. Снизу — переходы на сайт с ресурса по Яндекс Метрике (у Директа — клики) и конверсия заявки в бронь</p>
       <p class="ph-src-live" id="src-live" hidden></p>
@@ -2289,9 +2316,10 @@ dash.calc('journal_counts', {
     }
     if (srcLive.mode === 'today') dashSources();
   }
+  // режим плиток задаёт общий период страницы: «Сегодня» — живые плитки, остальное — за выбранный период
   function srcSetMode(mode) {
+    if (srcLive.mode === mode) return;
     srcLive.mode = mode;
-    document.querySelectorAll('#src-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === mode)));
     clearInterval(srcLive.timer);
     srcLive.timer = null;
     if (mode === 'today') {
@@ -2300,7 +2328,6 @@ dash.calc('journal_counts', {
     }
     dashSources();
   }
-  document.querySelectorAll('#src-mode button').forEach((b) => b.addEventListener('click', () => srcSetMode(b.dataset.value)));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && srcLive.mode === 'today') srcLiveLoad(); });
 
   function dashSources() {
@@ -2453,15 +2480,111 @@ dash.calc('journal_counts', {
     tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === startTab)));
     document.querySelectorAll('.ph-page').forEach((p) => { p.hidden = p.id !== startTab; });
   }
+  // ---------------------------------------------------------- период ---
+  // «Сегодня», «Месяц» (с 1-го числа по сегодня, кнопка подписана месяцем) и календарик справа, как в панели заявок:
+  // нажали — открылся, нажали первый день, нажали последний — закрылся и показал период (Андрей, 06.12.2026).
+  // Сервер принимает период как «days + end», поэтому выбранные даты переводятся в них.
   if (window.PH) {
     const seg = document.getElementById('seg-period');
-    seg.hidden = false;
-    seg.addEventListener('click', (event) => {
-      const b = event.target.closest('button[data-value]');
-      if (!b) return;
-      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      dash.setParams({ days: Number(b.dataset.value) });
+    const quick = document.getElementById('period-quick');
+    const rangeBtn = document.getElementById('period-range');
+    const pop = document.getElementById('period-pop');
+    const MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    const CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const parse = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+    const short = (k) => `${k.slice(8, 10)}.${k.slice(5, 7)}`;
+    const MAX_DAYS = 365;  // столько отдаёт сервер за раз
+    const per = { from: null, to: null, quick: 'month' };
+    const rng = { month: null, start: null, hover: null };
+
+    function apply(from, to, q) {
+      Object.assign(per, { from, to, quick: q || '' });
+      const today = new Date();
+      document.getElementById('period-month').textContent = MONTHS_NOM[today.getMonth()];
+      quick.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.q === per.quick)));
+      const custom = !per.quick;
+      rangeBtn.classList.toggle('on', custom);
+      rangeBtn.innerHTML = CAL + (custom ? (from === to ? short(from) : `${short(from)} – ${short(to)}`) : '');
+      const days = Math.round((parse(to) - parse(from)) / 86400000) + 1;
+      srcSetMode(per.quick === 'today' ? 'today' : 'period');
+      dash.setParams({ days, end: to });
+    }
+    function monthToDate() { const t = new Date(); return [iso(new Date(t.getFullYear(), t.getMonth(), 1)), iso(t)]; }
+
+    function renderCal() {
+      const m = rng.month, today = iso(new Date());
+      const first = new Date(m); first.setDate(1 - ((m.getDay() + 6) % 7));
+      const a = rng.start;
+      const b = a && rng.hover ? [a, rng.hover].sort() : null;
+      let minDay = null;  // не дальше года от первой выбранной даты — больше сервер за раз не отдаёт
+      if (a) { const d = parse(a); d.setDate(d.getDate() - MAX_DAYS + 1); minDay = iso(d); }
+      const cells = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((d) => `<span class="dow">${d}</span>`);
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(first); d.setDate(first.getDate() + i);
+        if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+        const k = iso(d);
+        const off = k > today || (minDay && k < minDay);  // будущих дней в отчёте нет
+        const cls = [d.getMonth() !== m.getMonth() ? 'out' : '', k === today ? 'today' : '', k === a ? 'edge' : '',
+          b && k >= b[0] && k <= b[1] ? 'in' : ''].filter(Boolean).join(' ');
+        cells.push(`<button type="button" data-d="${k}" class="${cls}"${off ? ' disabled' : ''}>${d.getDate()}</button>`);
+      }
+      const now = new Date();
+      const last = m.getFullYear() === now.getFullYear() && m.getMonth() === now.getMonth();
+      const name = MONTHS_NOM[m.getMonth()];
+      pop.innerHTML = `<div class="ph-rp-head"><button type="button" data-m="-1" aria-label="Предыдущий месяц">‹</button>
+        <b>${name} ${m.getFullYear()}</b><button type="button" data-m="1" aria-label="Следующий месяц"${last ? ' disabled' : ''}>›</button></div>
+        <div class="ph-rp-grid">${cells.join('')}</div>
+        <p class="ph-rp-hint">${a ? 'Теперь нажмите последний день' : 'Нажмите первый день периода'}</p>`;
+    }
+    function closeCal() { pop.hidden = true; rangeBtn.setAttribute('aria-expanded', 'false'); }
+    rangeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!pop.hidden) return closeCal();
+      rng.month = parse(per.from || iso(new Date()));
+      rng.month.setDate(1);
+      rng.start = null;
+      rng.hover = null;
+      renderCal();
+      pop.hidden = false;
+      rangeBtn.setAttribute('aria-expanded', 'true');
+      // телефон: календарь во всю ширину, сразу под кнопкой
+      pop.style.top = window.innerWidth <= 760 ? Math.round(rangeBtn.getBoundingClientRect().bottom + 8) + 'px' : '';
     });
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const mb = e.target.closest('button[data-m]');
+      if (mb) { rng.month.setMonth(rng.month.getMonth() + Number(mb.dataset.m)); return renderCal(); }
+      const d = e.target.closest('button[data-d]');
+      if (!d || d.disabled) return;
+      if (!rng.start) { rng.start = d.dataset.d; rng.hover = d.dataset.d; return renderCal(); }
+      const [from, to] = [rng.start, d.dataset.d].sort();
+      closeCal();
+      apply(from, to, '');
+    });
+    // подсветка диапазона при наведении — только мышью и без перерисовки (на телефоне перерисовка «съедала» второе нажатие)
+    pop.addEventListener('pointerover', (e) => {
+      const d = e.pointerType === 'mouse' && e.target.closest('button[data-d]');
+      if (!d || d.disabled || !rng.start || d.dataset.d === rng.hover) return;
+      rng.hover = d.dataset.d;
+      const [x, y] = [rng.start, rng.hover].sort();
+      pop.querySelectorAll('button[data-d]').forEach((b) => b.classList.toggle('in', b.dataset.d >= x && b.dataset.d <= y));
+    });
+    document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.ph-period-box')) closeCal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { closeCal(); rangeBtn.focus(); } });
+    window.addEventListener('scroll', () => { if (window.innerWidth <= 760 && !pop.hidden) closeCal(); }, { passive: true });
+    quick.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-q]');
+      if (!b) return;
+      if (b.dataset.q === 'today') { const t = iso(new Date()); apply(t, t, 'today'); } else apply(...monthToDate(), 'month');
+    });
+    // по умолчанию — текущий месяц; оболочка уже грузит его же, поэтому только подписываем кнопки
+    const [mf, mt] = monthToDate();
+    Object.assign(per, { from: mf, to: mt });
+    document.getElementById('period-month').textContent = MONTHS_NOM[new Date().getMonth()];
+    rangeBtn.innerHTML = CAL;
+    seg.hidden = false;
   }
   dash.onData(render);
   if (window.PH && window.PH.onReady) window.PH.onReady();
