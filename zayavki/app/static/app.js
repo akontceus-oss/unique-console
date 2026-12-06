@@ -780,14 +780,15 @@ async function openLead(id) {
         <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "")}</div></div>
 </div>
     <section class="card-main">
-      <div class="cm-row cm-3">${["name", "phone", "source_id"].map((k) => field(DETAIL[k])).join("")}</div>
-      <div class="cm-row cm-people">${["child_age", "kids", "adults"].map((k) => field(DETAIL[k])).join("")}<div id="l-calc" class="calc"></div></div>
-      <div class="cm-row cm-book">${field(DETAIL.booking_date)}${field(DETAIL.booking_room)}${field(DETAIL.booking_hours)}${field(DETAIL.booking_time)}</div>
+      <div class="cm-row cm-2">${["name", "phone"].map((k) => field(DETAIL[k])).join("")}</div>
+      <div class="cm-row cm-people">${["child_age", "kids", "adults"].map((k) => field(DETAIL[k])).join("")}</div>
+      <div class="cm-row cm-book"><div class="cm-bk">${field(DETAIL.booking_date)}${field(DETAIL.booking_room)}${field(DETAIL.booking_hours)}${field(DETAIL.booking_time)}</div><div id="l-calc" class="calc"></div></div>
       ${field(DETAIL.booking_show)}
       <div id="l-bwarn"></div>
     </section>
     <section class="card-more">${["holiday_dates", "next_contact_at"].map((k) => field(DETAIL[k])).join("")}</section>
     <div class="form-grid">${["admin_comment", "manager_comment", "review"].map((k) => field(DETAIL[k])).join("")}</div>
+    <section class="card-src">${field(DETAIL.source_id)}</section>
     <p class="err" id="l-err"></p>
     <div class="actions"><span class="muted small" id="l-saved">Изменения сохраняются сами</span></div>
     ${(isStaff() || isManager()) && (l.booking_date || l.booking_room || l.booking_time) ? `<div class="del-booking" id="l-del">
