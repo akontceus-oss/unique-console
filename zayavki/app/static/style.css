@@ -1838,7 +1838,7 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #btn-new .bn-plus { margin: 0 !important; }
   #btn-new .bn-plus svg { width: 22px; height: 22px; }
   /* банкетным менеджерам плюс на телефоне не нужен (Андрей, 06.12.2026) */
-  body.role-manager #btn-new, body.role-senior #btn-new { display: none !important; }
+  body.role-manager #btn-new, body.role-senior #btn-new, body.role-owner #btn-new, body.role-director #btn-new { display: none !important; }   /* и разработчику с директором (Андрей, 06.12.2026) */
   /* второй ряд: поиск · статусы · «Сегодня | Месяц» · календарь — без переноса; раскрытый поиск сдвигает остальное вправо */
   #tab-leads .filters > .f-row2 { flex: 1 1 100% !important; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; min-width: 0; }
   .f-row2 > .q-box { order: 0; flex: 0 0 40px; width: 40px; }
