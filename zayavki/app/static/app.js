@@ -792,6 +792,7 @@ async function openLead(id) {
       input = `<div class="status-bar"><div class="prepaid-box" data-k="prepaid_amount" data-type="prepaid" title="Бронь с предоплатой: выбор ставит «бронь оплачена»"><span class="pb-paid" title="Бронь оплачена"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></span>${segTabs("l-prepaid", pre, pv, fmt, { other: "сумма, ₽", inline: true, placeholder: "сумма, ₽", inputmode: "numeric" })}</div>
         ${paidDayLocked(l) ? `<div class="pb-date pb-locked" title="День оплаты прошёл — изменить может только руководитель">🔒 ${fmtDayShort(l.prepaid_at)}</div>`
           : `<div class="pb-date" data-k="prepaid_at" data-type="date" title="Дата предоплаты: ставится сама, можно поправить">${datePickOne(l.prepaid_at || "")}</div>`}
+        <button type="button" class="pb-mob" title="Предоплата: нажмите — 5 000 ₽; ещё раз — выбрать сумму или снять"></button>
         <span class="st-sep"></span>${segTabs("l-status", pos, pos.includes(v) ? v : "", STATUS_SHORT, o)}
         <span class="st-sep"></span>${segTabs("l-status", neg, neg.includes(v) ? v : "", STATUS_SHORT, o)}</div>`;
     }
@@ -824,15 +825,15 @@ async function openLead(id) {
   const utm = Object.entries(l.utm).filter(([, v]) => v).map(([k, v]) => `utm_${k}=${esc(v)}`).join(" · ");
   $("#l-body").innerHTML = `
     ${repeatNote(l, data.duplicates)}
-    ${l.channel !== "manual" ? `<p class="muted small">${esc(siteLabel(l.channel))}${(state.meta.site_urls || {})[l.channel] ? " · " + esc(state.meta.site_urls[l.channel]) : ""}${utm ? " · " + utm : ""}</p>` : utm ? `<p class="muted small">${utm}</p>` : ""}
+    ${l.channel !== "manual" ? `<p class="muted small l-srcline">${esc(siteLabel(l.channel))}${(state.meta.site_urls || {})[l.channel] ? " · " + esc(state.meta.site_urls[l.channel]) : ""}${utm ? " · " + utm : ""}</p>` : utm ? `<p class="muted small l-srcline">${utm}</p>` : ""}
     ${l.merged_count ? `<div class="note merged-note">⧉ В эту заявку объединены ${l.merged_count + 1} заявки клиента за сутки — подробности в комментарии администратора и в истории.</div>` : ""}
     <div class="card-top">
       ${field(["status", "Статус", "statuses"])}
       <div class="${REASON_ST.has(l.status) ? "" : "hidden"} ${l.status === "нецелевой лид" ? "nt" : ""}" id="l-refusal">${field(["refusal_reason", "Причина", "reason"])}
         </div>
       <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
-        <label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label>
-        <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "")}</div></div>
+        <div class="exc-box"><label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label>
+        <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "")}</div></div></div>
 </div>
     <section class="card-main">
       <div class="cm-row cm-2">${["name", "phone"].map((k) => field(DETAIL[k])).join("")}</div>
@@ -1027,6 +1028,69 @@ async function openLead(id) {
     }, 0);
   }, sig);
   state.flushLead = async () => { clearTimeout(typing); await save(); };
+  if (matchMedia("(max-width: 760px)").matches) {
+    // телефон (Андрей, 06.12.2026): сайт и utm — в самый низ, под историю; экскурсия — островком под «Следующим контактом»
+    $$("#l-body .l-srcline").forEach((p) => body$.append(p));
+    const exc = $("#l-body .exc-box"), more = $("#l-body .card-more");
+    if (exc && more) { const sec = document.createElement("section"); sec.className = "card-exc"; sec.append(exc); more.after(sec); }
+  }
+  // предоплата на телефоне — одна кнопка: нажали — 5 000 ₽; ещё раз — колесо суммы (5 000–20 000) или «Снять предоплату»
+  const pbm = $("#l-body .pb-mob"), pbBox = () => $("#l-body .prepaid-box");
+  const PB_OK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const paintPb = () => {
+    if (!pbm || !pbBox()) return;
+    const a = +segValue(pbBox()) || 0;
+    pbm.classList.toggle("on", !!a);
+    pbm.innerHTML = (a ? PB_OK : "") + (a || 5000).toLocaleString("ru-RU") + " ₽";
+  };
+  // сняли предоплату — возвращаем статус, который был до брони
+  const statusBeforePaid = () => [...data.history].filter((e) => e.field === "status" && e.new === "бронь оплачена").sort((a, b) => (a.at < b.at ? 1 : -1))[0]?.old || "";
+  let beforePaid = null;                                  // статус до предоплаты, поставленной в этой карточке
+  const setPrepaid = (a) => {
+    const box = pbBox(), other = box.querySelector(".seg-other");
+    if (a && !segValue(box)) beforePaid = $('#l-body input[name="l-status"]:checked')?.value || "";
+    box.querySelectorAll('input[name="l-prepaid"]').forEach((i) => (i.checked = false));
+    if (other) other.value = "";
+    if (a) {
+      const r = box.querySelector(`input[name="l-prepaid"][value="${a}"]`);
+      if (r) r.checked = true;
+      else { box.querySelector('input[name="l-prepaid"][value="__other__"]').checked = true; other.value = String(a); }
+      $$('#l-body input[name="l-status"]').forEach((i) => (i.checked = false));
+    } else {
+      const prev = beforePaid ?? statusBeforePaid();
+      const r = prev && [...$$('#l-body input[name="l-status"]')].find((i) => i.value === prev);
+      if (r) r.checked = true;
+    }
+    paintPb();
+    save();
+  };
+  const openWheel = () => {
+    const vals = [];
+    for (let x = 5000; x <= 20000; x += 500) vals.push(x);
+    const cur = +segValue(pbBox()) || 5000, H = 44;
+    const idx = vals.reduce((b, x, i) => (Math.abs(x - cur) < Math.abs(vals[b] - cur) ? i : b), 0);
+    const back = document.createElement("div");
+    back.className = "wheel-back";
+    back.innerHTML = `<div class="wheel-sheet"><b class="wheel-title">Предоплата</b>
+      <div class="wheel"><i class="wheel-band"></i><div class="wheel-list">${vals.map((x) => `<div class="wheel-it">${x.toLocaleString("ru-RU")} ₽</div>`).join("")}</div></div>
+      <div class="wheel-btns"><button type="button" class="btn ghost" data-w="off">Снять предоплату</button><button type="button" class="btn primary" data-w="ok">Готово</button></div></div>`;
+    $("#dlg-lead").append(back);
+    const list = back.querySelector(".wheel-list"), items = [...list.children];
+    const at = () => Math.min(vals.length - 1, Math.max(0, Math.round(list.scrollTop / H)));
+    const paint = () => { const i = at(); items.forEach((el, j) => { el.classList.toggle("on", j === i); el.style.opacity = Math.max(0.2, 1 - Math.abs(j - i) * 0.3); }); };
+    list.scrollTop = idx * H;
+    paint();
+    list.addEventListener("scroll", paint, { passive: true });
+    list.addEventListener("click", (e) => { const it = e.target.closest(".wheel-it"); if (it) list.scrollTo({ top: items.indexOf(it) * H, behavior: "smooth" }); });
+    back.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-w]");
+      if (e.target === back) return back.remove();          // мимо окна — ничего не меняем
+      if (!b) return;
+      setPrepaid(b.dataset.w === "ok" ? vals[at()] : "");
+      back.remove();
+    });
+  };
+  if (pbm) { paintPb(); pbm.onclick = () => (segValue(pbBox()) ? openWheel() : setPrepaid(5000)); }
   // удаление заявки (тестовой, дубля): первое нажатие спрашивает, второе удаляет; вернуть — фильтр «Удалённые заявки»
   const pv = $("#l-prev");
   if (pv) pv.onclick = (e) => { e.preventDefault(); openLead(+pv.dataset.id); };
