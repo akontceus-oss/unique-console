@@ -1728,3 +1728,35 @@ def test_incomplete_booking_hidden_until_next_contact(env):
     assert row("2026-11-10", "12:30")["group"] == "act"
     dec = [x for x in c.get("/api/board", params={"date_from": "2026-12-01", "date_to": "2026-12-31"}).json()["leads"] if x["id"] == lid][0]
     assert dec["group"] == "act" and dec["in_period"] is False         # в декабре — только задача, в «Брони» декабря её нет
+
+
+def test_next_contact_next_shift(env):
+    """«Следующий контакт» → «Следующая смена»: есть смена — её день 10:00; нет расписания — лист ожидания,
+    а появилась смена — заявка выходит в неё."""
+    from app import clock
+    c = login(env)
+    liana = make_manager(c, "liana61", "Лиана")
+    clock.freeze(datetime(2026, 12, 6, 11, 0))
+    lid = c.post("/api/leads", json={"phone": "+79260006101", "manager_id": liana}).json()["lead"]["id"]
+    group = lambda: next(x for x in c.get("/api/board").json()["leads"] if x["id"] == lid)["group"]  # noqa: E731
+    l = c.patch(f"/api/leads/{lid}", json={"status": "думает", "next_contact_at": "shift"}).json()["lead"]
+    assert l["next_contact_at"] is None and l["next_shift_wait"] is True
+    assert group() == "later"                                                      # расписания нет — лист ожидания
+    clock.freeze(datetime(2026, 12, 9, 11, 0))
+    assert group() == "later"                                                      # дни идут, смен нет — ждёт
+    c.put("/api/shifts", json={"day": "2026-12-06", "manager_id": liana})          # смена в тот же день не считается
+    c.put("/api/shifts", json={"day": "2026-12-11", "manager_id": liana})
+    assert group() == "later"
+    l = c.get(f"/api/leads/{lid}").json()["lead"]
+    assert l["next_contact_at"].startswith("2026-12-11T10:00") and l["next_shift_wait"] is False
+    clock.freeze(datetime(2026, 12, 11, 10, 30))
+    assert group() == "act"                                                        # первая смена — в работу
+    # смена уже в расписании — дата ставится сразу; очистили — ожидание снимается
+    clock.freeze(datetime(2026, 12, 11, 12, 0))
+    c.put("/api/shifts", json={"day": "2026-12-14", "manager_id": liana})
+    l = c.patch(f"/api/leads/{lid}", json={"next_contact_at": "shift"}).json()["lead"]
+    assert l["next_contact_at"].startswith("2026-12-14T10:00") and not l["next_shift_wait"]
+    lid2 = c.post("/api/leads", json={"phone": "+79260006102", "manager_id": make_manager(c, "egor61", "Егор")}).json()["lead"]["id"]
+    assert c.patch(f"/api/leads/{lid2}", json={"next_contact_at": "shift"}).json()["lead"]["next_shift_wait"]
+    l = c.patch(f"/api/leads/{lid2}", json={"next_contact_at": ""}).json()["lead"]
+    assert not l["next_shift_wait"] and l["next_contact_at"] is None

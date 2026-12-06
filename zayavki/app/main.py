@@ -18,6 +18,7 @@ from .db import get_session, init_engine
 from . import push, tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, prev_month
+from .flags import NEXT_SHIFT, resolve_all_next_shift, resolve_next_shift
 from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, in_waitlist, is_again, is_alert, is_stale, lead_flag
 from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, PushSub, Setting, TariffDay, setting_on
 from .models import (
@@ -496,6 +497,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "adults": lead.adults,
         "package": lead.package,
         "next_contact_at": d(lead.next_contact_at),
+        "next_shift_wait": lead.next_shift_from is not None,   # «Следующая смена», ждём расписание
         "excursion_at": d(lead.excursion_at),
         "manager_comment": lead.manager_comment,
         "review": lead.review, "tint": lead.tint or "",
@@ -589,7 +591,22 @@ def apply_changes(s: Session, lead: Lead, data: dict, user: User | None, at: dat
     for field, raw in data.items():
         if field not in EDITABLE:
             raise HTTPException(422, f"Поле нельзя менять: {field}")
+        if field == "next_contact_at" and raw == NEXT_SHIFT:
+            # «Следующая смена»: есть смена в расписании — сразу её день, нет — ждём расписание в листе ожидания
+            old = lead.next_contact_at
+            lead.next_contact_at, lead.next_shift_from = None, shift_day(at)
+            resolve_next_shift(lead)
+            s.add(LeadEvent(lead_id=lead.id, user_id=user.id if user else None, field=field, old="" if old is None else str(old),
+                            new=str(lead.next_contact_at) if lead.next_contact_at else "следующая смена", at=at))
+            changed.append(field)
+            continue
         value = EDITABLE[field](raw)
+        if field == "next_contact_at" and lead.next_shift_from is not None:
+            lead.next_shift_from = None                # выбрали дату или очистили — ожидание смены снимается
+            if value is None:
+                s.add(LeadEvent(lead_id=lead.id, user_id=user.id if user else None, field=field, old="следующая смена", new="", at=at))
+                changed.append(field)
+                continue
         if field == "source_id" and value and user and user.role != "owner" and value != lead.source_id:
             src = s.get(Source, value)
             if src and src.name == OWNER_SOURCE[1]:
@@ -1006,6 +1023,7 @@ def register(app: FastAPI) -> None:
         if not lead or not can_see(user, lead):
             raise HTTPException(404, "Заявка не найдена")
         at = now()
+        resolve_next_shift(lead)
         events = s.scalars(select(LeadEvent).where(LeadEvent.lead_id == lead_id).order_by(LeadEvent.at, LeadEvent.id)).all()
         nxt = s.scalar(select(Shift.day).where(Shift.manager_id == lead.manager_id, Shift.day > shift_day(at)).order_by(Shift.day)) \
             if lead.manager_id else None
@@ -1022,6 +1040,7 @@ def register(app: FastAPI) -> None:
         в закрытые или в лист ожидания (Андрей, 02.12.2026). Период — только для «Брони» и «Закрыты»."""
         at = now()
         handover(s, at)
+        resolve_all_next_shift(s)        # появилось расписание — «Следующая смена» встаёт на день смены
         done = CLOSED_STATUSES | {BOOKED_STATUS}
         df, dt = parse_date(date_from), parse_date(date_to)
         lo = datetime.combine(df, datetime.min.time()) if df else datetime.min

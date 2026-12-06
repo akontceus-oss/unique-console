@@ -212,13 +212,15 @@ function datesPicker(list) {
 }
 // «Следующий контакт»: выбор нажатием — календарь (один день) и ползунок времени 10:00–22:00 с шагом 30 минут
 function ncText(v) {
+  if (v === "shift") return 'Следующая смена · <span class="muted">ждём расписание</span>';
   if (!v) return '<span class="muted">Выбрать дату и время</span>';
   const d = v.slice(0, 10), now = serverNow(), tm = new Date(now); tm.setDate(tm.getDate() + 1);
   const word = d === isoDay(now) ? "Сегодня" : d === isoDay(tm) ? "Завтра" : WEEKDAYS_SHORT[parseISO(d).getDay()];
   return `${word}, ${fmtDate(d).slice(0, 5)} · <b>${v.slice(11, 16)}</b>`;
 }
-function contactPicker(v, next) {
-  return `<div class="dates nc" data-time="1" data-next="${esc(next || "")}" data-dates="${esc(v ? v.slice(0, 10) : "")}"><button type="button" class="dates-field">${ncText(v)}</button><input type="hidden" value="${esc(v)}"></div>`;
+// ns — это «Следующий контакт»: внизу кнопка «Следующая смена» (нет расписания — заявка ждёт его в листе ожидания)
+function contactPicker(v, next, ns) {
+  return `<div class="dates nc" data-time="1" ${ns ? 'data-ns="1"' : ""} data-next="${esc(next || "")}" data-dates="${esc(v && v !== "shift" ? v.slice(0, 10) : "")}"><button type="button" class="dates-field">${ncText(v)}</button><input type="hidden" value="${esc(v)}"></div>`;
 }
 // одна дата без маски: пустое поле с календариком справа, выбор — нажатием
 function datePickOne(v) {
@@ -288,8 +290,9 @@ function openDatesPop(box, onClose) {
         <input type="range" min="${J_OPEN}" max="${J_CLOSE}" step="60" value="${tmin}" list="dp-hours">
         <datalist id="dp-hours">${Array.from({ length: 13 }, (_, i) => `<option value="${J_OPEN + i * 60}"></option>`).join("")}</datalist>
         <div class="dp-tscale">${Array.from({ length: 13 }, (_, i) => `<span>${10 + i}</span>`).join("")}</div>
-        <div class="dp-quick"><button type="button" data-plus="0">Сегодня</button><button type="button" data-plus="1">Завтра</button>${box.dataset.next
-          ? `<button type="button" data-day="${box.dataset.next}">Следующая смена · ${WEEKDAYS_SHORT[parseISO(box.dataset.next).getDay()]} ${fmtDate(box.dataset.next).slice(0, 5)}</button>` : ""}</div></div>`
+        <div class="dp-quick">${box.dataset.ns
+          ? `<button type="button" data-shift class="${hid.value === "shift" ? "on" : ""}">Следующая смена${box.dataset.next ? ` · ${WEEKDAYS_SHORT[parseISO(box.dataset.next).getDay()]} ${fmtDate(box.dataset.next).slice(0, 5)}` : ""}</button>`
+          : '<button type="button" data-plus="0">Сегодня</button><button type="button" data-plus="1">Завтра</button>'}</div></div>`
         : one ? "" : `<div class="dp-sel">${esc(fmtDateList([...sel])) || "Нажимайте на дни, можно несколько"}</div>`}
       <div class="dp-foot"><button type="button" class="btn small ghost" data-clear>Очистить</button><button type="button" class="btn small primary" data-done>Готово</button></div>`;
   };
@@ -311,7 +314,14 @@ function openDatesPop(box, onClose) {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.nav) { cur.setMonth(cur.getMonth() + +b.dataset.nav); draw(); place(); return; }
-    if (b.dataset.day) { sel.clear(); sel.add(b.dataset.day); sync(); draw(); return; }
+    if ("shift" in b.dataset) {
+      // смена в расписании есть — её день, 10:00; нет — «ждём расписание», заявка выйдет в первую смену менеджера
+      sel.clear();
+      if (box.dataset.next) { sel.add(box.dataset.next); tmin = J_OPEN; sync(); }
+      else { hid.value = "shift"; hid.dispatchEvent(new Event("change", { bubbles: true })); box.querySelector(".dates-field").innerHTML = ncText("shift"); }
+      closeDatesPop();
+      return;
+    }
     if (b.dataset.plus) { const d = serverNow(); d.setDate(d.getDate() + +b.dataset.plus); sel.clear(); sel.add(isoDay(d)); sync(); draw(); return; }
     if (b.dataset.d && one) { const was = sel.has(b.dataset.d); sel.clear(); if (!was) sel.add(b.dataset.d); sync(); closeDatesPop(); return; }
     if (b.dataset.d && timed) { const was = sel.has(b.dataset.d); sel.clear(); if (!was) sel.add(b.dataset.d); sync(); draw(); return; }
@@ -343,7 +353,7 @@ function columns() {
     { k: "status", t: "Статус", type: "select", opts: m.statuses, show: (l) => statusPill(l.status) },
     { k: "refusal_reason", t: "Причина отказа", type: "select", opts: [...(m.refusal_reasons || []), ...(m.nontarget_reasons || [])] },
     { k: "package", t: "Пакет", type: "select", opts: m.packages, free: true },
-    { k: "next_contact_at", t: "Следующий контакт", type: "datetime", show: (l) => esc(fmtDT(l.next_contact_at)) },
+    { k: "next_contact_at", t: "Следующий контакт", type: "datetime", show: (l) => (l.next_shift_wait ? "следующая смена" : esc(fmtDT(l.next_contact_at))) },
     { k: "manager_comment", t: "Комментарий банкетного менеджера", type: "textarea" },
     { k: "review", t: "Отзыв", type: "textarea" },
   ];
@@ -721,7 +731,7 @@ async function openLead(id) {
     // число из вертикального списка; пока не выбрано — поле пустое (список при открытии встаёт на 7)
     else if (type === "pick") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="pick-btn ${v ? "" : "def"}" data-def="${PICK_DEFAULT}">${esc(v)}</button>`;
     else if (type === "bookdate") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="book-btn" id="l-bookdate"></button>`;
-    else if (type === "datetime") input = contactPicker(v ? v.slice(0, 16) : "", data.next_shift);
+    else if (type === "datetime") input = contactPicker(l.next_shift_wait ? "shift" : v ? v.slice(0, 16) : "", data.next_shift, true);
     else if (type === "source") input = sourceSelect(v);
     else if (type === "status") input = sel(m.statuses, v).replace("<select>", `<select class="st-select ${STATUS_CLASS[v] || ""}">`);
     else if (type === "statuses") {
@@ -874,6 +884,7 @@ async function openLead(id) {
       }
       let old = l[k] ?? (lab.dataset.type === "source" ? null : "");
       if (lab.dataset.type === "datetime" && old) old = old.slice(0, 16);
+      if (k === "next_contact_at" && l.next_shift_wait) old = "shift";
       if (k === "phone") old = l.phone;
       if (String(v ?? "") !== String(old ?? "")) body[k] = v;
     }
@@ -1145,7 +1156,7 @@ function boardCard(l) {
     ${l.again ? `<div class="b-again">🔁 Повторное обращение${l.manager_id !== state.me?.id && l.manager ? ` · ведёт ${esc(l.manager)}` : ""} · ${l.merged_count + 1}-е</div>` : ""}
     ${boardSource(l)}
     ${l.holiday_dates?.length ? `<div class="b-date">Праздник: ${esc(l.holiday_dates.map((d) => fmtDate(d)).join(", "))}</div>` : ""}
-    <div class="b-tags"><span class="b-st ${STATUS_CLASS[l.status] || ""}">${esc(stLabel(l.status))}</span>${l.next_contact_at ? `<span class="b-next">Связаться ${fmtDT(l.next_contact_at)}</span>` : ""}</div>
+    <div class="b-tags"><span class="b-st ${STATUS_CLASS[l.status] || ""}">${esc(stLabel(l.status))}</span>${l.next_contact_at ? `<span class="b-next">Связаться ${fmtDT(l.next_contact_at)}</span>` : l.next_shift_wait ? '<span class="b-next">Связаться в следующую смену</span>' : ""}</div>
     ${paid && l.booking_missing?.length ? `<div class="b-missing">Дозаполнить: ${esc(l.booking_missing.join(", "))}</div>` : ""}
     ${boardLast(l)}
   </article>`;
