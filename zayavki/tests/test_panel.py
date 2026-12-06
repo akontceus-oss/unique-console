@@ -934,8 +934,11 @@ def test_tg_overdue_and_schedule_alerts(env):
     def sched(at):
         with session_scope() as s:
             tg_alerts.check_schedule(s, at, api)
+    c.post("/api/users", json={"login": "dir7", "name": "Татьяна", "role": "director", "password": "pass123"})
+    c.post("/api/users", json={"login": "sen7", "name": "Екатерина", "role": "senior", "password": "pass123"})
     sched(datetime(2026, 11, 29, 11, 0)); assert len(sent) == 2            # раньше 12:00 — нет
     sched(datetime(2026, 11, 29, 12, 5)); assert len(sent) == 3
+    assert "Екатерина" in sent[2]["text"] and "Татьяна" not in sent[2]["text"]   # отмечаем только старшего менеджера
     assert "не полностью" in sent[2]["text"] and "пн 30.11" in sent[2]["text"] and "вт 01.12" in sent[2]["text"]
     sched(datetime(2026, 11, 29, 12, 6)); assert len(sent) == 3            # один раз
     sched(datetime(2026, 11, 28, 12, 5)); assert len(sent) == 3            # не воскресенье
