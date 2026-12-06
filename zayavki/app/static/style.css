@@ -1732,6 +1732,45 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #f-range-pop.range-pop { position: fixed !important; left: 12px !important; right: 12px !important; width: auto !important; max-width: 400px; margin: 0 auto; z-index: 40; }
 }
 
+/* ===== Карточка на телефоне, шаг 2 (Андрей, 06.12.2026) ===== */
+.pb-mob { display: none; }
+@media (max-width: 760px) {
+  /* предоплата — одна зелёная кнопка слева; сумму вручную и дату на телефоне не показываем (они есть на компьютере) */
+  #l-body .status-bar > .prepaid-box, #l-body .status-bar > .pb-date { display: none !important; }
+  #l-body .pb-mob { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; min-width: 132px; padding: 0 22px;
+    border: 2px solid #2f9e5a; border-radius: 999px; background: #fff; color: #1f6b3d; font-family: inherit; font-size: 16px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; }
+  #l-body .pb-mob.on { background: var(--sel-paid); color: #111114; }
+  #l-body .status-bar > .st-sep:first-of-type { margin-top: 10px !important; }
+
+  /* связь — без цветных кругов: переключатель с подписями, как «Доска / Таблица» */
+  #l-body .contact-row { background: none !important; border-radius: 0 !important; margin: 10px 0 0 !important; padding: 10px 0 0 !important; border-top: 1px solid #e6e6e0; }
+  #l-body [data-k=contact_channel] .seg { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px !important; padding: 3px; background: #ecece7 !important; border-radius: 999px; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico { display: block !important; min-width: 0; flex: none !important; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico > span { width: 100% !important; height: 34px !important; padding: 0 2px !important; border: 0 !important; border-radius: 999px !important;
+    background: transparent !important; color: #111114 !important; font-size: 13px !important; font-weight: 500 !important; letter-spacing: -.2px; justify-content: center; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico .ch-ico { display: none !important; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico .ch-txt { display: inline !important; font-style: normal; }
+  #l-body [data-k=contact_channel] .seg > .seg-tab.has-ico input:checked + span { background: #111114 !important; color: #fff !important; box-shadow: none !important; outline: 0 !important; }
+
+  /* экскурсия — отдельный островок под «Следующим контактом» */
+  #l-body .card-exc { background: var(--panel); border-radius: 18px; padding: 10px 12px; margin: 12px 0; }
+  #l-body .card-exc .excursion-tag { background: none !important; padding: 2px 0 !important; }
+  #l-body .card-exc .exc-when { margin-top: 10px; }
+  /* сайт и utm — в самом низу */
+  #l-body > .l-srcline { margin: 14px 2px 4px; word-break: break-word; }
+}
+/* колесо суммы предоплаты (как выбор времени на iPhone) */
+.wheel-back { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.28); display: flex; align-items: flex-end; justify-content: center; }
+.wheel-sheet { width: 100%; max-width: 420px; background: var(--panel, #fff); border-radius: 24px 24px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+.wheel-title { text-align: center; font-size: 16px; }
+.wheel { position: relative; height: 220px; }
+.wheel-band { position: absolute; left: 0; right: 0; top: 88px; height: 44px; border-radius: 12px; background: #eef7f1; pointer-events: none; }
+.wheel-list { position: relative; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; padding: 88px 0; box-sizing: border-box; scrollbar-width: none; }
+.wheel-list::-webkit-scrollbar { display: none; }
+.wheel-it { height: 44px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; font-size: 20px; color: #111114; cursor: pointer; }
+.wheel-it.on { font-weight: 700; }
+.wheel-btns { display: flex; justify-content: space-between; gap: 10px; }
+.wheel-btns .btn { height: 44px; padding: 0 18px; }
 /* выбранный период на телефоне: кнопка растягивается под даты, «Сегодня | Месяц» сжимается — текст не вылезает, страница не съезжает */
 @media (max-width: 760px) {
   #tab-leads .filters > #f-quick { flex: 1 1 0 !important; min-width: 0 !important; }
