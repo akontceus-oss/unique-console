@@ -1094,8 +1094,8 @@ dash.calc('journal_counts', {
       : d3.scaleLinear([0, d3.max(vals) || 1], [H - mb, mt]).nice();
     const ticks = y.ticks(4).filter((t) => !opt.invert || t >= 1);
     const ml = Math.ceil(d3.max(ticks, (t) => measure(svg, opt.tick(t)))) + 8;
-    const last = data[data.length - 1];
-    const ends = series.map((s) => ({ s, text: `${s.name} ${opt.fmt(last[s.key])}`, y: y(num(last[s.key]) || 0) }));
+    const lastOf = (s) => (opt.checks ? [...data].reverse().find((d) => isNum(num(d[s.key]))) : data[data.length - 1]) || {};
+    const ends = series.map((s) => ({ s, text: `${s.name} ${opt.fmt(lastOf(s)[s.key])}`, y: y(num(lastOf(s)[s.key]) || 0) }));
     const mr = Math.ceil(d3.max(ends, (e) => measure(svg, e.text, 'ph-endlabel'))) + 12;
     const ext = d3.extent(dates);
     if (+ext[0] === +ext[1]) { ext[0] = d3.utcDay.offset(ext[0], -3); ext[1] = d3.utcDay.offset(ext[1], 3); }  // одна проверка — точка посередине
@@ -1105,8 +1105,25 @@ dash.calc('journal_counts', {
       grid.append('line').attr('class', (t === 0 && !opt.invert) ? 'ph-axisline' : 'ph-gridline').attr('x1', ml).attr('x2', W - mr).attr('y1', y(t)).attr('y2', y(t));
       grid.append('text').attr('class', 'ph-tick').attr('x', ml - 8).attr('y', y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text(opt.tick(t));
     }
-    const n = Math.max(2, Math.floor((W - ml - mr) / 80));
-    xLabels(svg, x.ticks(n).map((t) => ({ x: x(t), text: dateRu(t.toISOString()) })), W, H, ml, mr);
+    if (opt.checks) {
+      // ось по датам проверок: последняя проверка подписана всегда, остальные — сколько влезает, справа налево
+      const picked = [];
+      let leftEdge = Infinity;
+      for (let i = dates.length - 1; i >= 0; i--) {
+        const text = dateRu(dates[i].toISOString()), w = measure(svg, text), cx = Math.max(ml + w / 2, Math.min(W - mr - w / 2, x(dates[i])));
+        if (cx + w / 2 > leftEdge - 10) continue;
+        picked.unshift({ x: cx, text, last: i === dates.length - 1 });
+        leftEdge = cx - w / 2;
+      }
+      for (const it of picked) {
+        svg.append('line').attr('class', 'ph-gridline').attr('x1', it.x).attr('x2', it.x).attr('y1', H - mb).attr('y2', H - mb + 4);
+        svg.append('text').attr('class', 'ph-tick').attr('x', it.x).attr('y', H - 6).attr('text-anchor', 'middle')
+          .attr('font-weight', it.last ? 600 : null).attr('fill', it.last ? 'currentColor' : null).text(it.text);
+      }
+    } else {
+      const n = Math.max(2, Math.floor((W - ml - mr) / 80));
+      xLabels(svg, x.ticks(n).map((t) => ({ x: x(t), text: dateRu(t.toISOString()) })), W, H, ml, mr);
+    }
     // плавная линия; под первой — мягкая заливка цветом линии (кроме перевёрнутой шкалы позиций)
     const base = opt.invert ? null : y(Math.max(0, y.domain()[0]));
     series.forEach((s, k) => {
@@ -1117,13 +1134,16 @@ dash.calc('journal_counts', {
         const g = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
         g.append('stop').attr('offset', 0).attr('stop-color', s.color).attr('stop-opacity', 0.22);
         g.append('stop').attr('offset', 1).attr('stop-color', s.color).attr('stop-opacity', 0);
-        const area = d3.area().defined(defined).curve(curve).x((d, i) => x(dates[i])).y0(base).y1((d) => y(num(d[s.key])));
-        svg.append('path').attr('d', area(data)).attr('fill', `url(#${gid})`);
+        const pts = data.map((d, i) => [dates[i], d]).filter(([, d]) => !opt.checks || defined(d));
+        const area = d3.area().defined(([, d]) => defined(d)).curve(curve).x(([t]) => x(t)).y0(base).y1(([, d]) => y(num(d[s.key])));
+        svg.append('path').attr('d', area(pts)).attr('fill', `url(#${gid})`);
       }
     });
     for (const s of series) {
-      const line = d3.line().defined((d) => isNum(num(d[s.key]))).curve(data.length > 2 ? d3.curveMonotoneX : d3.curveLinear).x((d, i) => x(dates[i])).y((d) => y(num(d[s.key])));
-      svg.append('path').attr('d', line(data)).attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', 2.5).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
+      // по проверкам Яндекс и Google проверяются в разные дни: соединяем точки ряда через чужие даты
+      const pts = data.map((d, i) => [dates[i], d]).filter(([, d]) => !opt.checks || isNum(num(d[s.key])));
+      const line = d3.line().defined(([, d]) => isNum(num(d[s.key]))).curve(pts.length > 2 ? d3.curveMonotoneX : d3.curveLinear).x(([t]) => x(t)).y(([, d]) => y(num(d[s.key])));
+      svg.append('path').attr('d', line(pts)).attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', 2.5).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
       if (opt.dots) data.forEach((d, i) => { const v = num(d[s.key]); if (isNum(v)) svg.append('circle').attr('cx', x(dates[i])).attr('cy', y(v)).attr('r', 3).attr('fill', s.color); });
     }
     ends.sort((a, b) => a.y - b.y);
@@ -1144,8 +1164,9 @@ dash.calc('journal_counts', {
         const xx = x(dates[i]);
         rule.attr('x1', xx).attr('x2', xx).attr('visibility', 'visible');
         series.forEach((s, k) => { const v = num(d[s.key]); dots[k].attr('cx', xx).attr('cy', y(v || 0)).attr('visibility', isNum(v) ? 'visible' : 'hidden'); });
-        const lines = [el('div', 'ph-tip-d', dateRu(d.date))];
+        const lines = [el('div', 'ph-tip-d', (opt.checks ? 'Проверка ' : '') + dateRu(d.date))];
         for (const s of series) {
+          if (opt.checks && !isNum(num(d[s.key]))) continue;  // в этот день этот поисковик не проверяли
           const row = el('div');
           const sw = el('span', 'ph-sw');
           sw.style.background = s.color;
@@ -1813,8 +1834,8 @@ dash.calc('journal_counts', {
       row[h.region + ':top10'] = num(h.top10);
     }
     const pts = Object.values(byDate).sort((a, b) => (a.date < b.date ? -1 : 1));
-    drawLines(document.getElementById(visId), pts, series, { fmt: (v) => visText(v), tick: visTick, label: 'Видимость по проверкам', dots: true });
-    drawLines(document.getElementById(topId), pts, series.map((s) => ({ ...s, key: s.key + ':top10' })), { fmt: int, tick: (t) => nf.format(t), label: 'Запросов в топ-10 по проверкам', dots: true });
+    drawLines(document.getElementById(visId), pts, series, { fmt: (v) => visText(v), tick: visTick, label: 'Видимость по проверкам', dots: true, checks: true });
+    drawLines(document.getElementById(topId), pts, series.map((s) => ({ ...s, key: s.key + ':top10' })), { fmt: int, tick: (t) => nf.format(t), label: 'Запросов в топ-10 по проверкам', dots: true, checks: true });
   }
 
   function drawSeo() {
