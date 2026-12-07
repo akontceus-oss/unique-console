@@ -279,6 +279,11 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-donut-legend .ph-dl-l { font-weight: 400; color: #4a4a52; }
 .ph-donut-legend .ph-dl-b { font-weight: 700; font-size: 14px; color: #1f7a4d; }
 .ph-donut-legend .ph-dl-b.ph-zero { color: #b8b8be; font-weight: 400; }
+.ph-donut-legend .ph-sub-site { font-size: 12.5px; }
+.ph-donut-legend .ph-sub-site > span:nth-child(2) { padding-left: 10px; font-weight: 600; }
+.ph-donut-legend .ph-sub-how { font-size: 12px; color: #6a6a72; }
+.ph-donut-legend .ph-sub-how > span:nth-child(2) { padding-left: 22px; }
+.ph-donut-legend .ph-sub-how .ph-dl-b { font-size: 12.5px; }
 .ph-donut-legend .ph-head-row { color: #6a6a72; font-size: 11px; }
 .ph-donut-legend .ph-dl-none > span:nth-child(2) { color: #6a6a72; }
 .ph-donut-legend .ph-head-row .ph-dl-l, .ph-donut-legend .ph-head-row .ph-dl-b { font-size: 11px; font-weight: 500; }
@@ -2348,6 +2353,7 @@ dash.calc('journal_counts', {
 
   // кольцо «Откуда заявки»: чем больше доля, тем толще сектор
   const DONUT_SKIP = 'Без источника';
+  const srcName = (n) => (n === 'Сайт' ? 'Сайт (без рекламы)' : n);
   function dashDonut() {
     const rows = rowsOf('sources').filter((r) => num(r.leads) > 0);
     const known = rows.filter((r) => r.source !== DONUT_SKIP);
@@ -2364,7 +2370,7 @@ dash.calc('journal_counts', {
     if (!total) return;
     const W = 320, H = 250, cx = 160, cy = 125, r0 = 48, max = d3.max(known, (r) => num(r.leads));
     const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).style('max-width', '340px').attr('role', 'img')
-      .attr('aria-label', 'Доли источников заявок: ' + known.map((r) => `${r.source} ${Math.round(100 * num(r.leads) / all)}%`).join(', '));
+      .attr('aria-label', 'Доли источников заявок: ' + known.map((r) => `${srcName(r.source)} ${Math.round(100 * num(r.leads) / all)}%`).join(', '));
     const pie = d3.pie().value((r) => num(r.leads)).sort(null).padAngle(0.02)(known);
     const tip = tipFor(box);
     pie.forEach((p, i) => {
@@ -2374,7 +2380,9 @@ dash.calc('journal_counts', {
       svg.append('path').attr('d', arc(p)).attr('transform', `translate(${cx},${cy})`).attr('fill', color)
         .on('pointerenter pointermove', (event) => {
           const [mx, my] = d3.pointer(event, box);
-          tip.replaceChildren(el('div', '', p.data.source), el('div', 'ph-tip-d', `заявок ${int(p.data.leads)} · броней ${int(p.data.bookings)}`));
+          const extra = p.data.source === 'Сайт'
+            ? rowsOf('site_breakdown').map((x) => el('div', 'ph-tip-d', `${x.site_name.split(' · ')[0]} · ${x.how_name}: ${int(x.leads)}`)) : [];
+          tip.replaceChildren(el('div', '', srcName(p.data.source)), el('div', 'ph-tip-d', `заявок ${int(p.data.leads)} · броней ${int(p.data.bookings)}`), ...extra);
           placeTip(box, tip, mx, my);
         })
         .on('pointerleave', () => { tip.hidden = true; });
@@ -2391,10 +2399,25 @@ dash.calc('journal_counts', {
     svg.append('text').attr('x', cx).attr('y', cy - 6).attr('text-anchor', 'middle').attr('class', 'ph-tick').text('заявок');
     svg.append('text').attr('x', cx).attr('y', cy + 16).attr('text-anchor', 'middle').attr('font-size', 22).attr('font-weight', 500).attr('fill', 'currentColor').text(int(all));
     const head = el('div', 'ph-head-row'); head.append(el('span'), el('span', '', 'Источник'), el('span', 'ph-dl-l', 'заявки'), el('span', 'ph-dl-b', 'брони')); lg.append(head);
+    const sites = rowsOf('site_breakdown');
+    const cell = (v) => el('b', 'ph-dl-b' + (num(v) ? '' : ' ph-zero'), int(v));
     known.forEach((r, i) => {
       const row = el('div'); const sw = el('i'); sw.style.background = dash.colors[i % dash.colors.length];
-      row.append(sw, el('span', '', r.source), el('span', 'ph-dl-l', int(r.leads)), el('b', 'ph-dl-b' + (num(r.bookings) ? '' : ' ph-zero'), int(r.bookings)));
+      row.append(sw, el('span', '', srcName(r.source)), el('span', 'ph-dl-l', int(r.leads)), cell(r.bookings));
       lg.append(row);
+      if (r.source !== 'Сайт' || !sites.length) return;
+      // Андрей 07.12: какой сайт и как пришли — поиск Яндекса, Google или напрямую
+      for (const [, list] of d3.group(sites, (x) => x.site)) {
+        const head = el('div', 'ph-sub-site');
+        head.append(el('span'), el('span', '', list[0].site_name), el('span', 'ph-dl-l', int(d3.sum(list, (x) => num(x.leads)))),
+          cell(d3.sum(list, (x) => num(x.bookings))));
+        lg.append(head);
+        for (const x of list) {
+          const sub = el('div', 'ph-sub-how');
+          sub.append(el('span'), el('span', '', x.how_name), el('span', 'ph-dl-l', int(x.leads)), cell(x.bookings));
+          lg.append(sub);
+        }
+      }
     });
     if (none && num(none.leads)) {
       const row = el('div', 'ph-dl-none'); const sw = el('i'); sw.style.background = '#d6d6d0';
