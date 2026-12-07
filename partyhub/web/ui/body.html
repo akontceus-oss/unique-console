@@ -2353,7 +2353,7 @@ dash.calc('journal_counts', {
 
   // кольцо «Откуда заявки»: чем больше доля, тем толще сектор
   const DONUT_SKIP = 'Без источника';
-  const srcName = (n) => (n === 'Сайт' ? 'Сайт (без рекламы)' : n);
+  const srcName = (n) => (n === 'Сайт' ? 'Сайт (без рекламы)' : n === 'Поиск' ? 'Поиск (со слов клиента или по метке)' : n);
   function dashDonut() {
     const rows = rowsOf('sources').filter((r) => num(r.leads) > 0);
     const known = rows.filter((r) => r.source !== DONUT_SKIP);
@@ -2405,6 +2405,15 @@ dash.calc('journal_counts', {
       const row = el('div'); const sw = el('i'); sw.style.background = dash.colors[i % dash.colors.length];
       row.append(sw, el('span', '', srcName(r.source)), el('span', 'ph-dl-l', int(r.leads)), cell(r.bookings));
       lg.append(row);
+      if (r.source === 'Поиск') {
+        // «Поиск» — со слов клиента (тег в панели) или по метке; это не визиты Метрики, поэтому отдельно от «Сайта»
+        for (const x of rowsOf('search_breakdown')) {
+          const sub = el('div', 'ph-sub-how');
+          sub.append(el('span'), el('span', '', x.how_name), el('span', 'ph-dl-l', int(x.leads)), cell(x.bookings));
+          lg.append(sub);
+        }
+        return;
+      }
       if (r.source !== 'Сайт' || !sites.length) return;
       // Андрей 07.12: какой сайт и как пришли — поиск Яндекса, Google или напрямую
       for (const [, list] of d3.group(sites, (x) => x.site)) {

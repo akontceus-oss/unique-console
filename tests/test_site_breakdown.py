@@ -33,6 +33,41 @@ def test_site_leads_split_by_site_and_how_they_came(session):
     rows = site_breakdown(session, date(2026, 12, 1), date(2026, 12, 7))
     got = {(r["site"], r["how"]): (r["leads"], r["bookings"]) for r in rows}
     assert got == {("hbmsk", "search_yandex"): (1, 1), ("vnukovo", "search_google"): (1, 0),
-                   ("vnukovo", "direct_entry"): (1, 0), ("", "unknown"): (1, 0)}
+                   ("vnukovo", "direct_entry"): (1, 0), ("", "no_id"): (1, 0)}
     assert [r["site"] for r in rows] == ["hbmsk", "vnukovo", "vnukovo", ""]  # Happy Birthday первым, Яндекс раньше прямых
-    assert rows[0]["how_name"] == "Яндекс Поиск" and rows[-1]["site_name"] == "Сайт не известен"
+    assert rows[0]["how_name"] == "Яндекс Поиск" and rows[0]["site_name"] == "happy-birthday-msk.ru"
+    assert rows[-1]["site_name"] == "Сайт не известен" and rows[-1]["how_name"] == "Нет номера посетителя Метрики"
+
+
+def test_two_panel_leads_same_phone_stay_two(session):
+    """№447 вчера и №451 сегодня с одного телефона: в панели две заявки — в консоли тоже две, у каждой свой статус."""
+    from partyhub.models import CrmRecord, Lead as L
+    from partyhub.pipeline.merge import rebuild_leads
+
+    ph = "+79001112233"
+    for ext, at, st in (("447", datetime(2026, 12, 6, 22, 50), "lost"), ("451", datetime(2026, 12, 7, 11, 8), "prepaid")):
+        session.add(Touch(source="panel", system="zayavki", external_id=f"lead:{ext}", created_at=at, phone=ph, extra={}))
+        session.add(CrmRecord(entity="panel", external_id=ext, phone=ph, status=st, status_raw=st, created_at=at))
+    session.add(Touch(source="call", system="callibri", external_id="c1", created_at=datetime(2026, 12, 7, 11, 0), phone=ph))
+    session.flush()
+    rebuild_leads(session)
+    leads = session.query(L).order_by(L.first_touch_at).all()
+    assert [(l.first_touch_at.day, l.status) for l in leads] == [(6, "lost"), (7, "prepaid")]
+
+
+def test_bookings_counted_by_payment_day(session):
+    """Заявка 3.12, предоплата 7.12: бронь — в 7 декабря (как в панели), заявка — в 3 декабря."""
+    from partyhub.pipeline import metrics as M
+
+    session.add(Lead(first_touch_at=datetime(2026, 12, 3, 12), last_touch_at=datetime(2026, 12, 3, 12), channel="panel",
+                     source_label="Директ · РСЯ", source_channel="Яндекс Директ", source_detail="direct", status="prepaid",
+                     booked_at=date(2026, 12, 7)))
+    session.add(Lead(first_touch_at=datetime(2026, 12, 7, 10), last_touch_at=datetime(2026, 12, 7, 10), channel="panel",
+                     source_label="SEO", source_channel="Сайт", status="new"))
+    session.flush()
+    today = M.summary(session, date(2026, 12, 7), date(2026, 12, 7))["totals"]
+    assert today["leads_all"] == 1 and today["bookings_all"] == 1 and today["bookings_direct"] == 1
+    dec3 = M.summary(session, date(2026, 12, 3), date(2026, 12, 3))["totals"]
+    assert dec3["leads_all"] == 1 and dec3["bookings_all"] == 0
+    tiles = {t["key"]: t for t in M.source_tiles(session, date(2026, 12, 7), date(2026, 12, 7))}
+    assert tiles["direct"]["bookings"] == 1 and tiles["direct"]["leads"] == 0

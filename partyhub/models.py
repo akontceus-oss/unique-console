@@ -240,6 +240,7 @@ class CrmRecord(Base):
     utm_source: Mapped[str] = mapped_column(String(255), default="")
     utm_campaign: Mapped[str] = mapped_column(String(255), default="")
     utm_content: Mapped[str] = mapped_column(String(500), default="")
+    booked_at: Mapped[date | None] = mapped_column(Date, nullable=True)  # день брони: предоплата в панели, запись YCLIENTS
 
 
 class Lead(Base):
@@ -276,6 +277,9 @@ class Lead(Base):
     party_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     guests: Mapped[int | None] = mapped_column(Integer, nullable=True)
     crm_external_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # день брони (Андрей 07.12.2026: «сегодня 6 броней» — это оплаченные сегодня, в том числе по старым заявкам).
+    # Предоплата в панели, иначе запись YCLIENTS; нет — None, тогда брони считаются по дню заявки.
+    booked_at: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     missed_call: Mapped[bool] = mapped_column(Boolean, default=False)
 
 

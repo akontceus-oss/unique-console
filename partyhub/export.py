@@ -95,6 +95,13 @@ def _site_breakdown(session: Session, d1: date, d2: date) -> list[dict]:
     return site_breakdown(session, d1, d2)
 
 
+def _search_breakdown(session: Session, d1: date, d2: date) -> list[dict]:
+    """Заявки «Поиск» по поисковикам (Яндекс, Google, не указан)."""
+    from .pipeline.site_breakdown import search_breakdown
+
+    return search_breakdown(session, d1, d2)
+
+
 def _business_weather_sets(session: Session, d2: date, sm: dict, sq: dict) -> dict[str, list[dict]]:
     """«Погода в бизнесе»: оценка, шкалы, брони на 30 дней по неделям и по дням недели."""
     from .pipeline.business_weather import business_weather
@@ -173,6 +180,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         **_weather_sets(session, d2),
         **_business_weather_sets(session, d2, sm, sq),
         "site_breakdown": _site_breakdown(session, d1, d2),
+        "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),
         "leads": M.leads_list(session, d1, d2),
