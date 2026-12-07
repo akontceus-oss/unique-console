@@ -140,7 +140,8 @@ def month_stats(s: Session, month: date, today: date) -> dict:
     src: dict[str, list[Lead]] = {}
     for l in leads:
         src.setdefault(source_label(l), []).append(l)
-    sources = [{"name": k, "leads": len(v), "booked": sum(1 for l in v if l.status == BOOKED_STATUS)}
+    sources = [{"name": k, "leads": len(v), "booked": sum(1 for l in v if l.status == BOOKED_STATUS),
+                "source_id": v[0].source_id if v[0].source_id is not None else -1}
                for k, v in sorted(src.items(), key=lambda kv: -len(kv[1]))]
     reasons: dict[str, int] = {}
     for l in leads:

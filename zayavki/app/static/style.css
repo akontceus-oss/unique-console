@@ -1895,3 +1895,8 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #l-title .lt-sub.has-mgr .lt-when { display: none; }
   #l-title .lt-sub.has-mgr .lt-mgr { font-size: 16px; color: #111114; max-width: 150px; }
 }
+/* сводка: строку источника можно нажать — откроются заявки этого источника */
+#team .t-src { cursor: pointer; }
+#team .t-src:hover td { background: #f3f3ef; }
+#team .t-src td:first-child { text-decoration: underline dotted; text-underline-offset: 3px; }
+@media (max-width: 760px) { #tab-leads .filters > #f-source { flex: 1 1 100% !important; } }

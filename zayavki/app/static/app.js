@@ -161,6 +161,12 @@ function fillFilters() {
   const m = state.meta;
   $("#f-status").innerHTML = '<option value="">Все статусы</option>' + m.statuses.map((s) => `<option value="${esc(s)}">${esc(stLabel(s))}</option>`).join("") + (isOwner() ? '<option value="удалена">🗑 Удалённые заявки</option>' : "");
   $("#f-manager").innerHTML = '<option value="">Все менеджеры</option>' + m.managers.filter((x) => x.active).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  // фильтр «Источник» — у разработчика и директора: какие заявки пришли из «Яндекс Карт», с сайта и т. д.
+  const sg = {};
+  for (const s of m.sources) (sg[s.group] ||= []).push(s);
+  $("#f-source").innerHTML = '<option value="">Все источники</option><option value="-1">Канал не указан</option>' +
+    Object.entries(sg).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((s) => `<option value="${s.id}">${esc(s.name)}${s.active ? "" : " (скрыт)"}</option>`).join("")}</optgroup>`).join("");
+  $("#f-source").classList.toggle("hidden", !["owner", "director"].includes(state.me?.role));
 }
 const CAL_ICON_BIG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
 const CAL_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M16 3v4M8 3v4M4 11h16"/></svg>';
@@ -241,7 +247,7 @@ $("#f-range-pop").addEventListener("pointerover", (e) => {
 });
 document.addEventListener("click", (e) => { if (!e.target.closest(".period-box")) $("#f-range-pop")?.classList.add("hidden"); });
 
-["#f-q", "#f-manager", "#f-status"].forEach((sel) => {
+["#f-q", "#f-manager", "#f-status", "#f-source"].forEach((sel) => {
   let t;
   $(sel).addEventListener("input", () => { clearTimeout(t); t = setTimeout(loadLeads, 300); });
 });
@@ -430,6 +436,7 @@ async function loadLeads() {
   const q = v("#f-q").trim();
   if (v("#f-manager")) p.set("manager_id", v("#f-manager"));
   if (v("#f-status")) p.set("status", v("#f-status"));
+  if (v("#f-source")) p.set("source_id", v("#f-source"));
   let data;
   if (q) { p.set("q", q); p.set("limit", "500"); data = await api("/api/leads?" + p); }
   else {
@@ -2591,7 +2598,7 @@ async function renderTeam() {
         </dl></article>`;
     }).join("") || '<p class="muted">В этом месяце заявок нет.</p>'}</div>
     <div class="t-two">
-      <section class="t-card"><h3>По источникам</h3>${cur.sources.length ? `<table class="t-tab"><tr><th></th><th>Заявок</th><th>Стали бронью</th></tr>${cur.sources.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.leads}</td><td>${x.booked}</td></tr>`).join("")}</table>` : '<p class="muted">Заявок нет</p>'}</section>
+      <section class="t-card"><h3>По источникам</h3>${cur.sources.length ? `<table class="t-tab"><tr><th></th><th>Заявок</th><th>Стали бронью</th></tr>${cur.sources.map((x) => `<tr class="t-src" data-src="${x.source_id}" title="Показать эти заявки"><td>${esc(x.name)}</td><td>${x.leads}</td><td>${x.booked}</td></tr>`).join("")}</table>` : '<p class="muted">Заявок нет</p>'}</section>
       <section class="t-card"><h3>Причины отказа</h3>${cur.refusals.length ? `<table class="t-tab">${cur.refusals.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("")}</table>` : '<p class="muted">Отказов нет</p>'}</section>
     </div>
     ${alarm}
@@ -2604,6 +2611,14 @@ async function renderTeam() {
       <p><b>Отзывы</b> — у скольких броней с уже прошедшим праздником заполнен отзыв. Под цифрами — значение прошлого месяца.</p>
     </details>`;
   $$("#team [data-open-lead]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); openLead(+a.dataset.openLead); }));
+  $$("#team .t-src").forEach((tr) => (tr.onclick = () => {
+    // заявки этого источника за месяц сводки — в «Заявках», таблицей (там видны все, не только рабочие колонки)
+    $("#f-source").value = tr.dataset.src;
+    $('#tabs [data-tab="leads"]').click();
+    $('#f-view [data-v="table"]')?.click();
+    const last = new Date(y, mo, 0).getDate();
+    setPeriod(`${team.month}-01`, `${team.month}-${String(last).padStart(2, "0")}`);
+  }));
 }
 $("#t-prev").onclick = () => { const [y, m] = team.month.split("-").map(Number); const d = new Date(y, m - 2, 1); team.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderTeam(); };
 $("#t-next").onclick = () => { const [y, m] = team.month.split("-").map(Number); const d = new Date(y, m, 1); team.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderTeam(); };

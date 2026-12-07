@@ -63,6 +63,13 @@ from .phones import format_phone, normalize_phone
 STATIC = Path(__file__).parent / "static"
 
 
+
+def by_source(query, source_id: int | None):
+    """Фильтр «Источник» (разработчик и директор, 07.12.2026): id источника; -1 — канал не указан."""
+    if source_id is None:
+        return query
+    return query.where(Lead.source_id.is_(None)) if source_id == -1 else query.where(Lead.source_id == source_id)
+
 def create_app(database_url: str | None = None) -> FastAPI:
     init_engine(database_url)
     with _session() as s:
@@ -954,6 +961,7 @@ def register(app: FastAPI) -> None:
     def list_leads(
         request: Request,
         manager_id: int | None = None,
+        source_id: int | None = None,
         flag: str | None = None,
         status: str | None = None,
         q: str | None = None,
@@ -975,6 +983,7 @@ def register(app: FastAPI) -> None:
             query = query.where(Lead.status == status)
         else:
             query = query.where(Lead.status != DELETED_STATUS)   # удалённые — только в фильтре «Удалённые»
+        query = by_source(query, source_id)
         if q:
             like = f"%{q.strip()}%"
             digits = normalize_phone(q) or "".join(ch for ch in q if ch.isdigit())
@@ -1074,7 +1083,8 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/board")
     def board(manager_id: int | None = None, status: str | None = None, date_from: str | None = None,
-              date_to: str | None = None, user: User = Depends(current_user), s: Session = Depends(db)):
+              date_to: str | None = None, source_id: int | None = None,
+              user: User = Depends(current_user), s: Session = Depends(db)):
         """Доска заявок (и таблица — те же данные). Рабочие колонки — «Новые», «Нужно действие», «Ждём клиента» —
         и лист ожидания видны всегда, период на них не действует: заявка уходит из них только в бронь,
         в закрытые или в лист ожидания (Андрей, 02.12.2026). Период — только для «Брони» и «Закрыты»."""
@@ -1090,6 +1100,7 @@ def register(app: FastAPI) -> None:
                                        (Lead.created_at >= lo) & (Lead.created_at < hi),
                                        (Lead.status_at >= lo) & (Lead.status_at < hi)))
         query = query.where(Lead.status == status) if status else query.where(Lead.status != DELETED_STATUS)
+        query = by_source(query, source_id)
         if user.role in MANAGER_ROLES:
             # своё + чужие повторные, пока я на смене: клиент написал ещё раз — его видит и менеджер смены
             query = query.where(or_(Lead.manager_id == user.id, AGAIN_SQL) if on_shift_today(s, user) else Lead.manager_id == user.id)
