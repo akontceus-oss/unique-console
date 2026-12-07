@@ -1884,3 +1884,14 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   .j-tin .j-t:first-child { transform: none; }
 }
 @media (max-width: 760px) { .j-body > .j-now { left: 0 !important; } }
+/* выбор менеджера в шапке карточки — как обычный текст с галочкой */
+.lt-mgr { border: 0; background: transparent; font: inherit; color: inherit; padding: 0 16px 0 0; margin: 0; cursor: pointer; appearance: none; -webkit-appearance: none;
+  background: no-repeat right center/10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  text-decoration: underline dotted; text-underline-offset: 3px; }
+@media (max-width: 760px) { .lt-mgr { font-size: 16px; } }   /* iPhone не увеличивает страницу при выборе */
+@media (max-width: 760px) {
+  /* у тех, кто переназначает, под номером — только менеджер со стрелкой (дата не помещается) */
+  #l-title .lt-sub.has-mgr { overflow: visible; text-overflow: clip; }
+  #l-title .lt-sub.has-mgr .lt-when { display: none; }
+  #l-title .lt-sub.has-mgr .lt-mgr { font-size: 16px; color: #111114; max-width: 150px; }
+}

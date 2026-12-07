@@ -835,7 +835,21 @@ async function openLead(id) {
     const cls = (type === "textarea" ? "wide" : TAB_TYPES.has(type) ? "field" + (WIDE_TABS.has(type) ? " wide" : "") : "") + need;
     return `<${tag} class="${cls}" data-k="${k}" data-type="${type}"><span class="f-cap">${esc(t)}${need ? " — уточните у клиента" : ""}</span>${input}</${tag}>`;
   };
-  $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub">${whenText(l.created_at)} · ${esc(l.manager || "без менеджера")}${l.employee_id ? " · оставил(а): " + esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}</span>`;
+  // разработчик и директор переназначают банкетного менеджера прямо в шапке карточки (Андрей, 07.12.2026)
+  const canReassign = ["owner", "director"].includes(state.me?.role);
+  const mgrHTML = canReassign
+    ? `<select id="l-mgr" class="lt-mgr" title="Переназначить менеджера">${l.manager_id ? "" : '<option value="" selected>без менеджера</option>'}${state.meta.managers.filter((x) => x.active || x.id === l.manager_id).map((x) => `<option value="${x.id}" ${x.id === l.manager_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`
+    : esc(l.manager || "без менеджера");
+  $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub ${canReassign ? "has-mgr" : ""}"><span class="lt-when">${whenText(l.created_at)} · </span>${mgrHTML}${l.employee_id ? " · оставил(а): " + esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}</span>`;
+  if (canReassign) $("#l-mgr").onchange = async (e) => {
+    const mid = +e.target.value;
+    try {
+      const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { manager_id: mid } });
+      Object.assign(l, r.lead);
+      toast(`Заявка передана: ${r.lead.manager}`);
+      loadLeads();
+    } catch (err) { toast("Не получилось: " + err.message); e.target.value = l.manager_id || ""; }
+  };
   const utm = Object.entries(l.utm).filter(([, v]) => v).map(([k, v]) => `utm_${k}=${esc(v)}`).join(" · ");
   $("#l-body").innerHTML = `
     ${repeatNote(l, data.duplicates)}
