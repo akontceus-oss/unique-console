@@ -112,7 +112,9 @@ def _business_weather_sets(session: Session, d2: date, sm: dict, sq: dict) -> di
     from .pipeline.normalize import today_local
 
     today = today_local()
-    b = business_weather(session, (today if d2 >= today - timedelta(days=1) else d2) + timedelta(days=1), sm["totals"], sq["regions"])
+    period = (date.fromisoformat(sm["period"]["from"]), date.fromisoformat(sm["period"]["to"]))  # конверсия — за выбранный период
+    b = business_weather(session, (today if d2 >= today - timedelta(days=1) else d2) + timedelta(days=1), sm["totals"], sq["regions"],
+                         period)
     return {"biz_summary": [b["summary"]], "biz_gauges": b["gauges"], "biz_weeks": b["weeks"], "biz_weekdays": b["weekdays"]}
 
 
