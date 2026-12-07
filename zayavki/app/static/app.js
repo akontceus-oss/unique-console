@@ -1709,7 +1709,9 @@ function pushRefresh() { if (pushSupported() && Notification.permission === "gra
 function notify(title, body, leadId) {
   beep();
   toast(`<b>${esc(title)}</b><br>${esc(body)}`, () => openLead(leadId));
-  if ("Notification" in window && Notification.permission === "granted") {
+  // системное уведомление (на заблокированном экране) — только если в «Настройках → Уведомления» включены
+  // «Новые заявки»; плашка и звук в самой панели остаются (Андрей, 06.12.2026)
+  if ("Notification" in window && Notification.permission === "granted" && state.me?.push_leads !== false) {
     const n = new Notification(title, { body, tag: "lead-" + leadId });
     n.onclick = () => { window.focus(); openLead(leadId); };
   }
