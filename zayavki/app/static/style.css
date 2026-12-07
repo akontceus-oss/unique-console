@@ -1900,3 +1900,24 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 #team .t-src:hover td { background: #f3f3ef; }
 #team .t-src td:first-child { text-decoration: underline dotted; text-underline-offset: 3px; }
 @media (max-width: 760px) { #tab-leads .filters > #f-source { flex: 1 1 100% !important; } }
+
+/* ===== Сводка: период «Сегодня | Месяц» и календарик (Андрей, 07.12.2026) ===== */
+.t-period { display: flex; align-items: center; gap: 8px; }
+#t-quick { display: inline-flex; align-items: center; }
+.t-head-month { display: inline-flex; align-items: center; }
+.t-head-month .t-arrow { display: none; border: 0; background: none; font: inherit; font-size: 18px; color: inherit; padding: 0 6px; cursor: pointer; line-height: 1; }
+.t-head-month.is-month .t-arrow { display: inline-block; }
+#t-quick .on .t-arrow, .t-head-month.is-month .t-arrow { color: #fff; }
+.t-head-month.is-month { background: #111114; color: #fff; border-radius: 999px; }
+.t-head-month.is-month #t-month { background: transparent !important; color: #fff !important; }
+#t-range { height: var(--pq-h, 40px); min-width: var(--pq-h, 40px); padding: 0 12px; border-radius: 999px; background: var(--soft); border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font: inherit; font-size: 14px; white-space: nowrap; color: inherit; }
+#t-range:not(.on) { width: var(--pq-h, 40px); padding: 0; }
+#t-range.on { background: #111114; color: #fff; }
+#t-range.on svg { display: none; }
+#t-range svg { width: 18px; height: 18px; }
+@media (max-width: 760px) {
+  .t-period { width: 100%; }
+  #t-quick { flex: 1 1 0; min-width: 0; }
+  #t-quick > button, .t-head-month { flex: 1 1 0; justify-content: center; }
+  #t-range-pop.range-pop { position: fixed !important; left: 12px !important; right: 12px !important; width: auto !important; max-width: 400px; margin: 0 auto; z-index: 40; }
+}
