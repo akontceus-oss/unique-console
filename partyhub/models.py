@@ -280,6 +280,9 @@ class Lead(Base):
     # день брони (Андрей 07.12.2026: «сегодня 6 броней» — это оплаченные сегодня, в том числе по старым заявкам).
     # Предоплата в панели, иначе запись YCLIENTS; нет — None, тогда брони считаются по дню заявки.
     booked_at: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    # целевая ли заявка — как в «Сводке» панели заявок: не целевые — новая, «написали, ждём ответа»,
+    # «перестал отвечать», «не дозвонились», «просто покататься», «нецелевой лид». None — заявка не из панели.
+    qualified: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     missed_call: Mapped[bool] = mapped_column(Boolean, default=False)
 
 

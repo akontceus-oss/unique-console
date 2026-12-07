@@ -35,7 +35,8 @@ def test_business_weather_gauges_and_forecast(session):
     b = business_weather(session, today, {"leads_all": 100, "bookings_all": 30, "cpl": None, "cpb": None}, regions)
     g = {x["key"]: x for x in b["gauges"]}
     assert g["bookings_ahead"]["value"] == 15 and 20 <= g["bookings_ahead"]["score"] <= 35  # 15 против нормы ~17–20
-    assert g["conversion"]["score"] == 50  # 30% при цели 30%
+    # конверсия как в «Сводке» панели: новые не целевые — 15 броней из 16 целевых (15 броней + 1 отказ)
+    assert abs(g["conversion"]["value"] - 15 / 16) < 1e-9 and "15 из 16 целевых" in g["conversion"]["note"]
     assert g["seo"]["value"] == 0 and g["seo"]["score"] == 50
     assert g["cpl"]["score"] is None and g["cpb"]["score"] is None  # нет Директа — шкала не считается
     s = b["summary"]
@@ -59,3 +60,25 @@ def test_far_weeks_are_judged_by_lead_time(session):
     assert w[0]["expected"] > w[2]["expected"] > 0  # дальше — меньше ожидаемых броней
     assert w[3]["expected"] < 3 and w[3]["kind"] == "na"  # слишком мало, чтобы судить
     assert b["summary"]["bookings_expected"] < 20  # без поправки было бы 20 (60 праздников / 90 дней × 30)
+
+
+def test_conversion_like_panel_summary(session):
+    """26 броней из 61 целевой = 43%, как в «Сводке» панели: «просто покататься», «ждём ответа» и т. п. не в делителе."""
+    from partyhub.models import CrmRecord, Touch
+    from partyhub.pipeline.business_weather import qualified_conversion
+    from partyhub.pipeline.merge import rebuild_leads
+
+    statuses = (["бронь оплачена"] * 26 + ["отказ"] * 20 + ["информация отправлена"] * 10 + ["обсуждаем"] * 5
+                + ["просто покататься"] * 9 + ["написали, ждём ответа"] * 6 + ["Перестал отвечать"] * 2 + ["нецелевой лид"] * 2
+                + ["новая"] * 1)
+    for i, st in enumerate(statuses):
+        at = datetime(2026, 12, 1 + i % 7, 12, i % 60)
+        ph = f"+7901{i:07d}"
+        session.add(Touch(source="panel", system="zayavki", external_id=f"lead:{i}", created_at=at, phone=ph, extra={}))
+        session.add(CrmRecord(entity="panel", external_id=str(i), phone=ph, status_raw=st, created_at=at,
+                              status={"бронь оплачена": "prepaid", "отказ": "lost", "просто покататься": "lost",
+                                      "нецелевой лид": "spam", "новая": "new"}.get(st, "in_progress")))
+    session.flush()
+    rebuild_leads(session)
+    qual, booked = qualified_conversion(session, date(2026, 12, 1), date(2026, 12, 7))
+    assert (qual, booked) == (61, 26) and round(booked / qual * 100) == 43

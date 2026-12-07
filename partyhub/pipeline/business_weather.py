@@ -9,7 +9,9 @@
    не позже чем за столько-то дней до праздника (по истории за 90 дней). Без этой поправки дальние недели
    всегда выглядели бы пустыми: на них просто ещё не успели записаться.
 2. Заявки за 7 дней против средней недели за 4 недели до этого.
-3. Конверсия «заявка → бронь» за 30 дней против цели (economics.target_conversion).
+3. Конверсия «заявка → бронь» за выбранный период против цели (economics.target_conversion) — как в «Сводке»
+   панели: брони из целевых заявок периода, делённые на целевые заявки (без новых, «ждём ответа», «перестал
+   отвечать», «не дозвонились», «просто покататься» и нецелевых).
 4. Позиции: заявок на первой странице поиска (топ-10) против прошлой проверки Топвизора.
 5–6. Цена заявки и цена брони из Директа против целей — только когда есть расход Директа.
 """
@@ -80,7 +82,20 @@ def kind_of(score: int | None) -> tuple[str, str]:
     return "rain", "Дождь"
 
 
-def business_weather(session: Session, today: date, totals: dict, regions: list[dict]) -> dict:
+def qualified_conversion(session: Session, d1: date, d2: date) -> tuple[int, int]:
+    """(целевых заявок, из них брони) среди пришедших в d1…d2 — как «Конверсия» в «Сводке» панели.
+    Заявки не из панели целевые, если это не спам и не новая."""
+    from sqlalchemy import and_, case, or_
+
+    booked = list(load_rules()["leads"]["booked_statuses"])
+    is_q = or_(Lead.qualified.is_(True), and_(Lead.qualified.is_(None), Lead.status.notin_(("new", "spam"))))
+    row = session.execute(select(func.sum(case((is_q, 1), else_=0)), func.sum(case((and_(is_q, Lead.status.in_(booked)), 1), else_=0)))
+                          .where(Lead.first_touch_at >= d1, Lead.first_touch_at < d2 + timedelta(days=1))).one()
+    return int(row[0] or 0), int(row[1] or 0)
+
+
+def business_weather(session: Session, today: date, totals: dict, regions: list[dict],
+                     period: tuple[date, date] | None = None) -> dict:
     """today — первый день прогноза; totals — итоги сводки за 30 дней; regions — регионы Топвизора."""
     rules = load_rules()
     econ = rules["economics"]
@@ -104,11 +119,11 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     norm = month / 4
     add("leads_week", "Заявки за неделю", week, f"обычная неделя — {norm:.0f}".replace(".", ","),
         _score(week / norm) if norm else None)
-    # 3. конверсия
-    leads_all, booked_all = totals.get("leads_all") or 0, totals.get("bookings_all") or 0
+    # 3. конверсия — как в «Сводке» панели
     target_conv = float(econ.get("target_conversion") or 0.3)
-    conv = booked_all / leads_all if leads_all else None
-    add("conversion", "Заявка → бронь", conv, f"{booked_all} из {leads_all}, цель {target_conv * 100:.0f}%",
+    qual, qual_booked = qualified_conversion(session, *(period or (today - timedelta(days=30), today - timedelta(days=1))))
+    conv = qual_booked / qual if qual else None
+    add("conversion", "Заявка → бронь", conv, f"{qual_booked} из {qual} целевых, цель {target_conv * 100:.0f}%",
         _score(conv / target_conv) if conv is not None else None)
     # 4. позиции
     cur = sum(r.get("top10") or 0 for r in regions)

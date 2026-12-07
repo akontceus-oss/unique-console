@@ -71,6 +71,11 @@ def _manager(records: list[CrmRecord]) -> str | None:
     return people[0].manager if people else None
 
 
+# zayavki/app/models.py UNQUALIFIED_STATUSES — конверсия в бронь в консоли та же, что в «Сводке» панели
+PANEL_UNQUALIFIED = {"новая", "написали, ждём ответа", "перестал отвечать", "не дозвонились", "просто покататься",
+                     "нецелевой лид", "удалена"}
+
+
 def _apply_crm(lead: Lead, rec: CrmRecord | None, all_records: list[CrmRecord]):
     if rec is None:
         return
@@ -80,6 +85,8 @@ def _apply_crm(lead: Lead, rec: CrmRecord | None, all_records: list[CrmRecord]):
     lead.party_date = rec.party_date or next((r.party_date for r in all_records if r.party_date), None)
     lead.guests = rec.guests or next((r.guests for r in all_records if r.guests), None)
     lead.crm_external_id = f"{rec.entity}:{rec.external_id}"
+    if rec.entity == "panel":
+        lead.qualified = (rec.status_raw or "").strip().lower() not in PANEL_UNQUALIFIED
     if rec.status in set(load_rules()["leads"]["booked_statuses"]):
         lead.booked_at = rec.booked_at or (rec.created_at.date() if rec.entity == "booking" and rec.created_at else None)
 
