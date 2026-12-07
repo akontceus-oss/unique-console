@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     collect_time: str = "06:00"
     report_time: str = "09:00"
     leads_sync_minutes: int = 10  # как часто забирать новые заявки и обновлять таблицу; 0 — только утром
+    # сбор «за сегодня» в течение дня — для режима «Сегодня» на дашборде; 0 — только утренний сбор
+    live_metrika_minutes: int = 10
+    live_direct_minutes: int = 30
 
     @property
     def goal_ids(self) -> list[int]:

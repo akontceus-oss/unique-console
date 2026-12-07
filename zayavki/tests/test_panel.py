@@ -1844,3 +1844,14 @@ def test_intake_client_id_for_customer_journey(env):
     assert row["merges"][0]["ym_client_id"] == "1699999999000111222" and row["merges"][0]["utm_source"] == "2gis"
     assert row["merges"][0]["at"].startswith("2026-11-05T18:30") and row["merges"][0]["channel"] == "tilda-vnukovo"
     assert len(row["merges"]) == 2 and "ym_client_id" not in row["merges"][1]
+def test_director_reassigns_manager(env):
+    """Директор переназначает банкетного менеджера на заявку; сам банкетный менеджер — нет."""
+    c = login(env)
+    a, b = make_manager(c, "mgrA", "Анна"), make_manager(c, "mgrB", "Борис")
+    c.post("/api/users", json={"login": "dir9", "name": "Директор", "role": "director", "password": "pass123"})
+    lid = c.post("/api/leads", json={"phone": "+79260009901", "manager_id": a}).json()["lead"]["id"]
+    d = login(env, "dir9", "pass123")
+    r = d.patch(f"/api/leads/{lid}", json={"manager_id": b}).json()["lead"]
+    assert r["manager_id"] == b and r["manager"] == "Борис"
+    m = login(env, "mgrB", "pass123")
+    assert m.patch(f"/api/leads/{lid}", json={"manager_id": a}).status_code == 403

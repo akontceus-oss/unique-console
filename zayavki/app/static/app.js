@@ -88,6 +88,7 @@ async function boot() {
     $("#f-status").before(row);
     row.append($("#q-box"), $("#f-status"), $("#f-quick"), $(".period-box"));
   }
+  if (["owner", "director"].includes(state.me.role)) $('#tabs [data-tab="leads"]').after($('#tabs [data-tab="team"]'));
   $$(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   $$(".owner-only").forEach((el) => el.classList.toggle("hidden", !isOwner()));
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", state.me.role !== "owner"));
@@ -834,7 +835,21 @@ async function openLead(id) {
     const cls = (type === "textarea" ? "wide" : TAB_TYPES.has(type) ? "field" + (WIDE_TABS.has(type) ? " wide" : "") : "") + need;
     return `<${tag} class="${cls}" data-k="${k}" data-type="${type}"><span class="f-cap">${esc(t)}${need ? " — уточните у клиента" : ""}</span>${input}</${tag}>`;
   };
-  $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub">${whenText(l.created_at)} · ${esc(l.manager || "без менеджера")}${l.employee_id ? " · оставил(а): " + esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}</span>`;
+  // разработчик и директор переназначают банкетного менеджера прямо в шапке карточки (Андрей, 07.12.2026)
+  const canReassign = ["owner", "director"].includes(state.me?.role);
+  const mgrHTML = canReassign
+    ? `<select id="l-mgr" class="lt-mgr" title="Переназначить менеджера">${l.manager_id ? "" : '<option value="" selected>без менеджера</option>'}${state.meta.managers.filter((x) => x.active || x.id === l.manager_id).map((x) => `<option value="${x.id}" ${x.id === l.manager_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`
+    : esc(l.manager || "без менеджера");
+  $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub ${canReassign ? "has-mgr" : ""}"><span class="lt-when">${whenText(l.created_at)} · </span>${mgrHTML}${l.employee_id ? " · оставил(а): " + esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}</span>`;
+  if (canReassign) $("#l-mgr").onchange = async (e) => {
+    const mid = +e.target.value;
+    try {
+      const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { manager_id: mid } });
+      Object.assign(l, r.lead);
+      toast(`Заявка передана: ${r.lead.manager}`);
+      loadLeads();
+    } catch (err) { toast("Не получилось: " + err.message); e.target.value = l.manager_id || ""; }
+  };
   const utm = Object.entries(l.utm).filter(([, v]) => v).map(([k, v]) => `utm_${k}=${esc(v)}`).join(" · ");
   $("#l-body").innerHTML = `
     ${repeatNote(l, data.duplicates)}
@@ -1708,7 +1723,9 @@ function pushRefresh() { if (pushSupported() && Notification.permission === "gra
 function notify(title, body, leadId) {
   beep();
   toast(`<b>${esc(title)}</b><br>${esc(body)}`, () => openLead(leadId));
-  if ("Notification" in window && Notification.permission === "granted") {
+  // системное уведомление (на заблокированном экране) — только если в «Настройках → Уведомления» включены
+  // «Новые заявки»; плашка и звук в самой панели остаются (Андрей, 06.12.2026)
+  if ("Notification" in window && Notification.permission === "granted" && state.me?.push_leads !== false) {
     const n = new Notification(title, { body, tag: "lead-" + leadId });
     n.onclick = () => { window.focus(); openLead(leadId); };
   }
@@ -2103,7 +2120,8 @@ async function renderJournalDay() {
     }).join("");
     // свободные времена сетки (10:00 / 10:30 / 11:00 и через 4 часа) подсказкой «+ 14:30»: в субботу и воскресенье — красные, в будни — серые
     const ghosts = j.slots[room].filter((x) => x.hint ?? x.grid).map((x) => `<button type="button" class="j-ghost ${j.weekend ? "we" : ""}" data-time="${x.time}" style="top:${y(toMin(x.time))}px">+ ${x.time}</button>`).join("");
-    return `<div class="j-col" data-room="${esc(room)}" style="height:${H}px">${ghosts}${blocks}${pickPreview(room, key, j, y)}</div>`;
+    // на телефоне шкала времени — внутри каждой комнаты (слева шкалы нет — экономим место)
+    return `<div class="j-col" data-room="${esc(room)}" style="height:${H}px"><div class="j-tin">${times}</div>${ghosts}${blocks}${pickPreview(room, key, j, y)}</div>`;
   });
   const now = serverNow();
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -2527,44 +2545,46 @@ async function renderTeam() {
   $("#t-month").textContent = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long", year: "numeric" }).replace(" г.", "");
   const mon = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long" }), monIn = MONTH_IN[mo - 1];
   const t = cur.total, pt = prev.total;
+  // под каждой цифрой — просто прошлый месяц для сравнения: «ноябрь: 45» (Андрей, 06.12.2026)
+  const prevName = new Date(y, mo - 2, 1).toLocaleDateString("ru-RU", { month: "long" });
+  const pm = (v) => `<small class="t-prev">${prevName}: ${v ?? "—"}</small>`;
   const kpi = (label, val, sub = "") => `<div class="t-kpi"><span>${label}</span><b>${val}</b>${sub}</div>`;
   const bar = (v, color) => `<div class="t-bar"><i style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${color}"></i></div>`;
   const prevOf = (id) => prev.managers.find((x) => x.id === id) || {};
   const rows = cur.managers.filter((m) => m.leads || m.active);
-  const rub = (x) => (x || 0).toLocaleString("ru-RU") + " ₽";
   // сигнал руководителю: оплаченную бронь перенесли или сняли после дня оплаты (или пытались)
   const alarm = moves.length ? `
     <div class="t-alarm"><h3>⚠️ Переносы оплаченных броней ${MONTH_IN[mo - 1]}: ${moves.length}</h3>
       <p class="muted small">День оплаты определяет, в каком месяце бронь засчитана. Менеджеры и администраторы прошедший день оплаты менять не могут.</p>
       <ul>${moves.map((x) => `<li><a href="#" data-open-lead="${x.lead_id}">№${x.lead_id} ${esc(x.name)}</a> · ${esc(x.what)}
         <span class="muted small">— ${esc(x.who)}, ${new Date(x.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${x.manager ? ", менеджер " + esc(x.manager) : ""}</span></li>`).join("")}</ul></div>` : "";
-  $("#team").innerHTML = alarm + `
+  $("#team").innerHTML = `
     <h3 class="t-sec">Брони</h3>
     <div class="t-kpis t-book">
-      ${kpi(`Оформлено броней ${monIn}`, t.sold, `<small>на любые даты · предоплаты ${rub(t.sold_sum)}</small>${delta(t.sold, pt.sold, "")}`)}
-      ${kpi(`Праздников ${monIn}`, t.party, `<small>оплаченные брони с датой ${monIn}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${delta(t.party, pt.party, "")}`)}
+      ${kpi(`Оформлено броней ${monIn}`, t.sold, `<small>на любые даты</small>${pm(pt.sold)}`)}
+      ${kpi(`Праздников ${monIn}`, t.party, `<small>оплаченные брони с датой ${monIn}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${pm(pt.party)}`)}
     </div>
     <h3 class="t-sec">Заявки, поступившие ${monIn}</h3>
     <div class="t-kpis">
-      ${kpi("Заявок", t.leads, delta(t.leads, pt.leads, ""))}
-      ${kpi("Квалифицированных", t.qualified, `<small>${pctTxt(t.leads ? Math.round(t.qualified / t.leads * 100) : null)} от заявок</small>`)}
-      ${kpi("Стали бронью", t.booked, `<small>из заявок этого месяца</small>${delta(t.booked, pt.booked, "")}`)}
-      ${kpi("Конверсия в бронь", pctTxt(t.conversion), delta(t.conversion, pt.conversion))}
-      ${kpi("Обработка, медиана", minTxt(t.speed_median_min), delta(t.speed_median_min, pt.speed_median_min, " мин", true))}
-      ${kpi("Качество карточки", pctTxt(t.quality), delta(t.quality, pt.quality))}
+      ${kpi("Заявок", t.leads, pm(pt.leads))}
+      ${kpi("Квалифицированных", t.qualified, `<small>${pctTxt(t.leads ? Math.round(t.qualified / t.leads * 100) : null)} от заявок</small>${pm(pt.qualified)}`)}
+      ${kpi("Стали бронью", t.booked, `<small>из заявок этого месяца</small>${pm(pt.booked)}`)}
+      ${kpi("Конверсия в бронь", pctTxt(t.conversion), pm(pctTxt(pt.conversion)))}
+      ${kpi("Обработка, медиана", minTxt(t.speed_median_min), pm(minTxt(pt.speed_median_min)))}
+      ${kpi("Качество карточки", pctTxt(t.quality), pm(pctTxt(pt.quality)))}
       ${kpi("Отзывы", pctTxt(t.review_share), `<small>${t.reviews} из ${t.holidays_past} прошедших</small>`)}
     </div>
     <div class="t-grid">${rows.map((m) => {
       const p = prevOf(m.id);
       return `<article class="t-card">
         <header><i style="background:${esc(m.color)}"></i><h3>${esc(m.name)}</h3><span class="muted small">${m.leads} заяв.</span></header>
-        <div class="t-hero"><b>${pctTxt(m.conversion)}</b><span>конверсия в бронь${delta(m.conversion, p.conversion)}</span></div>
+        <div class="t-hero"><b>${pctTxt(m.conversion)}</b><span>конверсия в бронь · ${prevName}: ${pctTxt(p.conversion)}</span></div>
         <div class="t-funnel"><div><b>${m.leads}</b><span>заявок</span></div><div><b>${m.qualified}</b><span>квалиф.</span></div><div><b>${m.booked}</b><span>стали бронью</span></div></div>
-        <div class="t-funnel t-funnel-b"><div><b>${m.sold}</b><span>оформил броней</span></div><div><b>${rub(m.sold_sum)}</b><span>предоплаты</span></div><div><b>${m.party}${m.hold ? `<i> +${m.hold}</i>` : ""}</b><span>праздников ${monIn}</span></div></div>
+        <div class="t-funnel t-funnel-b"><div><b>${m.sold}</b><span>оформил броней</span></div><div><b>${m.party}${m.hold ? `<i> +${m.hold}</i>` : ""}</b><span>праздников ${monIn}</span></div></div>
         <dl>
-          <dt>Скорость обработки</dt><dd>${minTxt(m.speed_median_min)}${delta(m.speed_median_min, p.speed_median_min, " мин", true)}</dd>
+          <dt>Скорость обработки</dt><dd>${minTxt(m.speed_median_min)} <span class="t-prev-i">${prevName}: ${minTxt(p.speed_median_min)}</span></dd>
           <dd class="t-sub">${m.processed} из ${m.leads} обработаны · ${pctTxt(m.fast_share)} за первый час</dd>
-          <dt>Качество карточки</dt><dd>${pctTxt(m.quality)}${delta(m.quality, p.quality)}</dd>${bar(m.quality, "#1d1d1f")}
+          <dt>Качество карточки</dt><dd>${pctTxt(m.quality)} <span class="t-prev-i">${prevName}: ${pctTxt(p.quality)}</span></dd>${bar(m.quality, "#1d1d1f")}
           ${m.often_missing.length ? `<dd class="t-sub">Чаще пусто: ${m.often_missing.map(esc).join(", ")}</dd>` : ""}
           <dt>Отзывы</dt><dd>${pctTxt(m.review_share)}</dd>${bar(m.review_share, "#34c759")}
           <dd class="t-sub">${m.reviews} из ${m.holidays_past} прошедших праздников</dd>
@@ -2574,13 +2594,14 @@ async function renderTeam() {
       <section class="t-card"><h3>По источникам</h3>${cur.sources.length ? `<table class="t-tab"><tr><th></th><th>Заявок</th><th>Стали бронью</th></tr>${cur.sources.map((x) => `<tr><td>${esc(x.name)}</td><td>${x.leads}</td><td>${x.booked}</td></tr>`).join("")}</table>` : '<p class="muted">Заявок нет</p>'}</section>
       <section class="t-card"><h3>Причины отказа</h3>${cur.refusals.length ? `<table class="t-tab">${cur.refusals.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("")}</table>` : '<p class="muted">Отказов нет</p>'}</section>
     </div>
+    ${alarm}
     <details class="t-rules"><summary>Как считается</summary>
       <p><b>Оформлено броней</b> — брони, предоплату по которым внесли в этом месяце, на праздник в любом месяце. <b>Праздников в месяце</b> — оплаченные брони с датой праздника в этом месяце, когда бы их ни оформили; «+N» — ещё держат время без предоплаты.</p>
       <p><b>Квалифицированная заявка</b> — все, кроме статусов: ${cur.rules.unqualified.map(esc).join(", ")}.</p>
       <p><b>Конверсия</b> — брони (статус «бронь оплачена») ÷ квалифицированные заявки. Заявки берутся по дате поступления и относятся к менеджеру, который ведёт их сейчас.</p>
       <p><b>Обработанная заявка</b> — заполнены ${cur.rules.processed.map(esc).join(", ")}. Скорость — сколько прошло от поступления до этого момента (медиана: половина заявок быстрее, половина медленнее).</p>
       <p><b>Качество карточки</b> — доля заполненных полей у квалифицированных заявок: ${cur.rules.quality.map(esc).join(", ")}; у броней ещё ${cur.rules.quality_booking.map(esc).join(", ")}.</p>
-      <p><b>Отзывы</b> — у скольких броней с уже прошедшим праздником заполнен отзыв. Сравнение (+/−) — с прошлым месяцем.</p>
+      <p><b>Отзывы</b> — у скольких броней с уже прошедшим праздником заполнен отзыв. Под цифрами — значение прошлого месяца.</p>
     </details>`;
   $$("#team [data-open-lead]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); openLead(+a.dataset.openLead); }));
 }

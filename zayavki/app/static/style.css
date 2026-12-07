@@ -1838,7 +1838,7 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #btn-new .bn-plus { margin: 0 !important; }
   #btn-new .bn-plus svg { width: 22px; height: 22px; }
   /* банкетным менеджерам плюс на телефоне не нужен (Андрей, 06.12.2026) */
-  body.role-manager #btn-new, body.role-senior #btn-new { display: none !important; }
+  body.role-manager #btn-new, body.role-senior #btn-new, body.role-owner #btn-new, body.role-director #btn-new { display: none !important; }   /* и разработчику с директором (Андрей, 06.12.2026) */
   /* второй ряд: поиск · статусы · «Сегодня | Месяц» · календарь — без переноса; раскрытый поиск сдвигает остальное вправо */
   #tab-leads .filters > .f-row2 { flex: 1 1 100% !important; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; min-width: 0; }
   .f-row2 > .q-box { order: 0; flex: 0 0 40px; width: 40px; }
@@ -1858,4 +1858,40 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #l-body .status-bar > .st-sep:first-of-type + .seg-wrap > .seg { display: contents !important; }
   #l-body .pb-mob { height: 34px; min-width: 0; padding: 0 14px; font-size: 15px; border-width: 1.5px; margin-right: 6px; }
   #l-body .pb-mob svg { width: 16px; height: 16px; }
+}
+/* сводка: прошлый месяц под цифрой — спокойным серым; «Оформлено» и «Праздников» рядом и на телефоне */
+.t-kpi .t-prev { display: block; margin-top: 4px; color: var(--muted, #86868b); font-size: 12px; }
+.t-prev-i { color: var(--muted, #86868b); font-size: 12px; font-weight: 400; margin-left: 6px; }
+@media (max-width: 760px) {
+  .t-kpis.t-book { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .t-book .t-kpi b { font-size: 28px; }
+}
+.t-funnel.t-funnel-b { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+/* ===== Журнал записи на телефоне (Андрей, 06.12.2026) ===== */
+.j-tin { display: none; }
+@media (max-width: 760px) {
+  /* комнаты листаются по одной: чуть потянул — пружинит обратно, дальше — перелистывает по инерции;
+     вертикальной «резинки» у поля нет */
+  .j-grid { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scroll-padding-left: 0; }
+  .j-col, .j-head > div { scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-left: 0; }
+  /* шкала времени — внутри комнаты, справа, мелко; комната на 20% уже */
+  .j-times, .j-head > div:first-child { display: none !important; }
+  .j-head, .j-body { grid-template-columns: repeat(3, 61vw) !important; }
+  .j-tin { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+  .j-tin .j-t { position: absolute; right: 6px; left: auto; transform: translateY(-50%); font-size: 10px; line-height: 1; color: #a3a39b; font-weight: 500; }
+  .j-tin .j-t.half { font-size: 9px; color: #c4c4bd; }
+  .j-tin .j-t:first-child { transform: none; }
+}
+@media (max-width: 760px) { .j-body > .j-now { left: 0 !important; } }
+/* выбор менеджера в шапке карточки — как обычный текст с галочкой */
+.lt-mgr { border: 0; background: transparent; font: inherit; color: inherit; padding: 0 16px 0 0; margin: 0; cursor: pointer; appearance: none; -webkit-appearance: none;
+  background: no-repeat right center/10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  text-decoration: underline dotted; text-underline-offset: 3px; }
+@media (max-width: 760px) { .lt-mgr { font-size: 16px; } }   /* iPhone не увеличивает страницу при выборе */
+@media (max-width: 760px) {
+  /* у тех, кто переназначает, под номером — только менеджер со стрелкой (дата не помещается) */
+  #l-title .lt-sub.has-mgr { overflow: visible; text-overflow: clip; }
+  #l-title .lt-sub.has-mgr .lt-when { display: none; }
+  #l-title .lt-sub.has-mgr .lt-mgr { font-size: 16px; color: #111114; max-width: 150px; }
 }

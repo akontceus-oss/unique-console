@@ -21,6 +21,18 @@ FIELD_NAMES = {
 }
 
 
+
+def source_label(lead: Lead) -> str:
+    """Название канала для сводки: без группы («Реклама · Интернет» → «Интернет»); «Сайт» — какой именно сайт
+    (Андрей, 06.12.2026)."""
+    from .models import SITE_LABELS
+    if not lead.source:
+        return "канал не указан"
+    name = lead.source.name
+    if "сайт" in name.lower() and lead.channel in SITE_LABELS and lead.channel != "manual":
+        return SITE_LABELS[lead.channel]
+    return name
+
 def _filled(field: str, value) -> bool:
     if field == "status":
         return bool(value) and value != "новая"
@@ -127,7 +139,7 @@ def month_stats(s: Session, month: date, today: date) -> dict:
     # источники и причины отказа — по заявкам, поступившим в месяце (бывшая вкладка «Сводка»)
     src: dict[str, list[Lead]] = {}
     for l in leads:
-        src.setdefault(f"{l.source.group} · {l.source.name}" if l.source else "канал не указан", []).append(l)
+        src.setdefault(source_label(l), []).append(l)
     sources = [{"name": k, "leads": len(v), "booked": sum(1 for l in v if l.status == BOOKED_STATUS)}
                for k, v in sorted(src.items(), key=lambda kv: -len(kv[1]))]
     reasons: dict[str, int] = {}
