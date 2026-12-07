@@ -103,6 +103,8 @@ def _business_weather_sets(session: Session, d2: date, sm: dict, sq: dict) -> di
 
 
 def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
+    from .pipeline.journey import report as journey_report
+
     sm = M.summary(session, d1, d2)
     tr = M.traffic(session, d1, d2)
     sources = M.channels(session, d1, d2)
@@ -156,6 +158,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "sources": sources,
         "dash_kpi": dashboard_kpi(session, d1, d2, sm, tr, sources),
         "source_tiles": M.source_tiles(session, d1, d2),
+        **journey_report(session, d1, d2),
         "traffic_sources": tr["sources"],
         "traffic_daily": tr["daily"],
         "traffic_weekly": tr["weekly"],

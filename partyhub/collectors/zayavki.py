@@ -78,14 +78,18 @@ def parse_leads(items: list[dict], date_from: date, date_to: date) -> tuple[list
         tag, tag_group = (item.get("source_name") or "", item.get("source_group") or "")
         if not tag and not tag_group:
             tag, tag_group = split_tag(item.get("source"))
+        # ClientID Метрики из форм сайта и повторные заявки (когда, откуда, с какой меткой) — для пути клиента
+        cids = [str(c) for c in (item.get("ym_client_ids") or []) if str(c).strip()]
         extra = {k: v for k, v in {"tag": tag, "tag_group": tag_group, "panel_channel": item.get("channel"),
-                                   "status": item.get("status")}.items() if v}
+                                   "status": item.get("status"), "ym_client_ids": cids,
+                                   "merges": item.get("merges") or None}.items() if v}
         touches.append(Touch(
             source="panel", system="zayavki", external_id=f"lead:{ext}", created_at=created, phone=phone,
             name=item.get("name") or None,
             utm_source=utm.get("source") or "", utm_medium=utm.get("medium") or "", utm_campaign=utm.get("campaign") or "",
             utm_content=utm.get("content") or "", utm_term=utm.get("term") or "",
             manager=item.get("manager") or None, extra=extra,
+            ym_client_id=(cids[-1][:64] if cids else None),   # последний — ближе всего к визиту с заявкой
         ))
         if phone:  # без телефона запись CRM не к чему привязать: осталась бы отдельной заявкой-дублем
             party = parse_dt(item.get("booking_date") or item.get("holiday_date") or "")

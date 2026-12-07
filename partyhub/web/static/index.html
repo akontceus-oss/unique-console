@@ -463,6 +463,7 @@ body { -webkit-font-smoothing: antialiased; }
     <button class="ph-tab" role="tab" data-tab="campaigns" aria-selected="false">Кампании</button>
     <button class="ph-tab" role="tab" data-tab="direct" aria-selected="false">Директ</button>
     <button class="ph-tab" role="tab" data-tab="leads" aria-selected="false">Заявки</button>
+    <button class="ph-tab" role="tab" data-tab="journey" aria-selected="false">Путь клиента</button>
     <button class="ph-tab" role="tab" data-tab="processing" aria-selected="false">Обработка</button>
     <button class="ph-tab" role="tab" data-tab="seo" aria-selected="false">SEO</button>
     <button class="ph-tab" role="tab" data-tab="journal" aria-selected="false">Журнал правок<span class="ph-badge" id="journal-badge" data-source="journal_counts" data-field="count" data-where="status_code=proposed" hidden>—</span></button>
@@ -781,6 +782,71 @@ body { -webkit-font-smoothing: antialiased; }
           <tbody></tbody>
         </table>
         <p class="ph-empty" id="e-leads" hidden>Ничего не найдено</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ Путь клиента ============================ -->
+  <section class="ph-page" id="journey" role="tabpanel" aria-label="Путь клиента" hidden>
+    <div class="ph-kpis" id="jr-kpis"></div>
+    <p class="ph-note" id="jr-note" hidden></p>
+    <div class="ph-card ph-block">
+      <h2>Каналы по касаниям</h2>
+      <p class="ph-sub">В скольких заявках канал был первым, вторым, третьим и последним касанием до заявки. В ячейке — заявки / брони. «Был в пути» — заявки, где канал встречался хоть раз; «Единственный» — путь только из этого канала. Подряд идущие визиты из одного канала — одно касание</p>
+      <div class="ph-tablebox">
+        <table class="ph-table" id="t-jr-sources" data-source="journey_sources" data-row-key="key">
+          <thead><tr>
+            <th data-field="source">Канал</th>
+            <th data-field="t1_leads">1-е касание</th>
+            <th data-field="t2_leads">2-е касание</th>
+            <th data-field="t3_leads">3-е касание</th>
+            <th data-field="last_leads">Последнее</th>
+            <th data-field="any_leads">Был в пути</th>
+            <th data-field="only_leads">Единственный</th>
+            <th data-field="any_conversion">Конверсия в бронь</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="ph-empty" id="e-jr-sources" hidden>Заявок за период нет</p>
+      </div>
+    </div>
+    <div class="ph-card ph-block">
+      <h2>Частые пути</h2>
+      <p class="ph-sub">Цепочки касаний до заявки — первые четыре шага</p>
+      <div class="ph-tablebox">
+        <table class="ph-table" id="t-jr-paths" data-source="journey_paths" data-row-key="path">
+          <thead><tr>
+            <th data-field="path">Путь</th>
+            <th data-field="leads">Заявки</th>
+            <th data-field="bookings">Брони</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="ph-card ph-block">
+      <h2>Путь каждой заявки</h2>
+      <p class="ph-sub">«Основа»: визиты Метрики (по ClientID из формы или звонка), со слов клиента (тег «Как узнали») или только источник заявки. Телефоны скрыты</p>
+      <div class="ph-controls">
+        <input class="ph-search" id="q-jr" type="search" placeholder="Поиск: канал, статус" aria-label="Поиск по путям">
+      </div>
+      <div class="ph-tablebox">
+        <table class="ph-table" id="t-jr-leads" data-source="journey_leads" data-row-key="id">
+          <thead><tr>
+            <th data-field="created_at">Заявка</th>
+            <th data-field="phone">Телефон</th>
+            <th data-field="touch1">1-е касание</th>
+            <th data-field="touch2">2-е касание</th>
+            <th data-field="touch3">3-е касание</th>
+            <th data-field="last">Последнее</th>
+            <th data-field="steps">Касаний</th>
+            <th data-field="days">Дней до заявки</th>
+            <th data-field="status">Статус</th>
+            <th data-field="basis">Основа</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="ph-empty" id="e-jr-leads" hidden>Ничего не найдено</p>
       </div>
     </div>
   </section>
@@ -2331,6 +2397,28 @@ dash.calc('journal_counts', {
     sel.value = values.includes(cur) ? cur : '';
   }
 
+  // Путь клиента: ячейка «заявки / брони»
+  const lb = (prefix) => ({ num: true, fmt: (v, r) => (num(v) ? int(v) + ' / ' + int(r[prefix + '_bookings']) : '—') });
+  setupTable('t-jr-sources', {
+    source: { nowrap: true },
+    t1_leads: lb('t1'), t2_leads: lb('t2'), t3_leads: lb('t3'), last_leads: lb('last'), any_leads: lb('any'), only_leads: lb('only'),
+    any_conversion: { num: true, fmt: pct },
+  }, { sort: 'any_leads', dir: -1 });
+  setupTable('t-jr-paths', {
+    path: { long: true },
+    leads: { num: true, fmt: int, bar: true },
+    bookings: { num: true, fmt: int },
+  }, { sort: 'leads', dir: -1 });
+  setupTable('t-jr-leads', {
+    created_at: { fmt: (v) => dateTimeRu(v), nowrap: true },
+    phone: { wide: true, nowrap: true },
+    steps: { num: true, fmt: int },
+    days: { num: true, fmt: (v, r) => (num(r.steps) > 1 ? int(v) : '—') },
+    status: { chip: (v, r) => [v, LEAD_TONE[r.status_code] || 'muted'] },
+    basis: { wide: true, nowrap: true },
+  }, { sort: 'created_at', dir: -1 });
+  bindSearch('q-jr', 't-jr-leads');
+
   setupTable('t-managers', {
     leads: { num: true, fmt: int },
     bookings: { num: true, fmt: int },
@@ -3310,6 +3398,35 @@ dash.calc('journal_counts', {
     }
   }
 
+  function drawJourney() {
+    const kp = document.getElementById('jr-kpis');
+    const note = document.getElementById('jr-note');
+    kp.replaceChildren();
+    note.hidden = true;
+    if (state('journey_summary') === 'ok') {
+      const m = rowsOf('journey_summary')[0] || {};
+      const card = (label, value, foot) => {
+        const c = el('div', 'ph-card');
+        c.append(el('div', 'ph-kpi-label', label), el('div', 'ph-kpi-value', value), el('div', 'ph-kpi-foot', foot));
+        return c;
+      };
+      kp.append(
+        card('Путь виден по визитам', pct(m.visits_share), int(m.with_visits) + ' из ' + int(m.leads) + ' заявок'),
+        card('Больше одного касания', pct(m.multi_share), int(m.multi_touch) + ' заявок, из них броней ' + int(m.bookings_multi)),
+        card('Касаний в среднем', isNum(num(m.avg_steps)) ? nf1.format(num(m.avg_steps)) : '—', 'до заявки'),
+        card('От первого касания до заявки', isNum(num(m.avg_days)) ? nf1.format(num(m.avg_days)) + ' дн.' : '—', 'в среднем, у путей из 2+ касаний'));
+      if (num(m.leads) && !num(m.with_visits)) {
+        note.hidden = false;
+        note.textContent = num(m.with_client_id)
+          ? 'ClientID в заявках есть, но визитов Метрики за период ещё нет: сбор визитов (Logs API) идёт утром. Пока путь — из звонков и источника заявки.'
+          : 'В заявках пока нет ClientID Метрики — путь виден только по звонкам и источнику заявки. ClientID начнёт приходить с форм сайта и Тильды после обновления.';
+      }
+    }
+    tableFrom('t-jr-sources', 'journey_sources');
+    tableFrom('t-jr-paths', 'journey_paths');
+    tableFrom('t-jr-leads', 'journey_leads');
+  }
+
   function drawDashboard() {
     const st = state('dash_kpi');
     if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(document.getElementById('dash-news')); return; }
@@ -3369,6 +3486,8 @@ dash.calc('journal_counts', {
       TBL['t-leads'].src = fSrc.value;
       TBL['t-leads'].status = fSt.value;
       tableFrom('t-leads', 'leads');
+    } else if (active === 'journey') {
+      drawJourney();
     } else if (active === 'processing') {
       withData(document.getElementById('ch-funnel'), 'funnel', (rows) => drawFunnel(document.getElementById('ch-funnel'), rows));
       tableFrom('t-managers', 'managers');
