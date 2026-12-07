@@ -1855,3 +1855,18 @@ def test_director_reassigns_manager(env):
     assert r["manager_id"] == b and r["manager"] == "Борис"
     m = login(env, "mgrB", "pass123")
     assert m.patch(f"/api/leads/{lid}", json={"manager_id": a}).status_code == 403
+
+
+def test_filter_by_source(env):
+    """Фильтр «Источник» в заявках: по id источника; -1 — канал не указан."""
+    c = login(env)
+    src = c.get("/api/meta").json()["sources"]
+    a, b = src[0]["id"], src[1]["id"]
+    la = c.post("/api/leads", json={"phone": "+79260007001", "source_id": a}).json()["lead"]["id"]
+    lb = c.post("/api/leads", json={"phone": "+79260007002", "source_id": b}).json()["lead"]["id"]
+    ln = c.post("/api/leads", json={"phone": "+79260007003"}).json()["lead"]["id"]
+    ids = lambda url: {x["id"] for x in c.get(url).json()["leads"]}  # noqa: E731
+    assert la in ids(f"/api/board?source_id={a}") and lb not in ids(f"/api/board?source_id={a}")
+    assert ids("/api/board?source_id=-1") >= {ln} and la not in ids("/api/board?source_id=-1")
+    assert lb in ids(f"/api/leads?source_id={b}") and la not in ids(f"/api/leads?source_id={b}")
+    assert {la, lb, ln} <= ids("/api/board")
