@@ -150,8 +150,10 @@
           const r = await api('api/project/collect/' + b.id, { method: 'POST', headers: H });
           const bad = r.results.find((x) => x.status !== 'ok');
           if (bad) say(msg, (STATUS_RU[bad.status] || bad.status) + (bad.message ? ': ' + bad.message : ''), 'bad');
-          else say(msg, `Собрано за ${r.days} дн.: ` + r.results.map((x) => x.rows).reduce((a, n) => a + n, 0) + ' строк. Данные — на вкладках дашборда', 'good');
+          else say(msg, `Собрано за ${r.days} дн.: ` + r.results.map((x) => x.rows).reduce((a, n) => a + n, 0) + ' строк. Дашборд и остальные вкладки обновлены', 'good');
           load();
+          // вкладки дашборда держат данные, загруженные при открытии страницы, — перечитываем их
+          if (window.dash && window.dash.refresh) window.dash.refresh();
         } catch (e) { say(msg, e.message, 'bad'); }
         finally { cb.disabled = false; }
       };
