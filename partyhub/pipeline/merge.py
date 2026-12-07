@@ -80,6 +80,8 @@ def _apply_crm(lead: Lead, rec: CrmRecord | None, all_records: list[CrmRecord]):
     lead.party_date = rec.party_date or next((r.party_date for r in all_records if r.party_date), None)
     lead.guests = rec.guests or next((r.guests for r in all_records if r.guests), None)
     lead.crm_external_id = f"{rec.entity}:{rec.external_id}"
+    if rec.status in set(load_rules()["leads"]["booked_statuses"]):
+        lead.booked_at = rec.booked_at or (rec.created_at.date() if rec.entity == "booking" and rec.created_at else None)
 
 
 def _party_date_from_forms(touches: list[Touch]):
@@ -110,15 +112,21 @@ def rebuild_leads(session: Session) -> int:
         if r.phone:
             crm_by_phone[r.phone].append(r)
     crm_lead_by_ext = {r.external_id: r for r in crm if r.entity == "lead"}
+    panel_by_ext = {r.external_id: r for r in crm if r.entity == "panel"}
 
     def linked(group: list[Touch]) -> list[CrmRecord]:
-        """Лиды CRM, из которых сделаны обращения (чаты открытых линий: external_id = bitrix-lead:<id>)."""
+        """Записи CRM, из которых сделаны обращения: лиды Битрикса (чаты, bitrix-lead:<id>)
+        и заявки панели (lead:<id>) — статус заявки панели всегда у её же заявки в консоли."""
         out = []
         for t in group:
             if t.external_id.startswith("bitrix-lead:"):
                 rec = crm_lead_by_ext.get(t.external_id.split(":", 1)[1])
-                if rec is not None:
-                    out.append(rec)
+            elif t.system == "zayavki" and t.external_id.startswith("lead:"):
+                rec = panel_by_ext.get(t.external_id.split(":", 1)[1])
+            else:
+                rec = None
+            if rec is not None:
+                out.append(rec)
         return out
 
     # 1. Группы обращений по телефону, разрезанные окном склейки.
@@ -129,7 +137,10 @@ def rebuild_leads(session: Session) -> int:
     for key_touches in by_key.values():
         current: list[Touch] = []
         for t in key_touches:
-            if current and t.created_at - current[-1].created_at > window:
+            # панель заявок — главная система (Андрей 25.11): если в ней две заявки с одного телефона,
+            # в консоли тоже две; звонки и формы колтрекинга по-прежнему подклеиваются к ближайшей
+            new_panel_lead = t.system == "zayavki" and any(x.system == "zayavki" and x.external_id != t.external_id for x in current)
+            if current and (t.created_at - current[-1].created_at > window or new_panel_lead):
                 groups.append(current)
                 current = []
             current.append(t)
@@ -175,6 +186,9 @@ def rebuild_leads(session: Session) -> int:
     #    Иначе бронь через полгода «приклеилась» бы к старой заявке и старой площадке.
     for phone, items in leads_by_phone.items():
         items.sort(key=lambda x: x[0].first_touch_at)
+        own = {id(lead): [r for r in linked(group) if r.id not in used_crm] for lead, group in items}
+        for recs in own.values():
+            used_crm.update(r.id for r in recs)
         records = [r for r in crm_by_phone.get(phone, []) if r.id not in used_crm]
         for i, (lead, group) in enumerate(items):
             start = lead.first_touch_at - timedelta(days=3)
@@ -182,7 +196,7 @@ def rebuild_leads(session: Session) -> int:
             if i + 1 < len(items):
                 end = min(end, items[i + 1][0].first_touch_at - timedelta(days=1))
             matched = [r for r in records if start <= r.created_at < end and r.id not in used_crm]
-            matched += [r for r in linked(group) if r.id not in used_crm and r not in matched]
+            matched += [r for r in own[id(lead)] if r not in matched]
             for r in matched:
                 used_crm.add(r.id)
             _apply_crm(lead, _pick_crm(matched), matched)

@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pandas as pd
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..config import load_rules
@@ -63,6 +63,24 @@ def _leads(session, d1, d2) -> pd.DataFrame:
     return df
 
 
+def _booked_in(session, d1, d2) -> pd.DataFrame:
+    """Брони, сделанные в d1…d2: день брони — Lead.booked_at (предоплата в панели, запись YCLIENTS),
+    без него — день заявки. Так «сегодня 6 броней» совпадает с панелью: туда входят и брони по старым заявкам.
+    """
+    booked = list(_booked())
+    end = d2 + timedelta(days=1)
+    stmt = select(Lead).where(Lead.status.in_(booked), or_(
+        Lead.booked_at.between(d1, d2),
+        and_(Lead.booked_at.is_(None), Lead.first_touch_at >= pd.Timestamp(d1), Lead.first_touch_at < pd.Timestamp(end))))
+    df = _df(session, stmt)
+    if not df.empty:
+        df["amount"] = df["amount"].astype(float)
+        df["is_direct"] = df["source_label"].isin(DIRECT_LABELS)
+        df["is_booked"] = True
+        df["is_spam"] = False
+    return df
+
+
 def campaign_names(session: Session) -> dict[int, str]:
     """Последнее название каждой кампании (кампании переименовывают)."""
     rows = session.execute(select(AdStat.campaign_id, AdStat.campaign_name, AdStat.date).order_by(AdStat.date)).all()
@@ -84,9 +102,11 @@ def _totals(session, d1, d2) -> dict:
         all_leads = int(len(real))
         direct = real[real["is_direct"]]
         direct_leads = int(len(direct))
-        direct_booked = int(direct["is_booked"].sum())
-        all_booked = int(real["is_booked"].sum())
-        revenue = float(direct.loc[direct["is_booked"], "amount"].sum())
+        # брони — по дню брони, а не по дню заявки (см. _booked_in)
+        bk = _booked_in(session, d1, d2)
+        direct_booked = int(bk["is_direct"].sum()) if not bk.empty else 0
+        all_booked = int(len(bk))
+        revenue = float(bk.loc[bk["is_direct"], "amount"].sum()) if not bk.empty else 0.0
     # Статистики Директа за период нет совсем (Директ не подключён или не собран) — расход неизвестен,
     # а не ноль: иначе цена брони выходит «0 ₽, в пределах цели».
     known = not ads.empty
@@ -376,11 +396,18 @@ def channels(session: Session, d1: date, d2: date) -> list[dict]:
         return []
     real["source_channel"] = real["source_channel"].fillna("").replace("", NONE)
     real["source_method"] = real["source_method"].fillna("")
-    total_leads, total_booked = len(real), int(real["is_booked"].sum())
+    # брони — сделанные в периоде (по дню брони), в том числе по заявкам прошлых периодов
+    bk = _booked_in(session, d1, d2)
+    if not bk.empty:
+        bk["source_channel"] = bk["source_channel"].fillna("").replace("", NONE)
+        bk["source_method"] = bk["source_method"].fillna("")
+    total_leads, total_booked = len(real), int(len(bk))
     rows = []
-    for name, g in real.groupby("source_channel"):
-        n, b = int(len(g)), int(g["is_booked"].sum())
-        booked = g[g["is_booked"]]
+    names = list(dict.fromkeys(list(real["source_channel"]) + (list(bk["source_channel"]) if not bk.empty else [])))
+    for name in names:
+        g = real[real["source_channel"] == name]
+        booked = bk[bk["source_channel"] == name] if not bk.empty else bk
+        n, b = int(len(g)), int(len(booked))
         rows.append({
             "source": name,
             "leads": n,
@@ -441,17 +468,15 @@ def source_tiles(session: Session, d1: date, d2: date) -> list[dict]:
         prev_visits["direct"] = int(prev_clicks)
 
     leads = _leads(session, d1, d2)
-    prev_leads = _leads(session, p1, p2)
 
-    def count(df: pd.DataFrame) -> tuple[dict, dict]:
+    def count(df: pd.DataFrame) -> dict:
         if df.empty or "source_detail" not in df:
-            return {}, {}
+            return {}
         real = df[~df["is_spam"]]
-        det = real["source_detail"].fillna("")
-        return det.value_counts().to_dict(), det[real["is_booked"]].value_counts().to_dict()
+        return real["source_detail"].fillna("").value_counts().to_dict()
 
-    n_leads, n_booked = count(leads)
-    _, p_booked = count(prev_leads)
+    n_leads = count(leads)
+    n_booked, p_booked = count(_booked_in(session, d1, d2)), count(_booked_in(session, p1, p2))  # по дню брони
     out = []
     for key, name in TILES:
         v = visits.get(key, 0) if has_cur or (key == "direct" and clicks) else None
