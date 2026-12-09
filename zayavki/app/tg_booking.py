@@ -28,7 +28,6 @@ MONTHS = ["января", "февраля", "марта", "апреля", "ма�
 LINES = [("client", "Заказчик"), ("phone", "Номер"), ("date", "Дата"), ("time", "Время"), ("room", "Комната"),
          ("show", "Шоу"), ("package", "Пакет"), ("prepaid", "Предоплата"), ("gap", "Перерыв между праздниками")]
 KEYS = ("date", "time", "room", "show", "package", "prepaid", "gap")   # их изменение — повод для «Бронь изменена»
-MOVE_KEYS = ("date", "time", "room")                                   # перенос брони: о нём пишем, даже если прежнего сообщения нет
 
 
 def _day(d: date | datetime | None) -> str:
@@ -227,7 +226,7 @@ def site(lead: Lead, repeat: bool = False, channel: str = "", fresh: bool = Fals
 
 def sync(lead: Lead) -> None:
     """Вызывать после любых изменений заявки. В чате на каждую бронь одно живое сообщение:
-    новая бронь — сообщение; изменили — оно исправляется на месте (у старой брони без сообщения — молчим, кроме переноса);
+    новая бронь — сообщение; изменили — оно исправляется на месте (у старой брони без сообщения — молчим);
     сняли предоплату, удалили бронь или заявку — старое зачёркивается с пометкой «Бронь отменена»."""
     from . import push
     push.booking(lead)              # уведомление на телефон — независимо от Telegram
@@ -245,10 +244,10 @@ def sync(lead: Lead) -> None:
     if snap and old and all(snap.get(k) == old.get(k) for k in KEYS):   # поменяли только имя или телефон — молча
         lead.booking_sent = json.dumps(snap, ensure_ascii=False)
         return
-    if snap and old and not lead.booking_msg_id and all(snap.get(k) == old.get(k) for k in MOVE_KEYS):
+    if snap and old and not lead.booking_msg_id:
         # старая бронь, о которой бот не писал (перенесена в панель уже оплаченной): исправлять нечего, а новое
-        # сообщение выглядело бы как ещё одна бронь — молчим (Андрей, 04.12.2026). Перенос на другой день, время
-        # или комнату — в чат уходит
+        # сообщение выглядело бы как ещё одна бронь — молчим при любой правке, в том числе при переносе даты,
+        # времени и комнаты (Андрей, 04.12 и 09.12.2026)
         lead.booking_sent = json.dumps(snap, ensure_ascii=False)
         return
     old_text = message(lead, old, None) if old else None
