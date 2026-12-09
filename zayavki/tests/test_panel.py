@@ -1887,3 +1887,28 @@ def test_team_stats_any_period(env):
     r = c.get("/api/manager-stats?date_from=2026-12-06&date_to=2026-12-07").json()
     assert r["cur"]["total"]["leads"] == 3 and r["prev"]["from"] == "2026-12-04" and r["prev"]["to"] == "2026-12-05"
     assert c.get("/api/manager-stats?month=2026-12").json()["cur"]["total"]["leads"] == 3  # месяц — как раньше
+
+
+def test_salary_and_packages(env):
+    """Зарплата: смена — 1 000 ₽; первые 2 брони дня — по 500 ₽, с 3-й — по 3 000 ₽. Пакеты — в сводке."""
+    from app import clock
+    c = login(env)
+    mid = make_manager(c, "sal1", "Лиана")
+    for d in ("2026-12-01", "2026-12-02", "2026-12-03"):
+        c.put("/api/shifts", json={"day": d, "manager_id": mid})
+    def booking(day, n, pkg):
+        clock.freeze(datetime(2026, 12, day, 12, 0))
+        lid = c.post("/api/leads", json={"phone": f"+7926555{day:02d}{n:02d}", "manager_id": mid}).json()["lead"]["id"]
+        r = c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "package": pkg})
+        assert r.status_code == 200, r.text
+    for n, pkg in enumerate(["Премиум", "Премиум", "Медиум", "Мини"]):
+        booking(1, n, pkg)                                          # 1 декабря — 4 брони: 2 по 500 + 2 по 3 000
+    booking(2, 0, "Стандарт")                                       # 2 декабря — 1 бронь по 500
+    r = c.get("/api/salary?month=2026-12").json()
+    m = next(x for x in r["managers"] if x["id"] == mid)
+    assert (m["shifts"], m["sold"], m["cheap"], m["rich"]) == (3, 5, 3, 2)
+    assert (m["pay_shifts"], m["pay_cheap"], m["pay_rich"], m["total"]) == (3000, 1500, 6000, 10500)
+    st = c.get("/api/manager-stats?month=2026-12").json()["cur"]
+    assert st["total"]["packages"] == {"Премиум": 2, "Медиум": 1, "Стандарт": 1, "Мини": 1}
+    assert next(x for x in st["managers"] if x["id"] == mid)["packages"]["Премиум"] == 2
+    assert login(env, "sal1", "pass123").get("/api/salary").status_code == 403    # менеджеру зарплата не видна

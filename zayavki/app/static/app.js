@@ -88,7 +88,7 @@ async function boot() {
     $("#f-status").before(row);
     row.append($("#q-box"), $("#f-status"), $("#f-quick"), $(".period-box"));
   }
-  if (["owner", "director"].includes(state.me.role)) $('#tabs [data-tab="leads"]').after($('#tabs [data-tab="team"]'));
+  if (["owner", "director"].includes(state.me.role)) $('#tabs [data-tab="leads"]').after($('#tabs [data-tab="team"]'), $('#tabs [data-tab="salary"]'));
   $$(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   $$(".owner-only").forEach((el) => el.classList.toggle("hidden", !isOwner()));
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", state.me.role !== "owner"));
@@ -1768,7 +1768,7 @@ $$("#tabs .tab").forEach((b) => (b.onclick = () => {
   $$("#tabs .tab").forEach((x) => x.classList.toggle("active", x === b));
   document.body.dataset.tab = b.dataset.tab;            // поиск в шапке нужен только на «Заявках»
   $$(".tab-body").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
-  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, employees: renderEmployees, settings: renderSettings, tariffs: renderTariffs })[b.dataset.tab]();
+  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, salary: renderSalary, employees: renderEmployees, settings: renderSettings, tariffs: renderTariffs })[b.dataset.tab]();
 }));
 
 // ------------------------------------------------------------ расписание
@@ -2547,6 +2547,12 @@ function delta(cur, prev, unit = "%", lowerBetter = false) {
   const d = cur - prev, good = lowerBetter ? d < 0 : d > 0;
   return `<span class="t-delta ${good ? "up" : "down"}">${d > 0 ? "+" : "−"}${Math.abs(d)}${unit}</span>`;
 }
+// пакеты менеджера одной строкой: «Премиум 2 · Медиум 1» (только те, что продал)
+const pkgLine = (p) => {
+  const s = Object.entries(p || {}).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(" · ");
+  return s ? `<small class="t-pkg-line">${s}</small>` : "";
+};
+
 async function renderTeam() {
   const now = serverNow();
   team.month ||= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -2584,6 +2590,8 @@ async function renderTeam() {
       ${kpi(`Оформлено броней ${monIn}`, t.sold, `<small>на любые даты</small>${pm(pt.sold)}`)}
       ${kpi(`Праздников ${monIn}`, t.party, `<small>оплаченные брони с датой ${team.mode === "month" ? monIn : "праздника в эти дни"}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${pm(pt.party)}`)}
     </div>
+    <h3 class="t-sec">Пакеты в оформленных бронях</h3>
+    <div class="t-kpis t-pkgs">${Object.entries(t.packages || {}).map(([k, n]) => kpi(k, n, pm((pt.packages || {})[k] ?? 0))).join("")}</div>
     <h3 class="t-sec">Заявки, поступившие ${monIn}</h3>
     <div class="t-kpis">
       ${kpi("Заявок", t.leads, pm(pt.leads))}
@@ -2600,7 +2608,7 @@ async function renderTeam() {
         <header><i style="background:${esc(m.color)}"></i><h3>${esc(m.name)}</h3><span class="muted small">${m.leads} заяв.</span></header>
         <div class="t-hero"><b>${pctTxt(m.conversion)}</b><span>конверсия в бронь · ${prevName}: ${pctTxt(p.conversion)}</span></div>
         <div class="t-funnel"><div><b>${m.leads}</b><span>заявок</span></div><div><b>${m.qualified}</b><span>квалиф.</span></div><div><b>${m.booked}</b><span>стали бронью</span></div></div>
-        <div class="t-funnel t-funnel-b"><div><b>${m.sold}</b><span>оформил броней</span></div><div><b>${m.party}${m.hold ? `<i> +${m.hold}</i>` : ""}</b><span>праздников ${monIn}</span></div></div>
+        <div class="t-funnel t-funnel-b"><div><b>${m.sold}</b><span>оформил броней</span>${pkgLine(m.packages)}</div><div><b>${m.party}${m.hold ? `<i> +${m.hold}</i>` : ""}</b><span>праздников ${monIn}</span></div></div>
         <dl>
           <dt>Скорость обработки</dt><dd>${minTxt(m.speed_median_min)} <span class="t-prev-i">${prevName}: ${minTxt(p.speed_median_min)}</span></dd>
           <dd class="t-sub">${m.processed} из ${m.leads} обработаны · ${pctTxt(m.fast_share)} за первый час</dd>
@@ -2647,6 +2655,41 @@ $("#t-range").onclick = (e) => {
   openRange($("#t-range"), $("#t-range-pop"), team.mode === "range" ? team.from : `${team.month}-01`, (a, b) => { Object.assign(team, { mode: "range", from: a, to: b }); renderTeam(); });
 };
 bindRangePop($("#t-range-pop"));
+
+
+// ------------------------------------------------------------ зарплата (разработчик и директор, 09.12.2026)
+// Смена — 1 000 ₽; оформленные брони по дню оформления: первые 2 брони дня — по 500 ₽, с 3-й брони дня — по 3 000 ₽.
+const sal = { month: null };
+async function renderSalary() {
+  const now = serverNow();
+  sal.month ||= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const [y, mo] = sal.month.split("-").map(Number);
+  $("#s-month").textContent = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long", year: "numeric" }).replace(" г.", "");
+  const r = await api("/api/salary?month=" + sal.month);
+  const rub = (x) => (x || 0).toLocaleString("ru-RU") + " ₽", n = (x) => (x || 0).toLocaleString("ru-RU");
+  const R = r.rates, word = (k, a, b, c) => (k % 10 === 1 && k % 100 !== 11 ? a : k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? b : c);
+  const card = (m) => `
+    <article class="sal-card">
+      <header class="sal-head"><span class="sal-dot" style="background:${esc(m.color || "#5b4be8")}"></span><b>${esc(m.name)}</b></header>
+      <div class="sal-big">
+        <div><b>${m.shifts}</b><span>${word(m.shifts, "смена", "смены", "смен")}</span></div>
+        <div><b>${m.sold}</b><span>${word(m.sold, "бронь", "брони", "броней")}</span></div>
+        <div><b>${m.conversion == null ? "—" : m.conversion + "%"}</b><span>квалиф. → бронь</span></div>
+      </div>
+      <div class="sal-calc">
+        <div><span>${m.shifts} ${word(m.shifts, "смена", "смены", "смен")} × ${n(R.shift)} ₽</span><b>${rub(m.pay_shifts)}</b></div>
+        <div><span>${m.cheap} ${word(m.cheap, "бронь", "брони", "броней")} × ${n(R.cheap)} ₽ <i>первые ${R.cheap_per_day} в день</i></span><b>${rub(m.pay_cheap)}</b></div>
+        <div><span>${m.rich} ${word(m.rich, "бронь", "брони", "броней")} × ${n(R.rich)} ₽ <i>с ${R.cheap_per_day + 1}-й в день</i></span><b>${rub(m.pay_rich)}</b></div>
+      </div>
+      <footer class="sal-total"><span>Зарплата</span><b>${rub(m.total)}</b></footer>
+    </article>`;
+  $("#salary").innerHTML = `
+    <div class="sal-fund"><div><span>Фонд зарплаты ${MONTH_IN[mo - 1]}</span><b>${rub(r.fund)}</b></div>
+      <p class="muted small">Смена по расписанию — ${n(R.shift)} ₽. Брони — по дню оформления (предоплаты): первые ${R.cheap_per_day} брони дня — по ${n(R.cheap)} ₽, с ${R.cheap_per_day + 1}-й — по ${n(R.rich)} ₽. Конверсия — из квалифицированных заявок месяца в брони.</p></div>
+    <div class="sal-grid">${r.managers.map(card).join("") || '<p class="muted">Нет менеджеров со сменами или бронями в этом месяце.</p>'}</div>`;
+}
+$("#s-prev").onclick = () => { const [y, m] = sal.month.split("-").map(Number); const d = new Date(y, m - 2, 1); sal.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderSalary(); };
+$("#s-next").onclick = () => { const [y, m] = sal.month.split("-").map(Number); const d = new Date(y, m, 1); sal.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderSalary(); };
 
 
 // ------------------------------------------------------------ калькулятор стоимости в карточке

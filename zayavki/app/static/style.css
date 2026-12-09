@@ -1921,3 +1921,37 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #t-quick > button, .t-head-month { flex: 1 1 0; justify-content: center; }
   #t-range-pop.range-pop { position: fixed !important; left: 12px !important; right: 12px !important; width: auto !important; max-width: 400px; margin: 0 auto; z-index: 40; }
 }
+
+/* ===== Сводка: пакеты; вкладка «Зарплата» (Андрей, 09.12.2026) ===== */
+.t-kpis.t-pkgs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.t-pkg-line { display: block; margin-top: 4px; font-size: 12px; color: var(--muted, #86868b); font-weight: 400; line-height: 1.35; }
+.sal-fund { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--panel); border-radius: 24px; padding: 20px 24px; margin-bottom: 16px; }
+.sal-fund > div { display: grid; gap: 4px; }
+.sal-fund span { color: var(--muted, #86868b); font-size: 14px; }
+.sal-fund b { font-size: 34px; font-weight: 600; letter-spacing: -.02em; }
+.sal-fund p { margin: 0; max-width: 520px; line-height: 1.45; }
+.sal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.sal-card { background: var(--panel); border-radius: 24px; padding: 20px; display: grid; gap: 16px; }
+.sal-head { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.sal-head b { font-weight: 600; }
+.sal-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.sal-big { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sal-big > div { background: #f3f3ef; border-radius: 16px; padding: 12px 12px 10px; display: grid; gap: 2px; min-width: 0; }
+.sal-big b { font-size: 30px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.sal-big span { font-size: 12px; color: var(--muted, #86868b); }
+.sal-calc { display: grid; gap: 8px; padding: 2px 4px; }
+.sal-calc > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; color: #3a3a3c; }
+.sal-calc i { display: block; font-style: normal; font-size: 12px; color: var(--muted, #86868b); }
+.sal-calc b { font-weight: 600; white-space: nowrap; color: #111114; }
+.sal-total { display: flex; justify-content: space-between; align-items: center; background: #ece8fb; border-radius: 16px; padding: 14px 16px; }
+.sal-total span { font-size: 15px; color: #3c3489; font-weight: 500; }
+.sal-total b { font-size: 28px; font-weight: 600; letter-spacing: -.02em; color: #26215c; }
+@media (max-width: 760px) {
+  .t-kpis.t-pkgs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .sal-grid { grid-template-columns: minmax(0, 1fr); }
+  .sal-card { padding: 16px; border-radius: 20px; gap: 14px; }
+  .sal-big b { font-size: 26px; }
+  .sal-fund { padding: 16px 18px; border-radius: 20px; }
+  .sal-fund b { font-size: 28px; }
+}
+@media (min-width: 761px) and (max-width: 1500px) { #tabs .tab { padding-left: 11px !important; padding-right: 11px !important; } .top { gap: 10px; } }
