@@ -1958,3 +1958,14 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 /* зарплата: расшифровка броней по пакетам */
 .sal-pk { margin: -4px 4px 0; font-size: 14px; font-weight: 600; color: #111114; line-height: 1.45; }
 .sal-pk span { font-weight: 400; color: var(--muted, #86868b); }
+
+/* сводка: «Оформлено броней (пакетов)» с расшифровкой пакетов внутри; «Праздников» — ниже (Андрей, 09.12.2026) */
+.t-kpis.t-book { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) !important; }
+.t-sold b em { font-style: normal; color: #6e6e73; }
+.t-pk4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(0,0,0,.06); }
+.t-pk4 > div { display: grid; gap: 2px; min-width: 0; }
+.t-kpi .t-pk4 b { font-size: 17px !important; line-height: 1.1; }
+.t-pk4 span { font-size: 12px; color: #6e6e73; }
+@media (max-width: 760px) {
+  .t-kpis.t-book { grid-template-columns: minmax(0, 1fr) !important; }
+}

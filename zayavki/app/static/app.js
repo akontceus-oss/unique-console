@@ -2553,6 +2553,9 @@ const pkgLine = (p) => {
   return s ? `<small class="t-pkg-line">${s}</small>` : "";
 };
 
+// пакетов всего: бронь на две комнаты — 2 пакета
+const pkSum = (p) => Object.values(p || {}).reduce((a, b) => a + b, 0);
+
 async function renderTeam() {
   const now = serverNow();
   team.month ||= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -2587,11 +2590,14 @@ async function renderTeam() {
   $("#team").innerHTML = `
     <h3 class="t-sec">Брони</h3>
     <div class="t-kpis t-book">
-      ${kpi(`Оформлено броней ${monIn}`, t.sold, `<small>на любые даты</small>${pm(pt.sold)}`)}
+      <div class="t-kpi t-sold">
+        <span>Оформлено броней (пакетов) ${monIn} на любые даты</span>
+        <b>${t.sold} <em>(${pkSum(t.packages)})</em></b>
+        ${pm(`${pt.sold} (${pkSum(pt.packages)})`)}
+        <div class="t-pk4">${Object.entries(t.packages || {}).map(([k, n]) => `<div><b>${n}</b><span>${k}</span></div>`).join("")}</div>
+      </div>
       ${kpi(`Праздников ${monIn}`, t.party, `<small>оплаченные брони с датой ${team.mode === "month" ? monIn : "праздника в эти дни"}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${pm(pt.party)}`)}
     </div>
-    <h3 class="t-sec">Пакеты в оформленных бронях</h3>
-    <div class="t-kpis t-pkgs">${Object.entries(t.packages || {}).map(([k, n]) => kpi(k, n, pm((pt.packages || {})[k] ?? 0))).join("")}</div>
     <h3 class="t-sec">Заявки, поступившие ${monIn}</h3>
     <div class="t-kpis">
       ${kpi("Заявок", t.leads, pm(pt.leads))}
