@@ -1480,6 +1480,17 @@ body { -webkit-font-smoothing: antialiased; }
   <p class="ph-sub">Ключи хранятся в базе в зашифрованном виде и обратно в интерфейс не показываются. Пустое поле ключа — оставить как есть. «Проверить» делает один лёгкий запрос к сервису и ничего не меняет.</p>
   <p class="cx-msg" id="cx-status"></p>
 </div>
+<div class="ph-card" id="cx-targets">
+  <h2>Цели</h2>
+  <p class="ph-sub">По ним дашборд пишет «в пределах цели / выше цели» и считает шкалы «Погоды в бизнесе». Пустое поле — общая цель консоли (подсказка в поле).</p>
+  <div class="cx-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr))">
+    <label class="cx-field"><span>Цена заявки из Директа, ₽</span><input id="tg-cpl" inputmode="numeric" autocomplete="off"></label>
+    <label class="cx-field"><span>Цена брони из Директа, ₽</span><input id="tg-cpb" inputmode="numeric" autocomplete="off"></label>
+    <label class="cx-field"><span>Конверсия из целевых заявок, %</span><input id="tg-conv" inputmode="decimal" autocomplete="off"></label>
+    <label class="cx-field"><span>Средний чек праздника, ₽</span><input id="tg-check" inputmode="numeric" autocomplete="off"></label>
+  </div>
+  <div class="cx-actions"><button type="button" class="ph-act" data-act="approve" id="tg-save">Сохранить цели</button><span class="cx-msg" id="tg-msg"></span></div>
+</div>
 <div class="cx-grid" id="cx-blocks"></div>
 <script>
 (function () {
@@ -1791,7 +1802,37 @@ body { -webkit-font-smoothing: antialiased; }
     try { COLLECT = await api('api/project/collect'); } catch (e) { /* строка «Последний сбор» не обязательна */ }
     const box = $('cx-blocks');
     box.replaceChildren(...p.blocks.map(blockCard), hookCard(p));
+    fillTargets(p);
   }
+
+  // ---- цели проекта: своё значение в поле, общая цель — подсказкой
+  const TG = [['tg-cpl', 'target_cpl', 1], ['tg-cpb', 'target_cpb', 1], ['tg-conv', 'target_conversion', 100], ['tg-check', 'average_check', 1]];
+  const fmtN = (v) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
+  function fillTargets(p) {
+    const own = (p.rules && p.rules.economics) || {};
+    const eff = p.economics || {};
+    for (const [id, key, mul] of TG) {
+      const inp = $(id);
+      inp.value = own[key] != null ? fmtN(own[key] * mul) : '';
+      inp.placeholder = eff[key] != null && own[key] == null ? 'общая: ' + fmtN(eff[key] * mul) : '';
+    }
+  }
+  $('tg-save').addEventListener('click', async () => {
+    const msg = $('tg-msg');
+    const body = {};
+    for (const [id, key, mul] of TG) {
+      const raw = $(id).value.replace(/\s/g, '').replace(',', '.');
+      body[key] = raw === '' ? null : Number(raw) / mul;
+      if (raw !== '' && !isFinite(body[key])) { say(msg, `«${$(id).value}» — не число`, 'bad'); return; }
+    }
+    say(msg, 'Сохраняю…');
+    try {
+      await api('api/project/targets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      say(msg, 'Цели сохранены. Дашборд пересчитан', 'good');
+      if (window.dash && window.dash.refresh) window.dash.refresh();
+      load();
+    } catch (e) { say(msg, 'Не сохранилось: ' + e.message, 'bad'); }
+  });
   load();
 })();
 </script>
