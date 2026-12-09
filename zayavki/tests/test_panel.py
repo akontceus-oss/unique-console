@@ -575,7 +575,7 @@ def test_booking_telegram_one_live_message(env, monkeypatch):
 
 
 def test_booking_telegram_old_booking_without_message_is_silent(env, monkeypatch):
-    """Старая бронь без сообщения в чате: поменяли шоу или пакет — молчим; перенесли — пишем."""
+    """Старая бронь без сообщения в чате: поменяли шоу, пакет, перенесли дату или время — молчим."""
     from app import tg_booking
     from app.db import session_scope
     from app.models import Lead
@@ -594,10 +594,9 @@ def test_booking_telegram_old_booking_without_message_is_silent(env, monkeypatch
     assert len(sent) == 1                                                          # шоу — молчим
     with session_scope() as s:
         assert "Выберут на месте" in s.get(Lead, lid).booking_sent                 # запись обновилась
-    c.patch(f"/api/leads/{lid}", json={"booking_time": "15:00"})
+    c.patch(f"/api/leads/{lid}", json={"booking_time": "15:00", "booking_date": "2026-12-17"})
     c.post(f"/api/leads/{lid}/tg-flush")
-    assert len(sent) == 2 and "изменена" in sent[-1][0] and "(было: 11:00–14:00)" in sent[-1][0]
-    assert "Шоу: Выберут на месте" in sent[-1][0] and "<b>Шоу" not in sent[-1][0]  # шоу уже учтено, выделен только перенос
+    assert len(sent) == 1                                                          # перенос даты и времени — тоже молчим
 
 
 def test_booking_telegram_post_edits_in_place(env, monkeypatch):
