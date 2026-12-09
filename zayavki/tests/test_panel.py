@@ -1915,3 +1915,16 @@ def test_salary_and_packages(env):
     assert st["total"]["packages"] == {"Премиум": 3, "Медиум": 2, "Стандарт": 1, "Мини": 1}
     assert next(x for x in st["managers"] if x["id"] == mid)["packages"]["Премиум"] == 3
     assert login(env, "sal1", "pass123").get("/api/salary").status_code == 403    # менеджеру зарплата не видна
+
+
+
+
+def test_show_list_zoom(env):
+    """В выборе — «Лаборатория пр. Зума» вместо «Усатой вечеринки»; в старой брони «Усатая вечеринка» остаётся."""
+    c = login(env)
+    shows = c.get("/api/meta").json()["shows"]
+    assert "Лаборатория пр. Зума" in shows and "Усатая вечеринка" not in shows
+    lid = c.post("/api/leads", json={"phone": "+79260009911"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"booking_show": "Усатая вечеринка"})
+    l = c.patch(f"/api/leads/{lid}", json={"name": "Ольга"}).json()["lead"]
+    assert l["booking_show"] == "Усатая вечеринка"
