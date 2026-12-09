@@ -180,7 +180,8 @@ def pkg_counts(leads: list[Lead]) -> dict[str, int]:
 
 
 # Зарплата банкетного менеджера (Андрей, 09.12.2026): выход на смену — 1 000 ₽; оформленные брони по дню оформления:
-# первые 2 брони дня — по 500 ₽, с 3-й брони дня — по 3 000 ₽.
+# первые 2 брони дня — по 500 ₽, с 3-й брони дня — по 3 000 ₽. Бронь считается по пакетам: «Премиум + Медиум»
+# (две комнаты) — 2 брони, три комнаты — 3; без пакета — 1.
 SALARY = {"shift": 1000, "cheap": 500, "cheap_per_day": 2, "rich": 3000}
 
 
@@ -194,11 +195,13 @@ def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
         shifts[mid] = shifts.get(mid, 0) + 1
     # оформленные брони — как «Оформлено броней» в сводке: предоплата в периоде (нет даты оплаты — день заявки)
     days: dict[int, dict[date, int]] = {}
+    pk: dict[int, list[Lead]] = {}
     for l in s.scalars(select(Lead).where(Lead.status == BOOKED_STATUS)):
         day = l.prepaid_at or l.created_at.date()
         if d_from <= day < d_to and l.manager_id and (l.prepaid_at or start <= l.created_at < end):
             per = days.setdefault(l.manager_id, {})
-            per[day] = per.get(day, 0) + 1
+            per[day] = per.get(day, 0) + max(1, sum(pkg_counts([l]).values()))   # бронь = пакет
+            pk.setdefault(l.manager_id, []).append(l)
     by_id = {m["id"]: m for m in stats["managers"]}
     rows = []
     for m in s.scalars(select(User).where(User.role.in_(MANAGER_ROLES)).order_by(User.name)):
@@ -209,6 +212,7 @@ def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
         rich = sum(max(0, c - SALARY["cheap_per_day"]) for c in per.values())
         st = by_id.get(m.id, {})
         rows.append({"id": m.id, "name": m.name, "color": m.color, "shifts": n_sh, "sold": cheap + rich,
+                     "packages": pkg_counts(pk.get(m.id, [])), "no_package": sum(1 for l in pk.get(m.id, []) if not sum(pkg_counts([l]).values())),
                      "cheap": cheap, "rich": rich, "conversion": st.get("conversion"), "qualified": st.get("qualified", 0),
                      "booked": st.get("booked", 0),
                      "pay_shifts": n_sh * SALARY["shift"], "pay_cheap": cheap * SALARY["cheap"], "pay_rich": rich * SALARY["rich"],
