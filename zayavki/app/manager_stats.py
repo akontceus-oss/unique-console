@@ -64,8 +64,13 @@ def quality(lead: Lead) -> tuple[int, int, list[str]]:
 
 
 def month_stats(s: Session, month: date, today: date) -> dict:
-    start = datetime(month.year, month.month, 1)
-    end = datetime(month.year + (month.month == 12), month.month % 12 + 1, 1)
+    end = date(month.year + (month.month == 12), month.month % 12 + 1, 1)
+    return period_stats(s, month.replace(day=1), end, today)
+
+
+def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
+    """Сводка за период [d_from, d_to) — месяц, сегодня или любые даты из календаря (Андрей, 07.12.2026)."""
+    start, end = datetime.combine(d_from, datetime.min.time()), datetime.combine(d_to, datetime.min.time())
     leads = s.scalars(select(Lead).where(Lead.created_at >= start, Lead.created_at < end, Lead.status != DELETED_STATUS)).all()
     events: dict[int, list[LeadEvent]] = {}
     if leads:
@@ -148,7 +153,8 @@ def month_stats(s: Session, month: date, today: date) -> dict:
         if l.status in ("отказ", "нецелевой лид"):
             k = (l.refusal_reason or "не указана") if l.status == "отказ" else "нецелевой: " + (l.refusal_reason or "не указана")
             reasons[k] = reasons.get(k, 0) + 1
-    return {"month": start.date().isoformat(), "total": total, "managers": rows,
+    return {"month": start.date().isoformat(), "from": d_from.isoformat(), "to": (d_to - timedelta(days=1)).isoformat(),
+            "total": total, "managers": rows,
             "sources": sources, "refusals": sorted(reasons.items(), key=lambda kv: -kv[1]),
             "rules": {"unqualified": sorted(UNQUALIFIED_STATUSES - {DELETED_STATUS}),
                       "processed": [FIELD_NAMES[f] for f in PROCESSED_FIELDS],

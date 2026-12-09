@@ -193,7 +193,7 @@ $("#f-quick").addEventListener("click", (e) => {
   // месяц — весь текущий месяц целиком (брони на конец месяца тоже видны)
   if (b.dataset.q === "month") return setPeriod(isoDay(new Date(n.getFullYear(), n.getMonth(), 1)), isoDay(new Date(n.getFullYear(), n.getMonth() + 1, 0)), "month");
 });
-const rng = { month: null, start: null, hover: null };
+const rng = { month: null, start: null, hover: null, pop: null, onPick: null };
 function renderRange() {
   const m = rng.month, today = isoDay(serverNow());
   const start = new Date(m); start.setDate(1 - ((m.getDay() + 6) % 7));
@@ -206,46 +206,49 @@ function renderRange() {
     const inR = bnd && k >= bnd[0] && k <= bnd[1];
     cells += `<button type="button" data-d="${k}" class="${d.getMonth() !== m.getMonth() ? "out" : ""} ${k === today ? "today" : ""} ${k === a ? "edge" : ""} ${inR ? "in" : ""}">${d.getDate()}</button>`;
   }
-  $("#f-range-pop").innerHTML = `<div class="rp-head"><button type="button" class="btn ghost small" data-m="-1">‹</button>
+  rng.pop.innerHTML = `<div class="rp-head"><button type="button" class="btn ghost small" data-m="-1">‹</button>
     <b>${MONTHS[m.getMonth()][0].toUpperCase() + MONTHS[m.getMonth()].slice(1)} ${m.getFullYear()}</b>
     <button type="button" class="btn ghost small" data-m="1">›</button></div>
     <div class="rp-grid">${cells}</div>`;
 }
-$("#f-range").onclick = (e) => {
-  e.stopPropagation();
-  const pop = $("#f-range-pop");
+// открыть календарь у кнопки btn: окно pop, начальный месяц — по дате from, выбор — в onPick(from, to)
+function openRange(btn, pop, from, onPick) {
   if (!pop.classList.contains("hidden")) return pop.classList.add("hidden");
   const n = serverNow();
-  rng.month = $("#f-from").value ? parseISO($("#f-from").value) : new Date(n.getFullYear(), n.getMonth(), 1);
+  rng.month = from ? parseISO(from) : new Date(n.getFullYear(), n.getMonth(), 1);
   rng.month.setDate(1);
-  rng.start = null; rng.hover = null;
+  Object.assign(rng, { start: null, hover: null, pop, onPick });
   renderRange();
   pop.classList.remove("hidden");
   // телефон: календарь по ширине экрана, прямо под кнопкой (кнопка узкая — привязка к ней уводила его вправо)
-  pop.style.top = innerWidth <= 760 ? Math.round($("#f-range").getBoundingClientRect().bottom + 8) + "px" : "";
-};
-addEventListener("scroll", () => { if (innerWidth <= 760) $("#f-range-pop")?.classList.add("hidden"); }, { passive: true });
-$("#f-range-pop").addEventListener("click", (e) => {
-  e.stopPropagation();
-  const mb = e.target.closest("[data-m]");
-  if (mb) { rng.month.setMonth(rng.month.getMonth() + +mb.dataset.m); return renderRange(); }
-  const d = e.target.closest("[data-d]")?.dataset.d;
-  if (!d) return;
-  if (!rng.start) { rng.start = d; rng.hover = d; return renderRange(); }
-  const [from, to] = [rng.start, d].sort();
-  $("#f-range-pop").classList.add("hidden");
-  setPeriod(from, to);
-});
+  pop.style.top = innerWidth <= 760 ? Math.round(btn.getBoundingClientRect().bottom + 8) + "px" : "";
+}
+$("#f-range").onclick = (e) => { e.stopPropagation(); openRange($("#f-range"), $("#f-range-pop"), $("#f-from").value, (a, b) => setPeriod(a, b)); };
+addEventListener("scroll", () => { if (innerWidth <= 760) $$(".range-pop").forEach((p) => p.classList.add("hidden")); }, { passive: true });
+function bindRangePop(pop) {
+  pop.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const mb = e.target.closest("[data-m]");
+    if (mb) { rng.month.setMonth(rng.month.getMonth() + +mb.dataset.m); return renderRange(); }
+    const d = e.target.closest("[data-d]")?.dataset.d;
+    if (!d) return;
+    if (!rng.start) { rng.start = d; rng.hover = d; return renderRange(); }
+    const [from, to] = [rng.start, d].sort();
+    pop.classList.add("hidden");
+    rng.onPick(from, to);
+  });
+}
+bindRangePop($("#f-range-pop"));
 // подсветка диапазона при наведении — только мышью и без перерисовки: на телефоне перерисовка
 // под пальцем «съедала» нажатие на вторую дату, и её приходилось нажимать дважды (Андрей, 06.12.2026)
-$("#f-range-pop").addEventListener("pointerover", (e) => {
-  const d = e.pointerType === "mouse" && e.target.closest("[data-d]")?.dataset.d;
+document.addEventListener("pointerover", (e) => {
+  const d = e.pointerType === "mouse" && rng.pop && e.target.closest(".range-pop [data-d]")?.dataset.d;
   if (!d || !rng.start || d === rng.hover) return;
   rng.hover = d;
   const [x, y] = [rng.start, d].sort();
-  $$("#f-range-pop [data-d]").forEach((b) => b.classList.toggle("in", b.dataset.d >= x && b.dataset.d <= y));
+  rng.pop.querySelectorAll("[data-d]").forEach((b) => b.classList.toggle("in", b.dataset.d >= x && b.dataset.d <= y));
 });
-document.addEventListener("click", (e) => { if (!e.target.closest(".period-box")) $("#f-range-pop")?.classList.add("hidden"); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".period-box")) $$(".range-pop").forEach((p) => p.classList.add("hidden")); });
 
 ["#f-q", "#f-manager", "#f-status", "#f-source"].forEach((sel) => {
   let t;
@@ -2535,7 +2538,7 @@ $("#dlg-lead").addEventListener("close", async () => {
 
 
 // ------------------------------------------------------------ итоги менеджеров (только владелец)
-const team = { month: null };
+const team = { month: null, from: "", to: "", mode: "month" };   // mode: today | month | range
 const MONTH_IN = ["в январе", "в феврале", "в марте", "в апреле", "в мае", "в июне", "в июле", "в августе", "в сентябре", "в октябре", "в ноябре", "в декабре"];
 const pctTxt = (v) => (v == null ? "—" : v + "%");
 const minTxt = (v) => (v == null ? "—" : v < 60 ? v + " мин" : v < 1440 ? Math.floor(v / 60) + " ч " + (v % 60 ? (v % 60) + " мин" : "") : Math.round(v / 1440) + " дн");
@@ -2547,13 +2550,23 @@ function delta(cur, prev, unit = "%", lowerBetter = false) {
 async function renderTeam() {
   const now = serverNow();
   team.month ||= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const { cur, prev, paid_moves: moves = [] } = await api("/api/manager-stats?month=" + team.month);
+  const q = team.mode === "month" ? "month=" + team.month : `date_from=${team.from}&date_to=${team.to}`;
+  const { cur, prev, paid_moves: moves = [] } = await api("/api/manager-stats?" + q);
   const [y, mo] = team.month.split("-").map(Number);
-  $("#t-month").textContent = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long", year: "numeric" }).replace(" г.", "");
-  const mon = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long" }), monIn = MONTH_IN[mo - 1];
+  // заголовок: «Сегодня | Декабрь» и календарик; стрелки листают месяцы, когда выбран месяц
+  $("#t-month").textContent = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long" }).replace(/^./, (c) => c.toUpperCase()) + (y !== now.getFullYear() ? " " + y : "");
+  $$("#t-quick [data-tq]").forEach((b) => b.classList.toggle("on", b.dataset.tq === team.mode));
+  $("#t-head-month").classList.toggle("is-month", team.mode === "month");
+  const dm = (d) => fmtDate(d).slice(0, 5);
+  $("#t-range").innerHTML = CAL_ICON_BIG + (team.mode === "range" ? (team.from === team.to ? dm(team.from) : `${dm(team.from)} – ${dm(team.to)}`) : "");
+  $("#t-range").classList.toggle("on", team.mode === "range");
+  // подписи: «в декабре» / «сегодня» / «за 01.12–07.12»; сравнение — «ноябрь» / «вчера» / «24.11–30.11»
+  const span = (a, b) => (a === b ? dm(a) : `${dm(a)}–${dm(b)}`);
+  const monIn = team.mode === "month" ? MONTH_IN[mo - 1] : team.mode === "today" ? "сегодня" : "за " + span(cur.from, cur.to);
   const t = cur.total, pt = prev.total;
-  // под каждой цифрой — просто прошлый месяц для сравнения: «ноябрь: 45» (Андрей, 06.12.2026)
-  const prevName = new Date(y, mo - 2, 1).toLocaleDateString("ru-RU", { month: "long" });
+  // под каждой цифрой — значение прошлого периода для сравнения: «ноябрь: 45» (Андрей, 06.12.2026)
+  const prevName = team.mode === "month" ? new Date(y, mo - 2, 1).toLocaleDateString("ru-RU", { month: "long" })
+    : team.mode === "today" ? "вчера" : span(prev.from, prev.to);
   const pm = (v) => `<small class="t-prev">${prevName}: ${v ?? "—"}</small>`;
   const kpi = (label, val, sub = "") => `<div class="t-kpi"><span>${label}</span><b>${val}</b>${sub}</div>`;
   const bar = (v, color) => `<div class="t-bar"><i style="width:${Math.max(0, Math.min(100, v || 0))}%;background:${color}"></i></div>`;
@@ -2561,7 +2574,7 @@ async function renderTeam() {
   const rows = cur.managers.filter((m) => m.leads || m.active);
   // сигнал руководителю: оплаченную бронь перенесли или сняли после дня оплаты (или пытались)
   const alarm = moves.length ? `
-    <div class="t-alarm"><h3>⚠️ Переносы оплаченных броней ${MONTH_IN[mo - 1]}: ${moves.length}</h3>
+    <div class="t-alarm"><h3>⚠️ Переносы оплаченных броней ${monIn}: ${moves.length}</h3>
       <p class="muted small">День оплаты определяет, в каком месяце бронь засчитана. Менеджеры и администраторы прошедший день оплаты менять не могут.</p>
       <ul>${moves.map((x) => `<li><a href="#" data-open-lead="${x.lead_id}">№${x.lead_id} ${esc(x.name)}</a> · ${esc(x.what)}
         <span class="muted small">— ${esc(x.who)}, ${new Date(x.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${x.manager ? ", менеджер " + esc(x.manager) : ""}</span></li>`).join("")}</ul></div>` : "";
@@ -2569,13 +2582,13 @@ async function renderTeam() {
     <h3 class="t-sec">Брони</h3>
     <div class="t-kpis t-book">
       ${kpi(`Оформлено броней ${monIn}`, t.sold, `<small>на любые даты</small>${pm(pt.sold)}`)}
-      ${kpi(`Праздников ${monIn}`, t.party, `<small>оплаченные брони с датой ${monIn}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${pm(pt.party)}`)}
+      ${kpi(`Праздников ${monIn}`, t.party, `<small>оплаченные брони с датой ${team.mode === "month" ? monIn : "праздника в эти дни"}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${pm(pt.party)}`)}
     </div>
     <h3 class="t-sec">Заявки, поступившие ${monIn}</h3>
     <div class="t-kpis">
       ${kpi("Заявок", t.leads, pm(pt.leads))}
       ${kpi("Квалифицированных", t.qualified, `<small>${pctTxt(t.leads ? Math.round(t.qualified / t.leads * 100) : null)} от заявок</small>${pm(pt.qualified)}`)}
-      ${kpi("Стали бронью", t.booked, `<small>из заявок этого месяца</small>${pm(pt.booked)}`)}
+      ${kpi("Стали бронью", t.booked, `<small>из заявок ${team.mode === "month" ? "этого месяца" : "этих дней"}</small>${pm(pt.booked)}`)}
       ${kpi("Конверсия в бронь", pctTxt(t.conversion), pm(pctTxt(pt.conversion)))}
       ${kpi("Обработка, медиана", minTxt(t.speed_median_min), pm(minTxt(pt.speed_median_min)))}
       ${kpi("Качество карточки", pctTxt(t.quality), pm(pctTxt(pt.quality)))}
@@ -2616,12 +2629,24 @@ async function renderTeam() {
     $("#f-source").value = tr.dataset.src;
     $('#tabs [data-tab="leads"]').click();
     $('#f-view [data-v="table"]')?.click();
-    const last = new Date(y, mo, 0).getDate();
-    setPeriod(`${team.month}-01`, `${team.month}-${String(last).padStart(2, "0")}`);
+    setPeriod(cur.from, cur.to);   // тот же период, что в сводке
   }));
 }
-$("#t-prev").onclick = () => { const [y, m] = team.month.split("-").map(Number); const d = new Date(y, m - 2, 1); team.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderTeam(); };
-$("#t-next").onclick = () => { const [y, m] = team.month.split("-").map(Number); const d = new Date(y, m, 1); team.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderTeam(); };
+$("#t-prev").onclick = () => { const [y, m] = team.month.split("-").map(Number); const d = new Date(y, m - 2, 1); team.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; team.mode = "month"; renderTeam(); };
+$("#t-next").onclick = () => { const [y, m] = team.month.split("-").map(Number); const d = new Date(y, m, 1); team.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; team.mode = "month"; renderTeam(); };
+$("#t-quick").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tq]");
+  if (!b) return;
+  const n = serverNow();
+  if (b.dataset.tq === "today") { team.mode = "today"; team.from = team.to = isoDay(n); }
+  else team.mode = "month";
+  renderTeam();
+});
+$("#t-range").onclick = (e) => {
+  e.stopPropagation();
+  openRange($("#t-range"), $("#t-range-pop"), team.mode === "range" ? team.from : `${team.month}-01`, (a, b) => { Object.assign(team, { mode: "range", from: a, to: b }); renderTeam(); });
+};
+bindRangePop($("#t-range-pop"));
 
 
 // ------------------------------------------------------------ калькулятор стоимости в карточке

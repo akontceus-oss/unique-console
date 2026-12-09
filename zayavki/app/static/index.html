@@ -205,7 +205,14 @@
 
     <section id="tab-team" class="tab-body hidden">
       <div class="t-head"><h2>Сводка</h2>
-        <div class="t-month"><button type="button" class="btn ghost" id="t-prev">‹</button><b id="t-month"></b><button type="button" class="btn ghost" id="t-next">›</button></div></div>
+        <!-- период сводки: «Сегодня | Декабрь» (стрелки листают месяцы) и календарик с любыми датами -->
+        <div class="t-period">
+          <div class="seg period-quick" id="t-quick">
+            <button type="button" data-tq="today">Сегодня</button><span class="pq-sep"></span>
+            <span class="t-head-month" id="t-head-month"><button type="button" class="t-arrow" id="t-prev" aria-label="Прошлый месяц">‹</button><button type="button" data-tq="month" id="t-month">Месяц</button><button type="button" class="t-arrow" id="t-next" aria-label="Следующий месяц">›</button></span>
+          </div>
+          <div class="period-box"><button type="button" id="t-range" class="range-btn" title="Выбрать период"></button><div id="t-range-pop" class="range-pop hidden"></div></div>
+        </div></div>
       <div id="team"></div>
     </section>
 

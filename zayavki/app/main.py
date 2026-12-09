@@ -17,7 +17,7 @@ from .config import get_settings
 from .db import get_session, init_engine
 from . import push, tg_alerts, tg_booking
 from .handover import handover
-from .manager_stats import month_stats, prev_month
+from .manager_stats import month_stats, period_stats, prev_month
 from .flags import NEXT_SHIFT, resolve_all_next_shift, resolve_next_shift
 from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, in_waitlist, is_again, is_alert, is_stale, lead_flag
 from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, PushSub, Setting, TariffDay, setting_on
@@ -203,10 +203,11 @@ def paid_day_locked(user: User, lead: Lead, at: datetime) -> bool:
     return user.role not in TOP_ROLES and lead.prepaid_at is not None and lead.prepaid_at < shift_day(at) and not set_today
 
 
-def paid_moves(s: Session, month: date) -> list[dict]:
-    """Для «Сводки»: переносы и снятия оплаченных броней после дня оплаты, попытки перенести дату оплаты."""
-    start = datetime(month.year, month.month, 1)
-    end = datetime(month.year + (month.month == 12), month.month % 12 + 1, 1)
+def paid_moves(s: Session, month: date, until: date | None = None) -> list[dict]:
+    """Для «Сводки»: переносы и снятия оплаченных броней после дня оплаты, попытки перенести дату оплаты.
+    month — начало периода; until — конец (не включая), по умолчанию — конец месяца."""
+    start = datetime.combine(month, datetime.min.time())
+    end = datetime.combine(until, datetime.min.time()) if until else datetime(month.year + (month.month == 12), month.month % 12 + 1, 1)
     q = (select(LeadEvent).where(LeadEvent.at >= start, LeadEvent.at < end, LeadEvent.user_id.is_not(None),
                                  or_(LeadEvent.field.in_(("prepaid_at", PAID_DAY_ATTEMPT)),
                                      (LeadEvent.field == "status") & (LeadEvent.old == BOOKED_STATUS)))
@@ -1646,9 +1647,18 @@ def register(app: FastAPI) -> None:
     # --- сводка для руководителя
 
     @app.get("/api/manager-stats")
-    def manager_stats_ep(month: str | None = None, user: User = Depends(current_user), s: Session = Depends(db)):
-        """Итоги банкетных менеджеров за месяц (только владелец) и прошлый месяц для сравнения."""
+    def manager_stats_ep(month: str | None = None, date_from: str | None = None, date_to: str | None = None,
+                         user: User = Depends(current_user), s: Session = Depends(db)):
+        """Итоги банкетных менеджеров за месяц и прошлый месяц для сравнения. Или за любой период
+        (date_from–date_to: «Сегодня», даты из календаря) — тогда сравнение с таким же периодом перед ним."""
         today = now().date()
+        df, dt = parse_date(date_from), parse_date(date_to)
+        if df:
+            dt = max(dt or df, df)
+            n = (dt - df).days + 1
+            end = dt + timedelta(days=1)
+            return {"cur": period_stats(s, df, end, today), "prev": period_stats(s, df - timedelta(days=n), df, today),
+                    "paid_moves": paid_moves(s, df, end) if user.role in TOP_ROLES else []}
         m = parse_date(month + "-01") if month and len(month) == 7 else None
         m = (m or today).replace(day=1)
         return {"cur": month_stats(s, m, today), "prev": month_stats(s, prev_month(m), today),

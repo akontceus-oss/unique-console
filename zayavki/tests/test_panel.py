@@ -1870,3 +1870,20 @@ def test_filter_by_source(env):
     assert ids("/api/board?source_id=-1") >= {ln} and la not in ids("/api/board?source_id=-1")
     assert lb in ids(f"/api/leads?source_id={b}") and la not in ids(f"/api/leads?source_id={b}")
     assert {la, lb, ln} <= ids("/api/board")
+
+
+def test_team_stats_any_period(env):
+    """Сводка за «Сегодня» и за даты из календаря: сравнение — с таким же периодом перед ним."""
+    from app import clock
+    c = login(env)
+    clock.freeze(datetime(2026, 12, 6, 12, 0))
+    c.post("/api/leads", json={"phone": "+79260008801"})
+    clock.freeze(datetime(2026, 12, 7, 12, 0))
+    c.post("/api/leads", json={"phone": "+79260008802"})
+    c.post("/api/leads", json={"phone": "+79260008803"})
+    r = c.get("/api/manager-stats?date_from=2026-12-07&date_to=2026-12-07").json()
+    assert r["cur"]["total"]["leads"] == 2 and r["prev"]["total"]["leads"] == 1          # сегодня 2, вчера 1
+    assert r["cur"]["from"] == r["cur"]["to"] == "2026-12-07" and r["prev"]["from"] == "2026-12-06"
+    r = c.get("/api/manager-stats?date_from=2026-12-06&date_to=2026-12-07").json()
+    assert r["cur"]["total"]["leads"] == 3 and r["prev"]["from"] == "2026-12-04" and r["prev"]["to"] == "2026-12-05"
+    assert c.get("/api/manager-stats?month=2026-12").json()["cur"]["total"]["leads"] == 3  # месяц — как раньше
