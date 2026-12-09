@@ -17,7 +17,7 @@ from .config import get_settings
 from .db import get_session, init_engine
 from . import push, tg_alerts, tg_booking
 from .handover import handover
-from .manager_stats import month_stats, period_stats, prev_month
+from .manager_stats import month_stats, period_stats, prev_month, salary
 from .flags import NEXT_SHIFT, resolve_all_next_shift, resolve_next_shift
 from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, in_waitlist, is_again, is_alert, is_stale, lead_flag
 from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, PushSub, Setting, TariffDay, setting_on
@@ -1663,6 +1663,20 @@ def register(app: FastAPI) -> None:
         m = (m or today).replace(day=1)
         return {"cur": month_stats(s, m, today), "prev": month_stats(s, prev_month(m), today),
                 "paid_moves": paid_moves(s, m) if user.role in TOP_ROLES else []}
+
+    @app.get("/api/salary")
+    def salary_ep(month: str | None = None, date_from: str | None = None, date_to: str | None = None,
+                  user: User = Depends(current_user), s: Session = Depends(db)):
+        """Вкладка «Зарплата» — только разработчик и директор."""
+        if user.role not in TOP_ROLES:
+            raise HTTPException(403, "Зарплата видна только разработчику и директору")
+        today = now().date()
+        df, dt = parse_date(date_from), parse_date(date_to)
+        if not df:
+            m = parse_date(month + "-01") if month and len(month) == 7 else None
+            df = (m or today).replace(day=1)
+            dt = date(df.year + (df.month == 12), df.month % 12 + 1, 1) - timedelta(days=1)
+        return salary(s, df, max(dt or df, df) + timedelta(days=1), today)
 
     @app.get("/api/stats")
     def stats(date_from: str | None = None, date_to: str | None = None, user: User = Depends(staff), s: Session = Depends(db)):

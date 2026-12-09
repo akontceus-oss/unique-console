@@ -131,7 +131,7 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
     by_id, sold_by, party_by, hold_by = per(leads), per(sold), per(party), per(hold)
 
     def row(mid) -> dict:
-        return {**block(by_id.get(mid, [])), **money(sold_by.get(mid, [])),
+        return {**block(by_id.get(mid, [])), **money(sold_by.get(mid, [])), "packages": pkg_counts(sold_by.get(mid, [])),
                 "party": len(party_by.get(mid, [])), "hold": len(hold_by.get(mid, []))}
 
     managers = s.scalars(select(User).where(User.role.in_(MANAGER_ROLES)).order_by(User.name)).all()
@@ -140,7 +140,7 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
             for m in managers if m.active or m.id in active_ids]
     if None in active_ids:
         rows.append({"id": None, "name": "без менеджера", "color": "#86868b", "active": True, **row(None)})
-    total = {**block(leads), **money(sold), "party": len(party), "hold": len(hold)}
+    total = {**block(leads), **money(sold), "packages": pkg_counts(sold), "party": len(party), "hold": len(hold)}
     # источники и причины отказа — по заявкам, поступившим в месяце (бывшая вкладка «Сводка»)
     src: dict[str, list[Lead]] = {}
     for l in leads:
@@ -164,3 +164,54 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
 
 def prev_month(d: date) -> date:
     return (d.replace(day=1) - timedelta(days=1)).replace(day=1)
+
+
+def pkg_counts(leads: list[Lead]) -> dict[str, int]:
+    """Сколько каких пакетов в бронях: «Медиум + Премиум» — по одному каждого, «Мини ×2» — два Мини."""
+    from .models import PACKAGES
+    out = {p: 0 for p in reversed(PACKAGES)}            # Премиум, Медиум, Стандарт, Мини
+    for l in leads:
+        for part in (l.package or "").split(" + "):
+            name, _, n = part.partition("×")
+            name = name.strip()
+            if name in out:
+                out[name] += int(n.strip()) if n.strip().isdigit() else 1
+    return out
+
+
+# Зарплата банкетного менеджера (Андрей, 09.12.2026): выход на смену — 1 000 ₽; оформленные брони по дню оформления:
+# первые 2 брони дня — по 500 ₽, с 3-й брони дня — по 3 000 ₽.
+SALARY = {"shift": 1000, "cheap": 500, "cheap_per_day": 2, "rich": 3000}
+
+
+def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
+    """Расчёт зарплаты за период [d_from, d_to): смены по расписанию, брони по дню оформления, конверсия."""
+    from .models import Shift
+    stats = period_stats(s, d_from, d_to, today)
+    start, end = datetime.combine(d_from, datetime.min.time()), datetime.combine(d_to, datetime.min.time())
+    shifts: dict[int, int] = {}
+    for mid in s.scalars(select(Shift.manager_id).where(Shift.day >= d_from, Shift.day < d_to)):
+        shifts[mid] = shifts.get(mid, 0) + 1
+    # оформленные брони — как «Оформлено броней» в сводке: предоплата в периоде (нет даты оплаты — день заявки)
+    days: dict[int, dict[date, int]] = {}
+    for l in s.scalars(select(Lead).where(Lead.status == BOOKED_STATUS)):
+        day = l.prepaid_at or l.created_at.date()
+        if d_from <= day < d_to and l.manager_id and (l.prepaid_at or start <= l.created_at < end):
+            per = days.setdefault(l.manager_id, {})
+            per[day] = per.get(day, 0) + 1
+    by_id = {m["id"]: m for m in stats["managers"]}
+    rows = []
+    for m in s.scalars(select(User).where(User.role.in_(MANAGER_ROLES)).order_by(User.name)):
+        n_sh, per = shifts.get(m.id, 0), days.get(m.id, {})
+        if not (m.active or n_sh or per):
+            continue
+        cheap = sum(min(c, SALARY["cheap_per_day"]) for c in per.values())
+        rich = sum(max(0, c - SALARY["cheap_per_day"]) for c in per.values())
+        st = by_id.get(m.id, {})
+        rows.append({"id": m.id, "name": m.name, "color": m.color, "shifts": n_sh, "sold": cheap + rich,
+                     "cheap": cheap, "rich": rich, "conversion": st.get("conversion"), "qualified": st.get("qualified", 0),
+                     "booked": st.get("booked", 0),
+                     "pay_shifts": n_sh * SALARY["shift"], "pay_cheap": cheap * SALARY["cheap"], "pay_rich": rich * SALARY["rich"],
+                     "total": n_sh * SALARY["shift"] + cheap * SALARY["cheap"] + rich * SALARY["rich"]})
+    return {"from": d_from.isoformat(), "to": (d_to - timedelta(days=1)).isoformat(), "rates": SALARY, "managers": rows,
+            "fund": sum(r["total"] for r in rows)}
