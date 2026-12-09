@@ -283,6 +283,7 @@ class Lead(Base):
     # целевая ли заявка — как в «Сводке» панели заявок: не целевые — новая, «написали, ждём ответа»,
     # «перестал отвечать», «не дозвонились», «просто покататься», «нецелевой лид». None — заявка не из панели.
     qualified: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    status_raw: Mapped[str] = mapped_column(String(64), default="", server_default="")  # статус как в панели / CRM
     missed_call: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
