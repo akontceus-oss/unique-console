@@ -1955,3 +1955,6 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   .sal-fund b { font-size: 28px; }
 }
 @media (min-width: 761px) and (max-width: 1500px) { #tabs .tab { padding-left: 11px !important; padding-right: 11px !important; } .top { gap: 10px; } }
+/* зарплата: расшифровка броней по пакетам */
+.sal-pk { margin: -4px 4px 0; font-size: 14px; font-weight: 600; color: #111114; line-height: 1.45; }
+.sal-pk span { font-weight: 400; color: var(--muted, #86868b); }
