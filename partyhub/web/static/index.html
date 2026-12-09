@@ -412,6 +412,15 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-donut-legend .ph-dl-none > span:nth-child(2) { color: #6a6a72; }
 .ph-donut-legend .ph-head-row .ph-dl-l, .ph-donut-legend .ph-head-row .ph-dl-b { font-size: 11px; font-weight: 500; }
 .ph-donut-legend .ph-head-row .ph-dl-l { color: #6a6a72; }
+.ph-q-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: #6a6a72; margin: 8px 0 12px; }
+.ph-q-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ph-q-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.ph-q-table td, .ph-q-table th { white-space: nowrap; }
+.ph-q-table tr.ph-q-total td { font-weight: 600; background: var(--color-bg-subtle); }
+.ph-q-table td.ph-zero { color: #c3c0b7; }
+.ph-q-bar { display: flex; width: 160px; height: 10px; border-radius: 999px; overflow: hidden; background: #f1efe8; }
+.ph-q-bar i { display: block; height: 100%; }
+.ph-q-qual { color: #1f7a4d; font-weight: 600; }
 .ph-wdbars { display: flex; align-items: flex-end; gap: 6px; height: 190px; }
 .ph-wdbars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #6a6a72; }
 .ph-wdbars i { width: 14px; border-radius: 8px; background: #f6c3a3; display: block; }
@@ -522,6 +531,19 @@ body { -webkit-font-smoothing: antialiased; }
         <div><h2>Брони на ближайшие 30 дней</h2><p class="ph-sub" id="wd-sub" style="margin:0">Праздники по дням недели</p></div>
         <div class="ph-wdbars" id="ch-weekdays"></div>
       </div>
+    </div>
+
+    <div class="ph-card ph-block" id="card-quality">
+      <h2>Качество заявок по площадкам</h2>
+      <p class="ph-sub" id="q-sub">Сколько заявок с каждой площадки оказались целевыми — как в «Сводке» панели заявок</p>
+      <div class="ph-q-legend" id="q-legend"></div>
+      <div class="ph-tablebox">
+        <table class="ph-table ph-q-table" id="t-quality">
+          <thead><tr><th>Площадка</th><th>Заявки</th><th class="ph-q-barh">Состав</th><th>Целевые</th><th>Ещё не ясно</th><th>Не дозвонились / пропали</th><th>Просто покататься</th><th>Нецелевые</th><th>Брони</th><th>Конверсия из целевых</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="ph-note">Целевые — все, кроме «новой», «написали, ждём ответа», «не дозвонились», «перестал отвечать», «просто покататься» и «нецелевой лид». «Ещё не ясно» — с клиентом пока не поговорили: часть станет целевыми. Брони и конверсия — из целевых заявок периода, как в «Сводке» панели. Удалённые заявки не считаются.</p>
     </div>
 
     <div class="ph-card ph-block" id="card-sites">
@@ -3482,6 +3504,41 @@ dash.calc('journal_counts', {
     tableFrom('t-jr-leads', 'journey_leads');
   }
 
+  // ------------------------------------------- качество заявок по площадкам ---
+  const Q_BUCKETS = [
+    ['qualified', 'Целевые', '#2E9E6A'], ['pending', 'Ещё не ясно', '#C9C7BF'], ['no_contact', 'Не дозвонились / пропали', '#E9B949'],
+    ['ride', 'Просто покататься', '#F0A46B'], ['junk', 'Нецелевые', '#D9464F'],
+  ];
+  function dashQuality() {
+    const rows = rowsOf('lead_quality');
+    const card = document.getElementById('card-quality');
+    card.hidden = !rows.length;
+    if (!rows.length) return;
+    const all = rows.find((r) => r.total) || rows[0];
+    document.getElementById('q-sub').textContent = `За период ${int(all.leads)} ${plural(all.leads, ['заявка', 'заявки', 'заявок'])}, целевых — ${int(all.qualified)}`
+      + (all.pending ? `, ещё не ясно — ${int(all.pending)}` : '') + '. Как в «Сводке» панели заявок';
+    const lg = document.getElementById('q-legend');
+    lg.replaceChildren(...Q_BUCKETS.map(([, name, color]) => { const a = el('span'); const i = el('i'); i.style.background = color; a.append(i, document.createTextNode(name)); return a; }));
+    const tb = document.querySelector('#t-quality tbody');
+    tb.replaceChildren();
+    const num0 = (v, cls) => { const td = el('td', (cls || '') + (num(v) ? '' : ' ph-zero'), int(v)); td.dataset.num = ''; return td; };
+    for (const r of rows) {
+      const tr = el('tr', r.total ? 'ph-q-total' : '');
+      tr.append(el('td', '', srcName(r.source)), num0(r.leads));
+      const bar = el('div', 'ph-q-bar');
+      bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', Q_BUCKETS.map(([k, name]) => `${name} ${int(r[k])}`).join(', '));
+      for (const [k, , color] of Q_BUCKETS) {
+        if (!num(r[k])) continue;
+        const i = el('i'); i.style.width = (100 * num(r[k]) / num(r.leads)) + '%'; i.style.background = color; bar.append(i);
+      }
+      const tdb = el('td'); tdb.append(bar); tr.append(tdb);
+      tr.append(num0(r.qualified, 'ph-q-qual'), num0(r.pending), num0(r.no_contact), num0(r.ride), num0(r.junk), num0(r.bookings));
+      tr.append(el('td', '', isNum(num(r.conversion)) ? pct(r.conversion) : '—'));
+      tb.append(tr);
+    }
+  }
+
   function drawDashboard() {
     const st = state('dash_kpi');
     if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(document.getElementById('dash-news')); return; }
@@ -3501,6 +3558,7 @@ dash.calc('journal_counts', {
     }
     dashSources();
     dashDonut();
+    dashQuality();
     dashWeekdays();
     dashSites(pd);
     dashWeather();
