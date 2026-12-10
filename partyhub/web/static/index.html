@@ -415,10 +415,23 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-q-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: #6a6a72; margin: 8px 0 12px; }
 .ph-q-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .ph-q-legend i { width: 10px; height: 10px; border-radius: 3px; }
-.ph-q-table td, .ph-q-table th { white-space: nowrap; }
+/* компактно, без горизонтальной прокрутки: заголовки в две строки мельче, площадка обрезается с подсказкой */
+.ph-q-table { table-layout: fixed; min-width: 0; }
+.ph-q-table th { white-space: normal; font-size: 11px; line-height: 1.2; vertical-align: bottom; padding: 4px 6px; text-align: right; }
+.ph-q-table th:first-child, .ph-q-table th.ph-q-barh { text-align: left; }
+.ph-q-table td { white-space: nowrap; padding: 5px 6px; text-align: right; }
+.ph-q-table td:first-child { text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.ph-q-table td:nth-child(3) { text-align: left; }
+.ph-q-table col.ph-q-c-src { width: 17%; }
+.ph-q-table col.ph-q-c-bar { width: 13%; }
+.ph-q-table col.ph-q-c-n { width: 8%; }
+.ph-q-table col.ph-q-c-w { width: 14%; }
+@container (max-width: 760px) { .ph-q-table th.ph-q-barh, .ph-q-table td:nth-child(3), .ph-q-table col.ph-q-c-bar { display: none; } }
+/* телефон: столбцы не сжимаем, таблица прокручивается вбок */
+@container (max-width: 560px) { .ph-q-table { table-layout: auto; min-width: 540px; } .ph-q-table td:first-child { max-width: 120px; } }
 .ph-q-table tr.ph-q-total td { font-weight: 600; background: var(--color-bg-subtle); }
 .ph-q-table td.ph-zero { color: #c3c0b7; }
-.ph-q-bar { display: flex; width: 160px; height: 10px; border-radius: 999px; overflow: hidden; background: #f1efe8; }
+.ph-q-bar { display: flex; width: 100%; max-width: 140px; height: 10px; border-radius: 999px; overflow: hidden; background: #f1efe8; }
 .ph-q-bar i { display: block; height: 100%; }
 .ph-q-qual { color: #1f7a4d; font-weight: 600; }
 .ph-wdbars { display: flex; align-items: flex-end; gap: 6px; height: 190px; }
@@ -539,7 +552,8 @@ body { -webkit-font-smoothing: antialiased; }
       <div class="ph-q-legend" id="q-legend"></div>
       <div class="ph-tablebox">
         <table class="ph-table ph-q-table" id="t-quality">
-          <thead><tr><th>Площадка</th><th>Заявки</th><th class="ph-q-barh">Состав</th><th>Целевые</th><th>Ещё не ясно</th><th>Не дозвонились / пропали</th><th>Просто покататься</th><th>Нецелевые</th><th>Брони</th><th>Конверсия из целевых</th></tr></thead>
+          <colgroup><col class="ph-q-c-src"><col class="ph-q-c-n"><col class="ph-q-c-bar"><col class="ph-q-c-n"><col class="ph-q-c-n"><col class="ph-q-c-w"><col class="ph-q-c-n"><col class="ph-q-c-n"><col class="ph-q-c-n"><col class="ph-q-c-n"></colgroup>
+          <thead><tr><th>Площадка</th><th>Заявки</th><th class="ph-q-barh">Состав</th><th>Целевые</th><th>Ещё<br>не ясно</th><th>Не дозвонились<br>/ пропали</th><th>Просто<br>покататься</th><th>Нецеле&shy;вые</th><th>Брони</th><th>Конверсия<br>из целевых</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -1466,6 +1480,17 @@ body { -webkit-font-smoothing: antialiased; }
   <p class="ph-sub">Ключи хранятся в базе в зашифрованном виде и обратно в интерфейс не показываются. Пустое поле ключа — оставить как есть. «Проверить» делает один лёгкий запрос к сервису и ничего не меняет.</p>
   <p class="cx-msg" id="cx-status"></p>
 </div>
+<div class="ph-card" id="cx-targets">
+  <h2>Цели</h2>
+  <p class="ph-sub">По ним дашборд пишет «в пределах цели / выше цели» и считает шкалы «Погоды в бизнесе». Пустое поле — общая цель консоли (подсказка в поле).</p>
+  <div class="cx-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr))">
+    <label class="cx-field"><span>Цена заявки из Директа, ₽</span><input id="tg-cpl" inputmode="numeric" autocomplete="off"></label>
+    <label class="cx-field"><span>Цена брони из Директа, ₽</span><input id="tg-cpb" inputmode="numeric" autocomplete="off"></label>
+    <label class="cx-field"><span>Конверсия из целевых заявок, %</span><input id="tg-conv" inputmode="decimal" autocomplete="off"></label>
+    <label class="cx-field"><span>Средний чек праздника, ₽</span><input id="tg-check" inputmode="numeric" autocomplete="off"></label>
+  </div>
+  <div class="cx-actions"><button type="button" class="ph-act" data-act="approve" id="tg-save">Сохранить цели</button><span class="cx-msg" id="tg-msg"></span></div>
+</div>
 <div class="cx-grid" id="cx-blocks"></div>
 <script>
 (function () {
@@ -1777,7 +1802,37 @@ body { -webkit-font-smoothing: antialiased; }
     try { COLLECT = await api('api/project/collect'); } catch (e) { /* строка «Последний сбор» не обязательна */ }
     const box = $('cx-blocks');
     box.replaceChildren(...p.blocks.map(blockCard), hookCard(p));
+    fillTargets(p);
   }
+
+  // ---- цели проекта: своё значение в поле, общая цель — подсказкой
+  const TG = [['tg-cpl', 'target_cpl', 1], ['tg-cpb', 'target_cpb', 1], ['tg-conv', 'target_conversion', 100], ['tg-check', 'average_check', 1]];
+  const fmtN = (v) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
+  function fillTargets(p) {
+    const own = (p.rules && p.rules.economics) || {};
+    const eff = p.economics || {};
+    for (const [id, key, mul] of TG) {
+      const inp = $(id);
+      inp.value = own[key] != null ? fmtN(own[key] * mul) : '';
+      inp.placeholder = eff[key] != null && own[key] == null ? 'общая: ' + fmtN(eff[key] * mul) : '';
+    }
+  }
+  $('tg-save').addEventListener('click', async () => {
+    const msg = $('tg-msg');
+    const body = {};
+    for (const [id, key, mul] of TG) {
+      const raw = $(id).value.replace(/\s/g, '').replace(',', '.');
+      body[key] = raw === '' ? null : Number(raw) / mul;
+      if (raw !== '' && !isFinite(body[key])) { say(msg, `«${$(id).value}» — не число`, 'bad'); return; }
+    }
+    say(msg, 'Сохраняю…');
+    try {
+      await api('api/project/targets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      say(msg, 'Цели сохранены. Дашборд пересчитан', 'good');
+      if (window.dash && window.dash.refresh) window.dash.refresh();
+      load();
+    } catch (e) { say(msg, 'Не сохранилось: ' + e.message, 'bad'); }
+  });
   load();
 })();
 </script>
@@ -3509,6 +3564,9 @@ dash.calc('journal_counts', {
     ['qualified', 'Целевые', '#2E9E6A'], ['pending', 'Ещё не ясно', '#C9C7BF'], ['no_contact', 'Не дозвонились / пропали', '#E9B949'],
     ['ride', 'Просто покататься', '#F0A46B'], ['junk', 'Нецелевые', '#D9464F'],
   ];
+  // короткие подписи площадок для узкой таблицы; полное название — в подсказке
+  const Q_SHORT = { 'Сайт': 'Сайт (без рекламы)', 'Поиск': 'Поиск (со слов)', 'Были на празднике у друзей': 'Были у друзей',
+    'Ozon реклама': 'Ozon', 'Другая реклама': 'Другая реклама', 'Без источника': 'Без источника' };
   function dashQuality() {
     const rows = rowsOf('lead_quality');
     const card = document.getElementById('card-quality');
@@ -3524,7 +3582,10 @@ dash.calc('journal_counts', {
     const num0 = (v, cls) => { const td = el('td', (cls || '') + (num(v) ? '' : ' ph-zero'), int(v)); td.dataset.num = ''; return td; };
     for (const r of rows) {
       const tr = el('tr', r.total ? 'ph-q-total' : '');
-      tr.append(el('td', '', srcName(r.source)), num0(r.leads));
+      const full = srcName(r.source);
+      const nm = el('td', '', Q_SHORT[r.source] || r.source);
+      nm.title = full;
+      tr.append(nm, num0(r.leads));
       const bar = el('div', 'ph-q-bar');
       bar.setAttribute('role', 'img');
       bar.setAttribute('aria-label', Q_BUCKETS.map(([k, name]) => `${name} ${int(r[k])}`).join(', '));

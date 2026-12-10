@@ -330,3 +330,25 @@ def test_topvisor_schedule_read_and_edit(client, monkeypatch):
     assert client.post(url, auth=AUTH, headers=H, json={"project_id": "7", "days": ["MONDAY"], "hour": 24}).status_code == 422
     assert client.post(url, auth=AUTH, json={"project_id": "7", "days": ["MONDAY"]}).status_code == 403
     assert len(calls) == n
+
+
+def test_project_targets_override_and_reset(client):
+    """Андрей 09.12: цели цены заявки / брони / конверсии меняются в «Подключениях», пустое — общая цель."""
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    base = client.get("/p/crazy-drift/api/project", auth=AUTH).json()["economics"]
+    assert base["target_cpl"] == 6000 and base["target_cpb"] == 18000
+    r = client.post("/p/crazy-drift/api/project/targets", auth=AUTH, headers=H,
+                    json={"target_cpl": "3 500", "target_cpb": 12000, "target_conversion": 0.45, "average_check": None})
+    assert r.status_code == 200, r.text
+    view = client.get("/p/crazy-drift/api/project", auth=AUTH).json()
+    assert view["rules"]["economics"] == {"target_cpl": 3500, "target_cpb": 12000, "target_conversion": 0.45}
+    assert view["economics"]["target_cpl"] == 3500 and view["economics"]["average_check"] == base["average_check"]
+    kpi = {k["metric"]: k["value"] for k in client.get("/p/crazy-drift/api/datasets?days=7", auth=AUTH).json()["kpi"]}
+    assert kpi["target_cpl"] == 3500 and kpi["target_cpb"] == 12000
+    assert client.post("/p/crazy-drift/api/project/targets", auth=AUTH, headers=H, json={"target_conversion": 2}).status_code == 422
+    assert client.post("/p/crazy-drift/api/project/targets", auth=AUTH, headers=H, json={"target_cpl": "abc"}).status_code == 422
+    assert client.post("/p/crazy-drift/api/project/targets", auth=AUTH, headers=H, json={"limits": 1}).status_code == 422
+    client.post("/p/crazy-drift/api/project/targets", auth=AUTH, headers=H,
+                json={"target_cpl": None, "target_cpb": None, "target_conversion": None})
+    view = client.get("/p/crazy-drift/api/project", auth=AUTH).json()
+    assert "economics" not in view["rules"] and view["economics"]["target_cpl"] == 6000

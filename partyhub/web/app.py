@@ -179,7 +179,42 @@ def api_project(request: Request, user: str = Depends(auth)) -> dict:
     base = str(request.base_url).rstrip("/")
     hook = f"{base}/p/{view['slug']}/api/webhooks"
     view["webhooks"] = {"form": f"{hook}/form?token={view['webhook_token']}", "tilda": f"{hook}/tilda?token={view['webhook_token']}"}
+    view["economics"] = load_rules()["economics"]  # действующие цели: проекта или общие из config/rules.yaml
     return view
+
+
+TARGET_KEYS = {"target_cpl": (1, 10_000_000), "target_cpb": (1, 10_000_000), "average_check": (1, 100_000_000),
+               "target_conversion": (0.01, 1)}
+
+
+@app.post("/api/project/targets")
+async def api_project_targets(request: Request, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    """Цели проекта (Андрей 09.12.2026): цена заявки и брони Директа, конверсия из целевых, средний чек.
+    Число — своя цель проекта, null или пусто — вернуть общую из config/rules.yaml. Остальные правила проекта не трогаем."""
+    slug = _need_project()
+    body = await request.json()
+    if not isinstance(body, dict) or not body or set(body) - set(TARGET_KEYS):
+        raise HTTPException(422, "Поля: " + ", ".join(TARGET_KEYS))
+    rules = dict(P.project_rules(get_project(slug)))
+    econ = dict(rules.get("economics") or {})
+    for k, v in body.items():
+        if v in (None, ""):
+            econ.pop(k, None)
+            continue
+        try:
+            x = float(str(v).replace(",", ".").replace(" ", "").replace("\u00a0", ""))
+        except ValueError:
+            raise HTTPException(422, f"«{v}» — не число") from None
+        lo, hi = TARGET_KEYS[k]
+        if not lo <= x <= hi:
+            raise HTTPException(422, "Конверсия — от 1 до 100%" if k == "target_conversion" else f"Цель должна быть от {lo:g} до {hi:,.0f}".replace(",", " "))
+        econ[k] = round(x, 4) if k == "target_conversion" else round(x)
+    if econ:
+        rules["economics"] = econ
+    else:
+        rules.pop("economics", None)
+    await run_in_threadpool(P.update_settings, slug, {"rules": rules})
+    return {"ok": True, "economics": load_rules()["economics"]}
 
 
 @app.post("/api/project/settings")
@@ -313,7 +348,7 @@ def api_project_collect_status(user: str = Depends(auth)) -> dict:
     """Последний сбор каждого источника — для строки «Последний сбор» на карточках «Подключений»."""
     _need_project()
     with session_scope() as s:
-        runs = s.scalars(select(CollectorRun).order_by(CollectorRun.started_at.desc()).limit(300)).all()
+        runs = s.scalars(select(CollectorRun).order_by(CollectorRun.started_at.desc(), CollectorRun.id.desc()).limit(300)).all()
         latest: dict[str, dict] = {}
         for r in runs:
             latest.setdefault(r.collector, {"status": r.status, "rows": r.rows, "at": r.started_at.isoformat(timespec="minutes"),
