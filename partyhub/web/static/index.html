@@ -507,6 +507,25 @@ body { -webkit-font-smoothing: antialiased; }
   [data-role=director] .ph-site-row { font-size: 11px; grid-template-columns: 1fr auto; }
   [data-role=director] .ph-site-row .ph-trend { display: none; }
 }
+/* ---- Брони по дням ---- */
+.ph-bday-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #6a6a72; margin: 4px 0 8px; }
+.ph-bday-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ph-bday-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.ph-bday-legend .ph-bday-cur i { width: 12px; height: 14px; }
+.ph-bday-legend i.ph-bday-line { width: 16px; height: 0; border-top: 2px dashed #111114; border-radius: 0; }
+.ph-bday-wrap { display: flex; align-items: stretch; }
+.ph-bday-axis { flex: none; }
+.ph-bday-scroll { flex: 1; min-width: 0; overflow-x: auto; scroll-behavior: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.ph-bday-scroll svg { display: block; }
+.ph-bday-tick { font-size: 11px; fill: #8a8f98; }
+.ph-bday-grid { stroke: #eeece6; stroke-width: 1; }
+.ph-bday-target { stroke: #111114; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.ph-bday-today { fill: #f3efe6; }
+.ph-bday-val { font-size: 11px; font-weight: 600; fill: #111114; }
+.ph-bday-day { font-size: 12px; fill: #4a4a52; }
+.ph-bday-day.is-today { font-weight: 700; fill: #5b4be8; }
+.ph-bday-wd { font-size: 10px; fill: #8a8f98; }
+.ph-bday-wd.is-we { fill: #b02a35; }
 </style>
 
 <div class="ph">
@@ -566,6 +585,11 @@ body { -webkit-font-smoothing: antialiased; }
     </div>
 
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
+    <div class="ph-card ph-block" id="card-bday">
+      <div class="ph-block-head"><div><h2 id="bday-title">Брони по дням</h2><p class="ph-sub" id="bday-sub"></p></div></div>
+      <div class="ph-bday-legend" id="bday-legend"></div>
+      <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bday-axis"></svg><div class="ph-bday-scroll" id="bday-scroll"></div></div>
+    </div>
 
     <div class="ph-card ph-block" id="card-src">
       <div class="ph-src-head">
@@ -1531,6 +1555,7 @@ body { -webkit-font-smoothing: antialiased; }
     <label class="cx-field"><span>Цена брони из Директа, ₽</span><input id="tg-cpb" inputmode="numeric" autocomplete="off"></label>
     <label class="cx-field"><span>Конверсия из целевых заявок, %</span><input id="tg-conv" inputmode="decimal" autocomplete="off"></label>
     <label class="cx-field"><span>Средний чек праздника, ₽</span><input id="tg-check" inputmode="numeric" autocomplete="off"></label>
+    <label class="cx-field"><span>Броней в день (черта на «Бронях по дням»)</span><input id="tg-day" inputmode="numeric" autocomplete="off"></label>
   </div>
   <div class="cx-actions"><button type="button" class="ph-act" data-act="approve" id="tg-save">Сохранить цели</button><span class="cx-msg" id="tg-msg"></span></div>
 </div>
@@ -1849,7 +1874,7 @@ body { -webkit-font-smoothing: antialiased; }
   }
 
   // ---- цели проекта: своё значение в поле, общая цель — подсказкой
-  const TG = [['tg-cpl', 'target_cpl', 1], ['tg-cpb', 'target_cpb', 1], ['tg-conv', 'target_conversion', 100], ['tg-check', 'average_check', 1]];
+  const TG = [['tg-cpl', 'target_cpl', 1], ['tg-cpb', 'target_cpb', 1], ['tg-conv', 'target_conversion', 100], ['tg-check', 'average_check', 1], ['tg-day', 'daily_bookings_target', 1]];
   const fmtN = (v) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
   function fillTargets(p) {
     const own = (p.rules && p.rules.economics) || {};
@@ -3568,6 +3593,99 @@ dash.calc('journal_counts', {
       return c;
   }
 
+
+  // ---- Брони по дням (Андрей 11.12.2026): месяц периода, тонкие столбики — прошлые годы, жирный — текущий,
+  // черта — цель броней в день; цвет текущего года: мало — красный, у цели — зелёный, выше — салатовый
+  const BDAY_YEAR_COLORS = ['#5b4be8', '#4f8ef7', '#8a8f98', '#b39ddb', '#2ba3a0'];  // холодные — не путать с красно-зелёной шкалой текущего года
+  const MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  function bdayColor(v, target) {
+    if (v <= 0) return '#e9e6df';
+    const r = v / target;
+    if (r >= 1.25) return '#8fc93a';
+    if (r >= 1) return '#2e9e5b';
+    return d3.interpolateRgbBasis(['#d63c3c', '#ee7a3b', '#f0b73c'])(Math.min(1, Math.max(0, (v - 1) / Math.max(1, target - 2))));
+  }
+  function dashBookingsByDay() {
+    const card = document.getElementById('card-bday');
+    const rows = rowsOf('bookings_by_day');
+    const meta = rowsOf('bookings_by_day_meta')[0];
+    if (!rows.length || !meta) { card.hidden = true; return; }
+    card.hidden = false;
+    const target = num(meta.target) || 4;
+    const years = [...new Set(rows.map((r) => r.year))].sort();
+    const cur = meta.year;
+    const past = years.filter((y) => y !== cur);
+    const curRows = rows.filter((r) => r.year === cur);
+    const todayIso = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Moscow' });
+    const shown = curRows.filter((r) => r.date <= todayIso);
+    const sum = shown.reduce((a, r) => a + num(r.bookings), 0);
+    const atTarget = shown.filter((r) => num(r.bookings) >= target).length;
+    document.getElementById('bday-title').textContent = 'Брони по дням · ' + MONTHS_NOM[meta.month - 1];
+    document.getElementById('bday-sub').textContent = `Сколько броней продали в каждый день. Черта — цель ${int(target)} в день.`
+      + (shown.length ? ` В ${['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][meta.month - 1]} ${cur}: ${int(sum)} ${plural(sum, ['бронь', 'брони', 'броней'])}, цель выполнена в ${atTarget} из ${shown.length} ${plural(shown.length, ['дня', 'дней', 'дней'])}.` : '')
+      + (past.length ? ' Тонкие столбики — тот же день прошлых лет.' : ' Прошлых лет за этот месяц в данных нет — появятся после выгрузки YCLIENTS за прошлые годы.');
+    const yc = {};
+    past.forEach((y, i) => { yc[y] = BDAY_YEAR_COLORS[(past.length - 1 - i) % BDAY_YEAR_COLORS.length]; });
+    const lg = document.getElementById('bday-legend');
+    lg.replaceChildren();
+    for (const y of past) { const a = el('span'); const i = el('i'); i.style.background = yc[y]; a.append(i, document.createTextNode(String(y))); lg.append(a); }
+    const a = el('span', 'ph-bday-cur'); const ci = el('i'); ci.style.background = 'linear-gradient(#8fc93a, #2e9e5b 40%, #f0b73c 70%, #d63c3c)';
+    a.append(ci, document.createTextNode(cur + ' — цвет по цели'));
+    lg.append(a);
+    const line = el('span'); const li = el('i', 'ph-bday-line'); line.append(li, document.createTextNode(`цель ${int(target)} в день`)); lg.append(line);
+
+    const days = curRows.length;
+    const byYearDay = {};
+    for (const r of rows) byYearDay[r.year + '-' + r.day] = num(r.bookings);
+    const maxV = Math.max(10, d3.max(rows, (r) => num(r.bookings)) || 0);
+    const H = 230, top = 14, bottom = 40;
+    const y = d3.scaleLinear().domain([0, maxV]).range([H - bottom, top]);
+    // ось слева — отдельно, чтобы не уезжала при прокрутке
+    const ax = d3.select('#bday-axis').attr('width', 30).attr('height', H);
+    ax.selectAll('*').remove();
+    for (let t = 0; t <= maxV; t += maxV > 12 ? 2 : 1) ax.append('text').attr('x', 24).attr('y', y(t) + 4).attr('text-anchor', 'end').attr('class', 'ph-bday-tick').text(t);
+    const scroll = document.getElementById('bday-scroll');
+    scroll.replaceChildren();
+    const isPhone = scroll.clientWidth < 600;
+    const dayW = Math.max(isPhone ? scroll.clientWidth / 7 : 34, scroll.clientWidth / days);
+    const W = dayW * days;
+    const svg = d3.select(scroll).append('svg').attr('width', W).attr('height', H);
+    for (let t = 0; t <= maxV; t += maxV > 12 ? 2 : 1) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(t)).attr('y2', y(t)).attr('class', 'ph-bday-grid');
+    const thin = Math.min(5, Math.max(3, dayW * 0.1));
+    const thick = Math.min(18, dayW * 0.38);
+    const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+    let todayX = null;
+    curRows.forEach((r, i) => {
+      const x0 = i * dayW;
+      const g = svg.append('g');
+      const isToday = r.date === todayIso;
+      const wd = new Date(r.date + 'T12:00:00').getDay();
+      if (isToday) { todayX = x0 + dayW / 2; g.append('rect').attr('x', x0 + 1).attr('y', top - 8).attr('width', dayW - 2).attr('height', H - top - 2).attr('rx', 10).attr('class', 'ph-bday-today'); }
+      const groupW = past.length * (thin + 2) + thick;
+      let x = x0 + (dayW - groupW) / 2;
+      for (const py of past) {
+        const v = byYearDay[py + '-' + r.day];
+        if (v != null && v > 0) g.append('rect').attr('x', x).attr('y', y(v)).attr('width', thin).attr('height', y(0) - y(v)).attr('rx', thin / 2).attr('fill', yc[py])
+          .append('title').text(`${r.day} ${MONTHS_NOM[meta.month - 1].toLowerCase()} ${py}: ${v} ${plural(v, ['бронь', 'брони', 'броней'])}`);
+        x += thin + 2;
+      }
+      const v = num(r.bookings);
+      const future = r.date > todayIso;
+      if (!future) {
+        const h = Math.max(v > 0 ? 3 : 2, y(0) - y(v));
+        g.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', thick).attr('height', h).attr('rx', Math.min(6, thick / 2)).attr('fill', bdayColor(v, target))
+          .append('title').text(`${r.day} ${MONTHS_NOM[meta.month - 1].toLowerCase()} ${cur}: ${v} ${plural(v, ['бронь', 'брони', 'броней'])}`);
+        if (v > 0) g.append('text').attr('x', x + thick / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bday-val').text(v);
+      }
+      g.append('text').attr('x', x0 + dayW / 2).attr('y', H - 22).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (isToday ? ' is-today' : '')).text(r.day);
+      g.append('text').attr('x', x0 + dayW / 2).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd' + (wd === 0 || wd === 6 ? ' is-we' : '')).text(WD[wd]);
+    });
+    svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(target)).attr('y2', y(target)).attr('class', 'ph-bday-target');
+    // сегодня — по центру видимой недели
+    if (todayX != null) scroll.scrollLeft = Math.max(0, todayX - scroll.clientWidth / 2);
+    else if (shown.length) scroll.scrollLeft = W;
+  }
+
   function dashSources() {
     const box = document.getElementById('dash-src');
     const note = document.getElementById('src-note');
@@ -3715,6 +3833,7 @@ dash.calc('journal_counts', {
         ? el('div', 'ph-kpi-goal', `${pct(K[m].share)} от заявок` + (isNum(num(K[m].previous_share)) ? `, было ${pct(K[m].previous_share)}` : '')) : null;
       kp.append(dashTile(K[m], label, sg.length ? siteRows(sg, true) : m === 'cpb' ? cpbNote : qNote));
     }
+    dashBookingsByDay();
     dashSources();
     dashDonut();
     dashQuality();
