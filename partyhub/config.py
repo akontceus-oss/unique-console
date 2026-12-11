@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # --- Доступ к дашборду ---
     dashboard_user: str = "admin"
     dashboard_password: str = "change-me"
+    # вход директора (Андрей 11.12.2026): только страница проекта на просмотр, без настроек и кнопок
+    director_user: str = "director"
+    director_password: str = ""
     webhook_token: str = "change-me-too"  # для приёма заявок с сайта
 
     # --- Яндекс Директ ---

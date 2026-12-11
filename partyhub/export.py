@@ -60,6 +60,13 @@ def dashboard_kpi(session: Session, d1: date, d2: date, sm: dict, tr: dict, sour
         add("visits_instagram", "Из Instagram", *visits("instagram"))
     t, pt = sm["totals"], sm["previous_totals"]
     add("leads_all", "Заявки", t["leads_all"], pt["leads_all"])
+    # целевые заявки — как в «Сводке» панели (Андрей 11.12.2026): число, доля от всех заявок, прошлый период
+    from .pipeline.business_weather import qualified_conversion
+    q_cur = qualified_conversion(session, d1, d2)[0]
+    q_prev = qualified_conversion(session, p2 - timedelta(days=days - 1), p2)[0]
+    add("leads_qualified", "Целевые заявки", q_cur, q_prev)
+    out[-1]["share"] = round(q_cur / t["leads_all"], 4) if t["leads_all"] else None
+    out[-1]["previous_share"] = round(q_prev / pt["leads_all"], 4) if pt["leads_all"] else None
     add("bookings_all", "Брони", t["bookings_all"], pt["bookings_all"])
     add("cost", "Расход на Директ", t["cost"], pt["cost"], good="none")
     add("cpb", "Цена брони из Директа", t["cpb"], pt["cpb"], good="down")
@@ -186,6 +193,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "traffic_daily": tr["daily"],
         "traffic_weekly": tr["weekly"],
         "traffic_sites": tr["sites"],
+        "traffic_site_groups": tr["site_groups"],
         **_weather_sets(session, d2),
         **_business_weather_sets(session, d2, sm, sq),
         "site_breakdown": _site_breakdown(session, d1, d2),

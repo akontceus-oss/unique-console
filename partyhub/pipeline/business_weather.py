@@ -94,6 +94,30 @@ def qualified_conversion(session: Session, d1: date, d2: date) -> tuple[int, int
     return int(row[0] or 0), int(row[1] or 0)
 
 
+MONTHS_IN = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"]
+MONTHS_RU = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"]
+
+
+def _month_gauge(session: Session, today: date) -> tuple:
+    """Заявки с 1-го числа по вчера против того же отрезка (1-е … то же число) трёх прошлых месяцев."""
+    import calendar
+
+    last = today - timedelta(days=1)
+    label = f"Заявки за {MONTHS_RU[today.month - 1]}"
+    if today.day == 1:
+        return label, None, "месяц только начался", None
+    n = _leads_count(session, today.replace(day=1), last)
+    past = []
+    y, m = today.year, today.month
+    for _ in range(3):
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+        end = date(y, m, min(last.day, calendar.monthrange(y, m)[1]))
+        past.append(_leads_count(session, date(y, m, 1), end))
+    norm = sum(past) / len(past)
+    note = f"обычно к {last.day}-му — {norm:.0f}".replace(".", ",") if norm else "не с чем сравнить"
+    return label, n, note, _score(n / norm) if norm else None
+
+
 def business_weather(session: Session, today: date, totals: dict, regions: list[dict],
                      period: tuple[date, date] | None = None) -> dict:
     """today — первый день прогноза; totals — итоги сводки за 30 дней; regions — регионы Топвизора."""
@@ -113,7 +137,21 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     add("bookings_ahead", "Брони на 30 дней", ahead,
         f"обычно к этому дню {expected:.0f}".replace(".", ",") if expected else "не с чем сравнить",
         _score(ahead / expected) if expected else None)
-    # 2. заявки за неделю
+    # праздники в текущем месяце (Андрей 11.12.2026): прошедшие и записанные вперёд, против нормы
+    # с поправкой на срок записи — к сегодня у будущих дней обычно забронирована только часть
+    import calendar
+
+    m1 = today.replace(day=1)
+    m2 = today.replace(day=calendar.monthrange(today.year, today.month)[1])
+    parties = _booked_count(session, m1, m2)
+    exp_m = sum(daily_norm * (1.0 if d < today else share((d - today).days))
+                for d in (m1 + timedelta(days=i) for i in range((m2 - m1).days + 1)))
+    add("parties_month", f"Праздники в {MONTHS_IN[today.month - 1]}", parties,
+        f"обычно к этому дню {exp_m:.0f}".replace(".", ",") if exp_m else "не с чем сравнить",
+        _score(parties / exp_m) if exp_m else None)
+    # 2. заявки за текущий месяц (Андрей 11.12.2026) — по вчерашний день против тех же дней трёх прошлых месяцев
+    add("leads_month", *_month_gauge(session, today))
+    # 3. заявки за неделю
     week = _leads_count(session, today - timedelta(days=7), today - timedelta(days=1))
     month = _leads_count(session, today - timedelta(days=35), today - timedelta(days=8))
     norm = month / 4

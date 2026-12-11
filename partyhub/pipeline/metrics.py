@@ -874,6 +874,9 @@ def traffic(session: Session, d1: date, d2: date) -> dict:
     sites, site_daily = _traffic_sites(session, d1, d2, p1, p2)
     for row, extra in zip(daily, site_daily):
         row.update(extra)
+    site_groups, sg_daily = _traffic_site_groups(session, d1, d2, p1, p2)
+    for row, extra in zip(daily, sg_daily):
+        row.update(extra)
     weekly = []
     for i in range(WEEKS):
         a = w1 + timedelta(days=7 * i)
@@ -893,7 +896,51 @@ def traffic(session: Session, d1: date, d2: date) -> dict:
         "daily": daily,
         "weekly": weekly,
         "sites": sites,
+        "site_groups": site_groups,
     }
+
+
+SITE_GROUPS = {"total": "Все заходы", "search": "Из всех поисковиков", "search_yandex": "Из Яндекс Поиска", "search_google": "Из Google Поиска"}
+
+
+def _traffic_site_groups(session: Session, d1: date, d2: date, p1: date, p2: date) -> tuple[list[dict], list[dict]]:
+    """Заходы по двум сайтам (Андрей 11.12.2026): всего, из всех поисковиков, из Яндекса и Google — этот и прошлый период.
+    По дням — поиск Яндекса и Google по каждому сайту (ключи search_yandex__hbmsk и т. п.) для сравнения сайтов."""
+    from .site_breakdown import DOMAINS, SITE_NAMES
+
+    rows = session.execute(select(TrafficStat.date, TrafficStat.site, TrafficStat.source, TrafficStat.engine, TrafficStat.network,
+                                  func.sum(TrafficStat.visits))
+                           .where(TrafficStat.date.between(p1, d2), TrafficStat.site != "")
+                           .group_by(TrafficStat.date, TrafficStat.site, TrafficStat.source, TrafficStat.engine, TrafficStat.network)).all()
+    by: dict[tuple[str, str], dict[date, int]] = {}
+    for d, site, src, eng, net, v in rows:
+        key = DOMAINS.get((site or "").lower().removeprefix("www."))
+        if not key:
+            continue
+        g = traffic_group(src, eng, net)
+        if g == "internal":
+            continue
+        for grp in {"total", g, "search" if g.startswith("search_") else None} - {None}:
+            if grp in SITE_GROUPS:
+                cell = by.setdefault((key, grp), {})
+                cell[d] = cell.get(d, 0) + int(v or 0)
+    has_prev = any(p1 <= d <= p2 for days_ in by.values() for d in days_)
+    out = []
+    for key in ("hbmsk", "vnukovo"):
+        if not any(k == key for k, _ in by):
+            continue
+        for grp, label in SITE_GROUPS.items():
+            days_ = by.get((key, grp), {})
+            c = sum(v for d, v in days_.items() if d1 <= d <= d2)
+            p = sum(v for d, v in days_.items() if p1 <= d <= p2)
+            out.append({"site": key, "site_name": SITE_NAMES[key], "group": grp, "label": label, "visits": c,
+                        "previous": p if has_prev else None, "change": _div(c - p, p) if has_prev and p else None})
+    daily = []
+    for i in range((d2 - d1).days + 1):
+        d = d1 + timedelta(days=i)
+        daily.append({f"{grp}__{key}": by.get((key, grp), {}).get(d, 0)
+                      for key in ("hbmsk", "vnukovo") for grp in ("search_yandex", "search_google")})
+    return out, daily
 
 
 def _traffic_sites(session: Session, d1: date, d2: date, p1: date, p2: date) -> tuple[list[dict], list[dict]]:

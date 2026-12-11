@@ -385,6 +385,16 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-biz-week { flex: 1 1 96px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border-radius: 18px; background: #f7f6f1; font-size: 12px; color: #6a6a72; }
 .ph-biz-week:first-child { background: #fff; box-shadow: 0 2px 10px rgba(17, 17, 20, .06); }
 .ph-biz-week b { font-size: 18px; font-weight: 600; color: var(--color-fg); }
+.ph-site-rows { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; }
+.ph-site-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; font-size: 13px; }
+.ph-site-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ph-site-name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #4a4a52; }
+.ph-site-name i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.ph-kpis .ph-site-row { grid-template-columns: 1fr auto; }
+.ph-kpis .ph-site-row .ph-trend { display: none; }
+#dash-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.ph-gauge { min-width: 56px; }
+.ph-kpi-goal { font-size: 13px; color: #6a6a72; margin-top: 4px; }
 .ph-gauges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; }
 .ph-gauge { flex: 1; min-width: 84px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .ph-gauge > b { font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -463,6 +473,39 @@ body { -webkit-font-smoothing: antialiased; }
   .ph-src-l { font-size: 18px; }
   .ph-src-b { font-size: 24px; }
   .ph-src-name { font-size: 13px; }
+}
+/* ---------- страница директора (Андрей 11.12.2026): только смотреть, с телефона, коротко ---------- */
+[data-role=director] .ph-tabs, [data-role=director] #ph-note, [data-role=director] #takeaway,
+[data-role=director] #card-quality, [data-role=director] #card-sites, [data-role=director] #card-weather,
+[data-role=director] #card-weeks, [data-role=director] #card-dash-ig, [data-role=director] #card-traffic,
+[data-role=director] #dash-mix > .ph-card:nth-child(2), [data-role=director] #dash-movers,
+[data-role=director] #biz-sub, [data-role=director] .ph-biz-verdict p, [data-role=director] #biz-tags,
+[data-role=director] #biz-weeks, [data-role=director] .ph-biz > .ph-card:nth-child(2) > div:first-child,
+[data-role=director] .ph-gauge-scale, [data-role=director] .ph-gauge small,
+[data-role=director] #src-sub, [data-role=director] #donut-sub, [data-role=director] .ph-src-live { display: none !important; }
+[data-role=director] .ph-title::after { content: " · для директора"; color: #8a8a92; font-weight: 400; }
+[data-role=director] .ph-biz { grid-template-columns: 1fr; gap: 0; }
+[data-role=director] .ph-biz-main { border-radius: 24px 24px 0 0 !important; padding-bottom: 8px; gap: 8px; }
+[data-role=director] .ph-biz > .ph-card:nth-child(2) { border-radius: 0 0 24px 24px; background: #fff6ec; padding-top: 8px; }
+[data-role=director] .ph-biz-now { gap: 12px; flex-wrap: nowrap; }
+[data-role=director] #biz-icon svg { width: 64px; height: 64px; }
+[data-role=director] .ph-biz-verdict { min-width: 0; }
+[data-role=director] .ph-biz-verdict b { font-size: 26px; }
+[data-role=director] .ph-gauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 4px; }
+[data-role=director] .ph-gauge { min-width: 0; gap: 4px; }
+[data-role=director] .ph-gauge > b { font-size: 15px; }
+[data-role=director] .ph-gauge-bar { width: 18px; height: 70px; border-radius: 9px; }
+[data-role=director] .ph-gauge-bar i { border-radius: 9px; }
+[data-role=director] .ph-gauge strong { font-size: 11px; font-weight: 500; }
+[data-role=director] .ph-sub { font-size: 12px; }
+@media (max-width: 520px) {
+  [data-role=director] .ph-card { padding: 16px; border-radius: 20px; }
+  [data-role=director] .ph-hero, [data-role=director] #dash-seo-charts { grid-template-columns: 1fr; }
+  [data-role=director] .ph-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  [data-role=director] .ph-kpis .ph-card { padding: 12px; border-radius: 16px; }
+  [data-role=director] .ph-kpi-value { font-size: 24px; }
+  [data-role=director] .ph-site-row { font-size: 11px; grid-template-columns: 1fr auto; }
+  [data-role=director] .ph-site-row .ph-trend { display: none; }
 }
 </style>
 
@@ -560,7 +603,7 @@ body { -webkit-font-smoothing: antialiased; }
       <p class="ph-note">Целевые — все, кроме «новой», «написали, ждём ответа», «не дозвонились», «перестал отвечать», «просто покататься» и «нецелевой лид». «Ещё не ясно» — с клиентом пока не поговорили: часть станет целевыми. Брони и конверсия — из целевых заявок периода, как в «Сводке» панели. Удалённые заявки не считаются.</p>
     </div>
 
-    <div class="ph-card ph-block" id="card-sites">
+    <div class="ph-card ph-block" id="card-sites" hidden>
       <h2>Посещаемость сайтов</h2>
       <p class="ph-sub" id="dash-sites-sub">Все заходы на каждый сайт по Яндекс Метрике, без переходов внутри сайта</p>
       <div class="ph-mini" id="dash-sites"></div>
@@ -2964,7 +3007,18 @@ dash.calc('journal_counts', {
     } else if (k) was.textContent = `В среднем ${one(num(k.value) / pd)} в день. Прошлого периода в данных нет — сравнение появится позже.`;
     else was.textContent = 'Заходы из поиска появятся после сбора Метрики.';
     card.append(was);
-    if (k) {
+    const sg = siteGroups(key);
+    if (sg.length) card.append(siteRows(sg));
+    if (k && sg.length > 1) {
+      // Андрей 11.12: на графике — сравнение двух сайтов, а не периодов
+      const ch = el('div', 'ph-chart');
+      card.append(ch);
+      drawLines(ch, daily, sg.map((r) => ({ key: `${key}__${r.site}`, name: r.site_name, color: SITE_COLOR[r.site] })),
+        { fmt: int, tick: (t) => nf.format(t), label: `Заходы из ${name.replace('Поиск', 'Поиска')} по сайтам`, height: 170 });
+      const lg = el('div', 'ph-legend');
+      for (const r of sg) { const a = el('span'); const ai = el('i'); ai.style.borderColor = SITE_COLOR[r.site]; a.append(ai, document.createTextNode(r.site_name)); lg.append(a); }
+      card.append(lg);
+    } else if (k) {
       const ch = el('div', 'ph-chart');
       card.append(ch);
       drawCompare(ch, daily, key, color);
@@ -2976,10 +3030,28 @@ dash.calc('journal_counts', {
     }
   }
 
-  function dashTile(k, label) {
+  // заходы по двум сайтам (Андрей 11.12): строки «сайт — число, стрелка»
+  const SITE_COLOR = { hbmsk: '#5B5BD6', vnukovo: '#E07B39' };
+  const SITE_SHORT = { hbmsk: 'Happy Birthday', vnukovo: 'Внуково' };
+  const siteGroups = (grp) => rowsOf('traffic_site_groups').filter((r) => r.group === grp);
+  function siteRows(rows, short) {
+    const box = el('div', 'ph-site-rows');
+    for (const r of rows) {
+      const line = el('div', 'ph-site-row');
+      const nm = el('span', 'ph-site-name');
+      const i = el('i'); i.style.background = SITE_COLOR[r.site] || '#999';
+      nm.append(i, document.createTextNode(short ? SITE_SHORT[r.site] || r.site_name : r.site_name));
+      nm.title = r.site_name;
+      line.append(nm, el('b', '', int(r.visits)), pill(trend(r.change, 'up'), true));
+      box.append(line);
+    }
+    return box;
+  }
+  function dashTile(k, label, extra) {
     const card = el('div', 'ph-card');
     card.append(el('div', 'ph-kpi-label', label || k.label));
     card.append(el('div', 'ph-kpi-value', dashFmt(k.metric, k.value)));
+    if (extra) card.append(extra);
     const foot = el('div', 'ph-kpi-foot');
     if (!isNum(num(k.value)) && (k.metric === 'cost' || k.metric === 'cpb')) {
       foot.textContent = 'нет расходов Директа: подключите Директ во вкладке «Подключения»';
@@ -3277,7 +3349,7 @@ dash.calc('journal_counts', {
     na: '<circle cx="16" cy="16" r="3" fill="#C9C7BF"/>',
   };
   const svgIcon = (inner, size, vb) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('viewBox', vb); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
-  const GAUGE_FMT = { bookings_ahead: int, leads_week: int, conversion: pct, seo: (v) => (num(v) > 0 ? '+' : '') + int(v), cpl: money, cpb: money };
+  const GAUGE_FMT = { bookings_ahead: int, parties_month: int, leads_month: int, leads_week: int, conversion: pct, seo: (v) => (num(v) > 0 ? '+' : '') + int(v), cpl: money, cpb: money };
   const lc = (t) => t.replace('Директ', '\u0000').toLowerCase().replace('\u0000', 'Директ');  // «цена брони Директ»
   const gaugeColor = (sc) => (sc >= 60 ? '#2E9E6A' : sc >= 40 ? '#E9A23B' : '#D9464F');
   function dashBiz() {
@@ -3471,6 +3543,31 @@ dash.calc('journal_counts', {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && srcLive.mode === 'today') srcLiveLoad(); });
 
+  function srcTile(r, today) {
+      const c = el('div');
+      c.title = (r.full ? r.name + ' (' + r.full + ')' : r.name) + ': заявок ' + int(r.leads) + ', броней ' + int(r.bookings) +
+        (r.hint ? '. ' + r.hint : '') + (isNum(num(r.bookings_previous)) ? (today ? ' (вчера — ' : ' (прошлый период — ') + int(r.bookings_previous) + ')' : '');
+      c.append(el('div', 'ph-src-name', r.name));
+      // слева — заявки (серым, мельче), справа — брони (крупно зелёным), снизу — клики/переходы и конверсия
+      const nums = el('div', 'ph-src-nums');
+      const nl = num(r.leads) || 0;
+      const nb = num(r.bookings) || 0;
+      const l = el('span');
+      l.append(el('b', 'ph-src-l' + (nl ? '' : ' ph-zero'), int(nl)), el('small', '', plural(nl, ['заявка', 'заявки', 'заявок'])));
+      const b = el('span');
+      b.append(el('b', 'ph-src-b' + (nb ? '' : ' ph-zero'), int(nb)), el('small', '', plural(nb, ['бронь', 'брони', 'броней'])));
+      nums.append(l, el('i', 'ph-src-bar'), b);
+      c.append(nums);
+      const foot = el('div', 'ph-src-foot');
+      const hasV = isNum(num(r.visits));
+      const parts = [hasV ? int(r.visits) + ' ' + (r.visits_from === 'direct' ? plural(num(r.visits), ['клик', 'клика', 'кликов'])
+        : plural(num(r.visits), ['переход', 'перехода', 'переходов'])) : (r.visits_from === 'direct' ? 'клики' : 'переходы') + ': нет данных'];
+      if (nl && nb) parts.push('конверсия ' + Math.round(100 * nb / nl) + '%');
+      foot.textContent = parts.join(' · ');
+      c.append(foot);
+      return c;
+  }
+
   function dashSources() {
     const box = document.getElementById('dash-src');
     const note = document.getElementById('src-note');
@@ -3498,29 +3595,18 @@ dash.calc('journal_counts', {
       if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(box); return; }
       rows = rowsOf('source_tiles');
     }
-    for (const r of rows.filter((x) => x.key !== 'search')) {
-      const c = el('div');
-      c.title = r.name + ': заявок ' + int(r.leads) + ', броней ' + int(r.bookings) +
-        (isNum(num(r.bookings_previous)) ? (today ? ' (вчера — ' : ' (прошлый период — ') + int(r.bookings_previous) + ')' : '');
-      c.append(el('div', 'ph-src-name', r.name));
-      // слева — заявки (серым, мельче), справа — брони (крупно зелёным), снизу — клики/переходы и конверсия
-      const nums = el('div', 'ph-src-nums');
-      const nl = num(r.leads) || 0;
-      const nb = num(r.bookings) || 0;
-      const l = el('span');
-      l.append(el('b', 'ph-src-l' + (nl ? '' : ' ph-zero'), int(nl)), el('small', '', plural(nl, ['заявка', 'заявки', 'заявок'])));
-      const b = el('span');
-      b.append(el('b', 'ph-src-b' + (nb ? '' : ' ph-zero'), int(nb)), el('small', '', plural(nb, ['бронь', 'брони', 'броней'])));
-      nums.append(l, el('i', 'ph-src-bar'), b);
-      c.append(nums);
-      const foot = el('div', 'ph-src-foot');
-      const hasV = isNum(num(r.visits));
-      const parts = [hasV ? int(r.visits) + ' ' + (r.visits_from === 'direct' ? plural(num(r.visits), ['клик', 'клика', 'кликов'])
-        : plural(num(r.visits), ['переход', 'перехода', 'переходов'])) : (r.visits_from === 'direct' ? 'клики' : 'переходы') + ': нет данных'];
-      if (nl && nb) parts.push('конверсия ' + Math.round(100 * nb / nl) + '%');
-      foot.textContent = parts.join(' · ');
-      c.append(foot);
-      box.append(c);
+    for (const r of rows.filter((x) => x.key !== 'search')) box.append(srcTile(r, today));
+    // Андрей 11.12: поиск по каждому сайту — заявки «Сайт», пришедшие на сайт из Яндекса или Google (по Метрике)
+    if (!today) {
+      for (const site of ['hbmsk', 'vnukovo']) {
+        const br = rowsOf('site_breakdown').filter((x) => x.site === site && String(x.how).startsWith('search'));
+        const vis = siteGroups('search').find((x) => x.site === site);
+        if (!br.length && !vis) continue;
+        const nm = (vis || br[0]).site_name;
+        box.append(srcTile({ name: 'Поиск → ' + SITE_SHORT[site], full: nm, leads: br.reduce((a, x) => a + num(x.leads), 0),
+          bookings: br.reduce((a, x) => a + num(x.bookings), 0), visits: vis ? vis.visits : null,
+          hint: 'Заявки с сайта, где последний заход перед заявкой — из Яндекс или Google Поиска (по Метрике); снизу — все заходы из поиска на сайт' }, today));
+      }
     }
     const unk = rows.find((x) => x.key === 'search');
     if (unk && (num(unk.leads) || num(unk.bookings))) {
@@ -3613,15 +3699,25 @@ dash.calc('journal_counts', {
     document.querySelectorAll('#dash-hero > .ph-card').forEach((c) => dashHero(c, K, daily, pd));
     const kp = document.getElementById('dash-kpis');
     kp.replaceChildren();
-    for (const [m, label] of [['visits_total', 'Все заходы на сайт'], ['visits_search', 'Заходы из всех поисковиков'], ['leads_all', 'Заявки'],
-      ['bookings_all', 'Брони'], ['cpb', 'Цена брони из Директа'], ['cost', 'Расход на Директ']]) {
-      if (K[m]) kp.append(dashTile(K[m], label));
+    const pl = (rowsOf('kpi').find((r) => r.metric === 'period_days') || {}).label || '';
+    const [pf, pt] = pl.split(' — ');
+    const MONTHS_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+    const inMonth = pf && pt && pf.slice(8, 10) === '01' && pf.slice(0, 7) === pt.slice(0, 7);
+    const bookLabel = inMonth ? 'Брони, сделанные в ' + MONTHS_IN[Number(pf.slice(5, 7)) - 1] : 'Брони, сделанные за период';
+    const tg = rowsOf('kpi').find((r) => r.metric === 'target_cpb');
+    const cpbNote = tg && isNum(num(tg.value)) ? el('div', 'ph-kpi-goal', 'Цель — ' + money(tg.value)) : null;
+    for (const [m, label, extra] of [['visits_total', 'Все заходы на сайт', 'total'], ['visits_search', 'Заходы из всех поисковиков', 'search'],
+      ['leads_all', 'Заявки'], ['leads_qualified', 'Целевые заявки'], ['bookings_all', bookLabel], ['cpb', 'Цена брони из Директа'], ['cost', 'Расход на Директ, с НДС 22%']]) {
+      if (!K[m]) continue;
+      const sg = extra ? siteGroups(extra) : [];
+      const qNote = m === 'leads_qualified' && isNum(num(K[m].share))
+        ? el('div', 'ph-kpi-goal', `${pct(K[m].share)} от заявок` + (isNum(num(K[m].previous_share)) ? `, было ${pct(K[m].previous_share)}` : '')) : null;
+      kp.append(dashTile(K[m], label, sg.length ? siteRows(sg, true) : m === 'cpb' ? cpbNote : qNote));
     }
     dashSources();
     dashDonut();
     dashQuality();
     dashWeekdays();
-    dashSites(pd);
     dashWeather();
     dashWeeks();
     dashSeo(regs);

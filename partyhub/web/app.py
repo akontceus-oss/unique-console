@@ -23,7 +23,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
@@ -89,15 +89,25 @@ class ProjectPrefix:
 app.add_middleware(ProjectPrefix)
 
 
-def auth(credentials: HTTPBasicCredentials = Depends(security)) -> str:
+DIRECTOR = "director"
+# директор только смотрит: страница проекта и данные для неё, всё GET
+DIRECTOR_PATHS = {"/", "/api/datasets", "/api/live"}
+
+
+def auth(request: Request, credentials: HTTPBasicCredentials = Depends(security)) -> str:
+    """Логин консоли — "admin" (всё можно) или DIRECTOR (только смотреть свою страницу)."""
     s = get_settings()
     if not secret_ok(s.dashboard_password):
         raise HTTPException(503, "Задайте DASHBOARD_PASSWORD в .env (не короче 6 символов)")
-    ok_user = secrets.compare_digest(credentials.username.encode(), s.dashboard_user.encode())
-    ok_pass = secrets.compare_digest(credentials.password.encode(), s.dashboard_password.encode())
-    if not (ok_user and ok_pass):
-        raise HTTPException(status_code=401, detail="Неверный логин или пароль", headers={"WWW-Authenticate": "Basic"})
-    return credentials.username
+    user, pw = credentials.username.encode(), credentials.password.encode()
+    if secrets.compare_digest(user, s.dashboard_user.encode()) & secrets.compare_digest(pw, s.dashboard_password.encode()):
+        return credentials.username
+    if secret_ok(s.director_password) and \
+            secrets.compare_digest(user, s.director_user.encode()) & secrets.compare_digest(pw, s.director_password.encode()):
+        if request.method != "GET" or request.url.path not in DIRECTOR_PATHS:
+            raise HTTPException(403, "Директору доступна только страница проекта")
+        return DIRECTOR
+    raise HTTPException(status_code=401, detail="Неверный логин или пароль", headers={"WWW-Authenticate": "Basic"})
 
 
 def same_origin(request: Request) -> None:
@@ -113,8 +123,16 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(user: str = Depends(auth)) -> FileResponse:
-    """Вне проекта — список проектов, внутри /p/<slug>/ — дашборд проекта."""
+def index(user: str = Depends(auth)):
+    """Вне проекта — список проектов, внутри /p/<slug>/ — дашборд проекта. Директору — его страница проекта."""
+    if user == DIRECTOR:
+        if not current_slug():
+            projects = P.list_projects()
+            if not projects:
+                raise HTTPException(404, "Проектов пока нет")
+            return RedirectResponse(f"/p/{projects[0].slug}/", status_code=307)
+        html = (STATIC / "index.html").read_text(encoding="utf-8").replace('<html lang="ru">', '<html lang="ru" data-role="director">', 1)
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
     page = "index.html" if current_slug() else "projects.html"
     return FileResponse(STATIC / page, media_type="text/html; charset=utf-8")
 
