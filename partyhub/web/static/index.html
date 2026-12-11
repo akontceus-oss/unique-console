@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Пульт маркетинга</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Юник">
+<script src="/static/install.js" defer></script>
 <style>
 :root {
   color-scheme: light dark;
@@ -265,6 +270,7 @@ window.PH = {
       <button type="button" data-value="30" aria-pressed="true">30 дней</button>
       <button type="button" data-value="90" aria-pressed="false">90 дней</button>
     </div>
+    <p style="margin: 12px 0 0"><button type="button" class="ph-install" data-install hidden><img src="/static/icons/icon-192.png" alt="">На экран «Домой»</button></p>
   </header>
 
   <nav class="ph-tabs" role="tablist" aria-label="Разделы">
