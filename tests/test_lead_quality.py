@@ -19,7 +19,7 @@ def test_quality_by_platform(session):
         at = datetime.combine(date(2026, 12, 9), datetime.strptime(hm, "%H:%M").time())
         ph = f"+7902000{n:04d}"
         session.add(Touch(source="panel", system="zayavki", external_id=f"lead:{n}", created_at=at, phone=ph,
-                          extra={"tag": src}))
+                          extra={"tag": src, **({"panel_channel": "tilda-vnukovo" if n != 479 else "tilda-hbmsk"} if src == "Сайт" else {})}))
         session.add(CrmRecord(entity="panel", external_id=str(n), phone=ph, status_raw=raw, status=st, created_at=at))
     session.flush()
     rebuild_leads(session)
@@ -31,3 +31,6 @@ def test_quality_by_platform(session):
     assert (d["leads"], d["qualified"], d["pending"], d["ride"]) == (3, 1, 1, 1)
     assert rows["Яндекс Карты"]["qualified"] == 1 and rows["Яндекс Карты"]["bookings"] == 1
     assert list(rows)[0] == "Все площадки"
+    # «Сайт» — по сайтам (Андрей 11.12)
+    assert "Сайт" not in rows
+    assert rows["Сайт · vnukovo-crazydrift.ru"]["leads"] == 2 and rows["Сайт · happy-birthday-msk.ru"]["leads"] == 1

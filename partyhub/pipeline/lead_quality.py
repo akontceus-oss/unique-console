@@ -46,12 +46,17 @@ def lead_quality(session, d1: date, d2: date) -> list[dict]:
     booked = set(load_rules()["leads"]["booked_statuses"])
     start, end = datetime.combine(d1, datetime.min.time()), datetime.combine(d2 + timedelta(days=1), datetime.min.time())
     leads = session.scalars(select(Lead).where(Lead.first_touch_at >= start, Lead.first_touch_at < end)).all()
+    # Андрей 11.12: «Сайт (без рекламы)» — двумя строками, по сайтам
+    from .site_breakdown import SITE_NAMES, lead_sites
+    sites = lead_sites(session, d1, d2) if any(lead.source_channel == C.SITE for lead in leads) else {}
     agg: dict[str, dict] = defaultdict(lambda: {k: 0 for k, _ in BUCKETS} | {"leads": 0, "bookings": 0})
     for lead in leads:
         b = bucket_of(lead)
         if b is None:
             continue
         name = lead.source_channel or C.NONE
+        if name == C.SITE:
+            name = f"{C.SITE} · {SITE_NAMES[sites.get(lead.id, '')]}"
         for key in (name, "__all__"):
             a = agg[key]
             a["leads"] += 1
