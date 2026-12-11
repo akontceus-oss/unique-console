@@ -382,7 +382,7 @@
     }
     say(msg, 'Сохраняю…');
     try {
-      await api('api/project/targets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      await api('api/project/targets', { method: 'POST', headers: H, body: JSON.stringify(body) });
       say(msg, 'Цели сохранены. Дашборд пересчитан', 'good');
       if (window.dash && window.dash.refresh) window.dash.refresh();
       load();
