@@ -194,6 +194,10 @@ window.PH = {
 .ph-chart { position: relative; min-height: 200px; }
 .ph-chart svg { display: block; overflow: visible; }
 .ph-tick { fill: var(--color-fg-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ph-linelegend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--color-fg-muted); margin-top: 6px; }
+.ph-linelegend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ph-linelegend i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ph-linelegend b { color: var(--color-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ph-endlabel { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ph-gridline { stroke: var(--cds-chart-grid); stroke-width: 1; }
 .ph-axisline { stroke: var(--cds-chart-axis); stroke-width: 1; }
@@ -512,6 +516,17 @@ body { -webkit-font-smoothing: antialiased; }
   [data-role=director] .ph-site-row .ph-trend { display: none; }
 }
 /* ---- Брони по дням ---- */
+.ph-bday-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 6px; }
+.ph-bday-stat { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; }
+.ph-bday-stat .ph-kpi-value { grid-row: 1; font-size: 40px; line-height: 1; }
+.ph-bday-cap { grid-row: 2; grid-column: 1 / span 2; font-size: 13px; color: var(--color-fg-muted); margin-top: 4px; }
+.ph-bday-rate { grid-row: 1; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.ph-bday-rate b { font-size: 16px; font-weight: 600; }
+.ph-bday-rate.is-good { background: #ddf1e5; color: #1f7a4d; }
+.ph-bday-rate.is-bad { background: #fbe0e2; color: #b02a35; }
+.ph-bday-titles { flex: 1; min-width: 220px; }
+.ph-bday-titles h2 { margin: 0; }
+.ph-bday-titles .ph-sub { margin: 4px 0 0; }
 .ph-bday-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #6a6a72; margin: 4px 0 8px; }
 .ph-bday-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .ph-bday-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
@@ -590,7 +605,10 @@ body { -webkit-font-smoothing: antialiased; }
 
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
     <div class="ph-card ph-block" id="card-bday">
-      <div class="ph-block-head"><div><h2 id="bday-title">Брони по дням</h2><p class="ph-sub" id="bday-sub"></p></div></div>
+      <div class="ph-bday-head">
+        <div class="ph-bday-stat" id="bday-stat"></div>
+        <div class="ph-bday-titles"><h2 id="bday-title">Брони по дням</h2><p class="ph-sub" id="bday-sub"></p></div>
+      </div>
       <div class="ph-bday-legend" id="bday-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bday-axis"></svg><div class="ph-bday-scroll" id="bday-scroll"></div></div>
     </div>
@@ -2159,7 +2177,10 @@ dash.calc('journal_counts', {
     const ml = Math.ceil(d3.max(ticks, (t) => measure(svg, opt.tick(t)))) + 8;
     const lastOf = (s) => (opt.checks ? [...data].reverse().find((d) => isNum(num(d[s.key]))) : data[data.length - 1]) || {};
     const ends = series.map((s) => ({ s, text: `${s.name} ${opt.fmt(lastOf(s)[s.key])}`, y: y(num(lastOf(s)[s.key]) || 0) }));
-    const mr = Math.ceil(d3.max(ends, (e) => measure(svg, e.text, 'ph-endlabel'))) + 12;
+    // legend: 'below' — подписи рядов строкой под графиком (на телефоне подписи справа съедают ширину);
+    // массив [{color, value, name}] — своя подпись (например, сумма за период вместо последнего дня)
+    const below = opt.legend;
+    const mr = below ? 10 : Math.ceil(d3.max(ends, (e) => measure(svg, e.text, 'ph-endlabel'))) + 12;
     const ext = d3.extent(dates);
     if (+ext[0] === +ext[1]) { ext[0] = d3.utcDay.offset(ext[0], -3); ext[1] = d3.utcDay.offset(ext[1], 3); }  // одна проверка — точка посередине
     const x = d3.scaleUtc(ext, [ml, W - mr]);
@@ -2211,9 +2232,20 @@ dash.calc('journal_counts', {
     }
     ends.sort((a, b) => a.y - b.y);
     for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-    for (const e of ends) {
+    if (!below) for (const e of ends) {
       const yy = Math.max(mt, Math.min(H - mb, e.y));
       svg.append('text').attr('class', 'ph-endlabel').attr('x', W - mr + 8).attr('y', yy).attr('dy', '0.32em').attr('fill', e.s.color).text(e.text);
+    }
+    else {
+      const items = Array.isArray(below) ? below : series.map((sr) => ({ color: sr.color, value: opt.fmt(lastOf(sr)[sr.key]), name: sr.name }));
+      const lg = el('div', 'ph-linelegend');
+      for (const it of items) {
+        const a = el('span');
+        const i = el('i'); i.style.background = it.color;
+        a.append(i, el('b', '', it.value), document.createTextNode(' ' + it.name));
+        lg.append(a);
+      }
+      box.append(lg);
     }
     const tip = tipFor(box);
     const rule = svg.append('line').attr('class', 'ph-rule').attr('y1', mt).attr('y2', H - mb).attr('visibility', 'hidden');
@@ -2897,8 +2929,8 @@ dash.calc('journal_counts', {
       row[h.region + ':top10'] = num(h.top10);
     }
     const pts = Object.values(byDate).sort((a, b) => (a.date < b.date ? -1 : 1));
-    drawLines(document.getElementById(visId), pts, series, { fmt: (v) => visText(v), tick: visTick, label: 'Видимость по проверкам', dots: true, checks: true });
-    drawLines(document.getElementById(topId), pts, series.map((s) => ({ ...s, key: s.key + ':top10' })), { fmt: int, tick: (t) => nf.format(t), label: 'Запросов в топ-10 по проверкам', dots: true, checks: true });
+    drawLines(document.getElementById(visId), pts, series, { fmt: (v) => visText(v), tick: visTick, label: 'Видимость по проверкам', dots: true, checks: true, legend: 'below' });
+    drawLines(document.getElementById(topId), pts, series.map((s) => ({ ...s, key: s.key + ':top10' })), { fmt: int, tick: (t) => nf.format(t), label: 'Запросов в топ-10 по проверкам', dots: true, checks: true, legend: 'below' });
   }
 
   function drawSeo() {
@@ -3037,16 +3069,13 @@ dash.calc('journal_counts', {
     else was.textContent = 'Заходы из поиска появятся после сбора Метрики.';
     card.append(was);
     const sg = siteGroups(key);
-    if (sg.length) card.append(siteRows(sg));
     if (k && sg.length > 1) {
-      // Андрей 11.12: на графике — сравнение двух сайтов, а не периодов
+      // Андрей 11.12: на графике — сравнение двух сайтов; под графиком — точка цвета, заходы за период и сайт
       const ch = el('div', 'ph-chart');
       card.append(ch);
       drawLines(ch, daily, sg.map((r) => ({ key: `${key}__${r.site}`, name: r.site_name, color: SITE_COLOR[r.site] })),
-        { fmt: int, tick: (t) => nf.format(t), label: `Заходы из ${name.replace('Поиск', 'Поиска')} по сайтам`, height: 170 });
-      const lg = el('div', 'ph-legend');
-      for (const r of sg) { const a = el('span'); const ai = el('i'); ai.style.borderColor = SITE_COLOR[r.site]; a.append(ai, document.createTextNode(r.site_name)); lg.append(a); }
-      card.append(lg);
+        { fmt: int, tick: (t) => nf.format(t), label: `Заходы из ${name.replace('Поиск', 'Поиска')} по сайтам`, height: 170,
+          legend: sg.map((r) => ({ color: SITE_COLOR[r.site], value: int(r.visits), name: r.site_name })) });
     } else if (k) {
       const ch = el('div', 'ph-chart');
       card.append(ch);
@@ -3625,8 +3654,18 @@ dash.calc('journal_counts', {
     const sum = shown.reduce((a, r) => a + num(r.bookings), 0);
     const atTarget = shown.filter((r) => num(r.bookings) >= target).length;
     document.getElementById('bday-title').textContent = 'Брони по дням · ' + MONTHS_NOM[meta.month - 1];
+    // Андрей 11.12: крупно — броней за месяц и сколько в среднем в день (брони / прошедшие дни месяца)
+    const stat = document.getElementById('bday-stat');
+    stat.replaceChildren();
+    const rate = shown.length ? sum / shown.length : 0;
+    stat.append(el('div', 'ph-kpi-value', int(sum)),
+      el('div', 'ph-bday-cap', plural(sum, ['бронь', 'брони', 'броней']) + ' в ' + ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][meta.month - 1]));
+    const rp = el('div', 'ph-bday-rate ' + (rate >= target ? 'is-good' : 'is-bad'));
+    rp.append(el('b', '', nf.format(Math.round(rate * 10) / 10)), document.createTextNode(' в день'));
+    rp.title = `${int(sum)} ${plural(sum, ['бронь', 'брони', 'броней'])} за ${shown.length} ${plural(shown.length, ['день', 'дня', 'дней'])}; цель — ${int(target)} в день`;
+    stat.append(rp);
     document.getElementById('bday-sub').textContent = `Сколько броней продали в каждый день. Черта — цель ${int(target)} в день.`
-      + (shown.length ? ` В ${['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][meta.month - 1]} ${cur}: ${int(sum)} ${plural(sum, ['бронь', 'брони', 'броней'])}, цель выполнена в ${atTarget} из ${shown.length} ${plural(shown.length, ['дня', 'дней', 'дней'])}.` : '')
+      + (shown.length ? ` Цель выполнена в ${atTarget} из ${shown.length} ${plural(shown.length, ['дня', 'дней', 'дней'])}.` : '')
       + (past.length ? ' Тонкие столбики — тот же день прошлых лет.' : ' Прошлых лет за этот месяц в данных нет — появятся после выгрузки YCLIENTS за прошлые годы.');
     const yc = {};
     past.forEach((y, i) => { yc[y] = BDAY_YEAR_COLORS[(past.length - 1 - i) % BDAY_YEAR_COLORS.length]; });
