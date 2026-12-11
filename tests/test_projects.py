@@ -352,3 +352,25 @@ def test_project_targets_override_and_reset(client):
                 json={"target_cpl": None, "target_cpb": None, "target_conversion": None})
     view = client.get("/p/crazy-drift/api/project", auth=AUTH).json()
     assert "economics" not in view["rules"] and view["economics"]["target_cpl"] == 6000
+
+
+def test_director_sees_only_project_page(client, monkeypatch):
+    """Андрей 11.12: у директора свой вход — страница проекта и данные на просмотр, больше ничего."""
+    monkeypatch.setenv("DIRECTOR_PASSWORD", "boss-pass-1")
+    get_settings.cache_clear()
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    D = ("director", "boss-pass-1")
+    r = client.get("/", auth=D, follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/p/crazy-drift/"
+    page = client.get("/p/crazy-drift/", auth=D)
+    assert page.status_code == 200 and 'data-role="director"' in page.text
+    assert 'data-role="director"' not in client.get("/p/crazy-drift/", auth=AUTH).text
+    assert client.get("/p/crazy-drift/api/datasets?days=7", auth=D).status_code == 200
+    assert client.get("/p/crazy-drift/api/project", auth=D).status_code == 403  # ключи и настройки — нет
+    assert client.get("/api/projects", auth=D).status_code == 403
+    assert client.post("/p/crazy-drift/api/project/targets", auth=D, headers=H, json={"target_cpl": 1}).status_code == 403
+    assert client.post("/p/crazy-drift/api/project/collect/metrika", auth=D, headers=H).status_code == 403
+    assert client.get("/p/crazy-drift/", auth=("director", "wrong")).status_code == 401
+    monkeypatch.delenv("DIRECTOR_PASSWORD")
+    get_settings.cache_clear()
+    assert client.get("/p/crazy-drift/", auth=D).status_code == 401  # пароль не задан — входа нет
