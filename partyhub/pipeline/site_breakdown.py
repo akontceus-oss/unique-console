@@ -28,6 +28,28 @@ HOW_NAMES = {**STEP_NAMES, "search_yandex": "Яндекс Поиск", "search_g
              "no_visit": "Визит ещё не выгружен из Метрики", "no_id": "Нет номера посетителя Метрики"}
 
 
+def lead_sites(session, d1: date, d2: date) -> dict[int, str]:
+    """Сайт каждой заявки «Сайт» за d1…d2: hbmsk / vnukovo / "" — по ключу формы в панели, иначе по последнему визиту Метрики."""
+    from sqlalchemy import select
+
+    from ..models import Touch
+
+    paths = [p for p in build_paths(session, d1, d2) if p.lead.source_channel == C.SITE]
+    ids = [p.lead.id for p in paths]
+    site_of: dict[int, str] = {}
+    for i in range(0, len(ids), 500):
+        for t in session.scalars(select(Touch).where(Touch.lead_id.in_(ids[i:i + 500]), Touch.system == "zayavki")):
+            key = SITE_KEYS.get(str((t.extra or {}).get("panel_channel") or "").strip().lower())
+            if key:
+                site_of.setdefault(t.lead_id, key)
+    out = {}
+    for p in paths:
+        visits = [s for s in p.steps if s.kind == "visit"]
+        last = visits[-1] if visits else None
+        out[p.lead.id] = site_of.get(p.lead.id) or (DOMAINS.get((last.note or "").lower().removeprefix("www."), "") if last else "")
+    return out
+
+
 def site_breakdown(session, d1: date, d2: date) -> list[dict]:
     """Строки {site, site_name, how, how_name, leads, bookings} для заявок с источником «Сайт» за d1…d2."""
     booked = set(load_rules()["leads"]["booked_statuses"])
