@@ -13,6 +13,9 @@
 from __future__ import annotations
 
 import secrets
+import asyncio
+import hmac
+import hashlib
 import threading
 import time
 import uuid
@@ -42,7 +45,7 @@ from ..reports.telegram import Telegram
 from ..rules.actions import ActionApplier, ActionError
 
 STATIC = Path(__file__).parent / "static"
-security = HTTPBasic()
+security = HTTPBasic(auto_error=False)  # без логина — своя страница входа, а не окно браузера
 PLACEHOLDERS = {"", "change-me", "change-me-too", "change-me-secret"}
 
 
@@ -94,20 +97,161 @@ DIRECTOR = "director"
 DIRECTOR_PATHS = {"/", "/api/datasets", "/api/live"}
 
 
-def auth(request: Request, credentials: HTTPBasicCredentials = Depends(security)) -> str:
-    """Логин консоли — "admin" (всё можно) или DIRECTOR (только смотреть свою страницу)."""
+# ---- вход (Андрей 11.12.2026): своя страница входа и кука на год — приложение на экране iPhone
+# не помнит пароль из окна браузера и спрашивает его при каждом запуске
+COOKIE = "ph_auth"
+COOKIE_DAYS = 365
+
+
+def _role_key(role: str) -> bytes | None:
+    """Ключ подписи куки зависит от пароля роли: сменили пароль — все входы с этой ролью сброшены."""
+    s = get_settings()
+    pw = s.dashboard_password if role == "admin" else s.director_password if role == DIRECTOR else ""
+    if not secret_ok(pw):
+        return None
+    return hashlib.sha256(f"partyhub-login|{role}|{pw}".encode()).digest()
+
+
+def make_cookie(role: str) -> str:
+    exp = int(time.time()) + COOKIE_DAYS * 86400
+    sig = hmac.new(_role_key(role), f"{role}.{exp}".encode(), hashlib.sha256).hexdigest()
+    return f"{role}.{exp}.{sig}"
+
+
+def cookie_role(value: str | None) -> str | None:
+    try:
+        role, exp, sig = (value or "").split(".")
+        key = _role_key(role)
+        if not key or int(exp) < time.time():
+            return None
+        good = hmac.new(key, f"{role}.{exp}".encode(), hashlib.sha256).hexdigest()
+        return role if hmac.compare_digest(good, sig) else None
+    except ValueError:
+        return None
+
+
+def check_password(user: str, password: str) -> str | None:
+    """Роль по логину и паролю: "admin", DIRECTOR или None."""
+    s = get_settings()
+    u, pw = user.encode(), password.encode()
+    if secrets.compare_digest(u, s.dashboard_user.encode()) & secrets.compare_digest(pw, s.dashboard_password.encode()):
+        return "admin"
+    if secret_ok(s.director_password) and \
+            secrets.compare_digest(u, s.director_user.encode()) & secrets.compare_digest(pw, s.director_password.encode()):
+        return DIRECTOR
+    return None
+
+
+class LoginNeeded(Exception):
+    pass
+
+
+def auth(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)) -> str:
+    """Логин консоли — "admin" (всё можно) или DIRECTOR (только смотреть свою страницу).
+    Вход — кукой со страницы входа или, как раньше, логином и паролем в заголовке (скрипты, старые вкладки)."""
     s = get_settings()
     if not secret_ok(s.dashboard_password):
         raise HTTPException(503, "Задайте DASHBOARD_PASSWORD в .env (не короче 6 символов)")
-    user, pw = credentials.username.encode(), credentials.password.encode()
-    if secrets.compare_digest(user, s.dashboard_user.encode()) & secrets.compare_digest(pw, s.dashboard_password.encode()):
-        return credentials.username
-    if secret_ok(s.director_password) and \
-            secrets.compare_digest(user, s.director_user.encode()) & secrets.compare_digest(pw, s.director_password.encode()):
+    role = None
+    if credentials is not None:
+        role = check_password(credentials.username, credentials.password)
+        if role is None:
+            raise HTTPException(status_code=401, detail="Неверный логин или пароль", headers={"WWW-Authenticate": "Basic"})
+        if cookie_role(request.cookies.get(COOKIE)) != role:
+            request.state.ph_login = role  # вошли паролем — выдаём куку, дальше приложение помнит вход
+    else:
+        role = cookie_role(request.cookies.get(COOKIE))
+    if role is None:
+        if request.method == "GET" and request.url.path == "/":
+            raise LoginNeeded()
+        raise HTTPException(status_code=401, detail="Войдите заново: откройте страницу консоли")
+    if role == DIRECTOR:
         if request.method != "GET" or request.url.path not in DIRECTOR_PATHS:
             raise HTTPException(403, "Директору доступна только страница проекта")
         return DIRECTOR
-    raise HTTPException(status_code=401, detail="Неверный логин или пароль", headers={"WWW-Authenticate": "Basic"})
+    return s.dashboard_user
+
+
+def _set_login_cookie(response, request: Request, role: str) -> None:
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(COOKIE, make_cookie(role), max_age=COOKIE_DAYS * 86400, httponly=True, secure=secure, samesite="lax", path="/")
+
+
+@app.middleware("http")
+async def issue_login_cookie(request: Request, call_next):
+    response = await call_next(request)
+    role = getattr(request.state, "ph_login", None)
+    if role:
+        _set_login_cookie(response, request, role)
+    return response
+
+
+LOGIN_HTML = """<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Пульт"><meta name="theme-color" content="#f3f3ee">
+<title>Вход — Пульт маркетинга</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f3ee;
+font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111114;padding:20px}
+form{background:#fff;border-radius:24px;padding:28px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0 0 4px;font-size:24px}label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#6a6a72}
+input{font:inherit;padding:12px 14px;border:1px solid #e4e2da;border-radius:14px;background:#f7f6f1;color:#111114}
+button{font:inherit;font-weight:600;padding:13px;border:0;border-radius:999px;background:#5b4be8;color:#fff;margin-top:6px}
+.err{color:#b02a35;font-size:14px;margin:0}
+</style></head><body>
+<form method="post" action="/login">
+<h1>Пульт маркетинга</h1>
+__ERR__
+<label>Логин<input name="username" autocomplete="username" autocapitalize="none" required value="__USER__"></label>
+<label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+<input type="hidden" name="next" value="__NEXT__">
+<button type="submit">Войти</button>
+</form></body></html>"""
+
+
+def _safe_next(value: str | None) -> str:
+    v = value or "/"
+    return v if v.startswith("/") and not v.startswith("//") and "\\" not in v else "/"
+
+
+def login_page(next_url: str, error: str = "", user: str = "") -> HTMLResponse:
+    from html import escape
+
+    html = (LOGIN_HTML.replace("__ERR__", f'<p class="err">{escape(error)}</p>' if error else "")
+            .replace("__USER__", escape(user)).replace("__NEXT__", escape(_safe_next(next_url))))
+    return HTMLResponse(html, status_code=401 if error else 200, headers={"Cache-Control": "no-store"})
+
+
+@app.exception_handler(LoginNeeded)
+async def _login_needed(request: Request, _exc: LoginNeeded):
+    slug = request.scope.get("partyhub_project")
+    return login_page(f"/p/{slug}/" if slug else "/")
+
+
+@app.get("/login")
+def login_form(next: str = "/"):
+    return login_page(next)
+
+
+@app.post("/login")
+async def login_submit(request: Request):
+    form = await request.form()
+    user, pw, nxt = str(form.get("username") or "").strip(), str(form.get("password") or ""), _safe_next(str(form.get("next") or "/"))
+    role = await run_in_threadpool(check_password, user, pw) if secret_ok(get_settings().dashboard_password) else None
+    if role is None:
+        await asyncio.sleep(1)  # перебор паролей — медленнее
+        return login_page(nxt, "Неверный логин или пароль", user)
+    resp = RedirectResponse(nxt, status_code=303)
+    _set_login_cookie(resp, request, role)
+    return resp
+
+
+@app.get("/logout")
+def logout():
+    resp = RedirectResponse("/login", status_code=303)
+    resp.delete_cookie(COOKIE, path="/")
+    return resp
 
 
 def same_origin(request: Request) -> None:
