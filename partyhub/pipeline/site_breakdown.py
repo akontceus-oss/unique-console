@@ -64,7 +64,9 @@ def site_breakdown(session, d1: date, d2: date) -> list[dict]:
 
     # заявки — пришедшие в периоде, брони — сделанные в периоде (по дню брони, как на дашборде),
     # поэтому берём и заявки за 4 месяца до периода: их могли оплатить сейчас
+    # удалённые в панели (тесты, дубли) не считаем — как в «Качестве заявок» и в «Сводке» панели
     paths = [p for p in build_paths(session, d1 - timedelta(days=120), d2) if p.lead.source_channel == C.SITE
+             and (p.lead.status_raw or "").strip().lower() != "удалена"
              and (d1 <= p.lead.first_touch_at.date() <= d2 or (p.lead.status in booked and d1 <= bday(p.lead) <= d2))]
     if not paths:
         return []
