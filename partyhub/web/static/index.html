@@ -613,7 +613,7 @@ body { -webkit-font-smoothing: antialiased; }
     <div class="ph-card ph-block" id="card-bmonth">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bmonth-stat"></div>
-        <div class="ph-bday-titles"><h2>Брони по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
+        <div class="ph-bday-titles"><h2>Праздники по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
       </div>
       <div class="ph-bday-legend" id="bmonth-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
@@ -1597,7 +1597,7 @@ body { -webkit-font-smoothing: antialiased; }
 </div>
 <div class="ph-card" id="cx-history">
   <h2>История броней из таблицы «Брони»</h2>
-  <p class="ph-sub">Сколько броней продавали по дням до перехода на панель заявок — для тонких столбиков прошлых лет на «Бронях по дням». Файл CSV: дата и число броней в строке. Новый файл заменяет прежний.</p>
+  <p class="ph-sub">Сколько броней продавали по дням до перехода на панель заявок — для тонких столбиков прошлых лет на «Бронях по дням». Файл CSV: «дата;брони» или праздники YCLIENTS «праздник;продано;кол-во». Новый файл заменяет прежний.</p>
   <p class="ph-sub" id="hist-state"></p>
   <div class="cx-actions"><input type="file" id="hist-file" accept=".csv,text/csv,text/plain"><button type="button" class="ph-act" data-act="approve" id="hist-save">Загрузить</button><span class="cx-msg" id="hist-msg"></span></div>
 </div>
@@ -3770,49 +3770,47 @@ dash.calc('journal_counts', {
   }
 
 
-  // ---- Брони по месяцам (Андрей 11.12.2026): месяц к месяцу прошлых лет; текущий год — жирно
+  // ---- Праздники по месяцам (Андрей 11.12.2026): сколько праздников проходит в месяце — по дате праздника,
+  // вместе с уже записанными на будущие дни; рядом — тот же месяц прошлых лет
   const BMONTH_COLORS = ['#5b4be8', '#4f8ef7', '#8a8f98', '#b39ddb'];
   function dashBookingsByMonth() {
     const card = document.getElementById('card-bmonth');
-    const rows = rowsOf('bookings_by_month');
+    const rows = rowsOf('parties_by_month');
     if (!rows.length) { card.hidden = true; return; }
     card.hidden = false;
     const MS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
     const MIN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
-    const years = [...new Set(rows.map((r) => r.year))].sort();
-    const cur = years[years.length - 1];
-    const past = years.slice(0, -1);
+    const MGEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
     const curRow = rows.find((r) => r.current) || rows[rows.length - 1];
-    const prevSame = rows.filter((r) => r.month === curRow.month && r.year < cur).sort((a, b) => b.year - a.year)[0];
-    // крупно: этот месяц и сравнение с тем же месяцем прошлого года к этому же числу
+    const cur = curRow.year;
+    // «этот цикл»: текущий месяц и всё, что впереди, — жирно зелёным; прошлые годы — по цвету года
+    const isCycle = (r) => r.current || r.future;
+    const years = [...new Set(rows.filter((r) => !isCycle(r) && num(r.parties) > 0).map((r) => r.year))].sort();
+    const prev = rows.filter((r) => r.month === curRow.month && r.year < cur).sort((a, b) => b.year - a.year)[0];
+    const today = new Date((curRow.as_of || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
     const stat = document.getElementById('bmonth-stat');
-    stat.replaceChildren(el('div', 'ph-kpi-value', int(curRow.bookings)),
-      el('div', 'ph-bday-cap', plural(curRow.bookings, ['бронь', 'брони', 'броней']) + ' в ' + MIN[curRow.month - 1] + ' ' + cur));
-    if (prevSame) {
-      const base = prevSame.to_same_day != null ? num(prevSame.to_same_day) : num(prevSame.bookings);
-      const ch = base ? (num(curRow.bookings) - base) / base : null;
+    stat.replaceChildren(el('div', 'ph-kpi-value', int(curRow.parties)),
+      el('div', 'ph-bday-cap', plural(curRow.parties, ['праздник', 'праздника', 'праздников']) + ' в ' + MIN[curRow.month - 1] + ' ' + cur));
+    if (prev) {
+      const base = num(prev.sold_by_today);
+      const ch = base ? (num(curRow.parties) - base) / base : null;
       const p = el('div', 'ph-bday-rate ' + (ch == null || ch >= 0 ? 'is-good' : 'is-bad'));
-      p.append(el('b', '', ch == null ? '—' : (ch >= 0 ? '+' : '') + Math.round(ch * 100) + '%'), document.createTextNode(' к ' + prevSame.year));
-      p.title = `${MIN[curRow.month - 1][0].toUpperCase() + MIN[curRow.month - 1].slice(1)} ${prevSame.year}: ${int(base)} к этому же числу, за весь месяц — ${int(prevSame.bookings)}`;
+      p.append(el('b', '', ch == null ? '—' : (ch >= 0 ? '+' : '') + Math.round(ch * 100) + '%'), document.createTextNode(' к ' + prev.year));
+      p.title = `На ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} было записано ${int(base)}, всего прошло ${int(prev.parties)}`;
       stat.append(p);
     }
-    document.getElementById('bmonth-sub').textContent = 'Сколько броней продали за месяц. Рядом — тот же месяц прошлых лет'
-      + (prevSame && prevSame.to_same_day != null ? `; у текущего месяца сравнение — к этому же числу (${prevSame.year}: ${int(prevSame.to_same_day)} из ${int(prevSame.bookings)} за месяц).` : '.');
+    document.getElementById('bmonth-sub').textContent = 'Сколько праздников проходит в месяце — по дате праздника, вместе с уже записанными на оставшиеся дни.'
+      + (prev ? ` Сравнение текущего месяца — с тем, сколько было записано на ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} (${int(prev.sold_by_today)}, а всего прошло ${int(prev.parties)}).` : '');
     const yc = {};
-    past.forEach((y, i) => { yc[y] = BMONTH_COLORS[(past.length - 1 - i) % BMONTH_COLORS.length]; });
-    yc[cur] = '#2e9e5b';
+    years.forEach((y, i) => { yc[y] = BMONTH_COLORS[(years.length - 1 - i) % BMONTH_COLORS.length]; });
     const lg = document.getElementById('bmonth-legend');
     lg.replaceChildren();
     for (const y of years) { const a = el('span'); const i = el('i'); i.style.background = yc[y]; a.append(i, document.createTextNode(String(y))); lg.append(a); }
-    // месяцы по порядку от первого с данными до текущего; в группе — все годы этого месяца
-    const months = [];
-    const seen = new Set();
-    for (const r of rows.filter((x) => x.year === cur)) { months.push(r.month); seen.add(r.month); }
-    for (const r of rows) if (!seen.has(r.month)) { seen.add(r.month); months.unshift(r.month); }
-    months.sort((a, b) => a - b);
-    const val = {};
-    for (const r of rows) val[r.year + '-' + r.month] = num(r.bookings);
-    const maxV = Math.max(10, d3.max(rows, (r) => num(r.bookings)) || 0);
+    const ca = el('span'); const cI = el('i'); cI.style.background = '#2e9e5b'; ca.append(cI, document.createTextNode('с ' + MS[curRow.month - 1] + ' ' + cur + ' — уже записано')); lg.append(ca);
+    // по календарным месяцам с текущего: дек, янв, фев… — чтобы впереди были будущие месяцы
+    const order = []; for (let k = 0; k < 12; k++) order.push(((curRow.month - 1 + k) % 12) + 1);
+    const months = order.filter((m) => rows.some((r) => r.month === m && num(r.parties) > 0) || m === curRow.month);
+    const maxV = Math.max(10, d3.max(rows, (r) => num(r.parties)) || 0);
     const H = 230, top = 16, bottom = 26;
     const y = d3.scaleLinear().domain([0, maxV]).nice().range([H - bottom, top]);
     const ax = d3.select('#bmonth-axis').attr('width', 34).attr('height', H);
@@ -3821,30 +3819,29 @@ dash.calc('journal_counts', {
     const scroll = document.getElementById('bmonth-scroll');
     scroll.replaceChildren();
     const isPhone = scroll.clientWidth < 600;
-    const gW = Math.max(isPhone ? scroll.clientWidth / 4 : 56, scroll.clientWidth / months.length);
+    const gW = Math.max(isPhone ? scroll.clientWidth / 3.5 : 64, scroll.clientWidth / months.length);
     const W = gW * months.length;
     const svg = d3.select(scroll).append('svg').attr('width', W).attr('height', H);
     for (const t of y.ticks(5)) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(t)).attr('y2', y(t)).attr('class', 'ph-bday-grid');
-    let curX = null;
     months.forEach((m, i) => {
       const x0 = i * gW;
-      const ys = years.filter((yy) => val[yy + '-' + m] > 0 || (yy === cur && m === curRow.month));
-      const bw = Math.min(26, (gW - 12) / Math.max(1, ys.length) - 3);
-      let x = x0 + (gW - ys.length * (bw + 3) + 3) / 2;
-      const isCur = m === curRow.month;
-      if (isCur) { curX = x0 + gW / 2; svg.append('rect').attr('x', x0 + 2).attr('y', top - 10).attr('width', gW - 4).attr('height', H - top - 2).attr('rx', 10).attr('class', 'ph-bday-today'); }
-      for (const yy of ys) {
-        const v = val[yy + '-' + m];
+      const bars = rows.filter((r) => r.month === m && (num(r.parties) > 0 || isCycle(r))).sort((a, b) => a.year - b.year);
+      const bw = Math.min(26, (gW - 12) / Math.max(1, bars.length) - 3);
+      let x = x0 + (gW - bars.length * (bw + 3) + 3) / 2;
+      if (m === curRow.month) svg.append('rect').attr('x', x0 + 2).attr('y', top - 10).attr('width', gW - 4).attr('height', H - top - 2).attr('rx', 10).attr('class', 'ph-bday-today');
+      for (const r of bars) {
+        const v = num(r.parties);
         const h = Math.max(v > 0 ? 3 : 1, y(0) - y(v));
-        const r = svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', bw).attr('height', h).attr('rx', Math.min(6, bw / 2)).attr('fill', yc[yy]);
-        if (yy === cur && isCur) r.attr('opacity', 0.85);
-        r.append('title').text(`${MS[m - 1]} ${yy}: ${v} ${plural(v, ['бронь', 'брони', 'броней'])}`);
+        const col = isCycle(r) ? '#2e9e5b' : yc[r.year];
+        const rect = svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', bw).attr('height', h).attr('rx', Math.min(6, bw / 2)).attr('fill', col);
+        if (r.future) rect.attr('opacity', 0.55);
+        rect.append('title').text(`${MS[m - 1]} ${r.year}: ${v} ${plural(v, ['праздник', 'праздника', 'праздников'])}` + (r.future ? ' (уже записано)' : r.current ? ' (прошло и записано)' : ''));
         if (v > 0) svg.append('text').attr('x', x + bw / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bday-val').text(v);
         x += bw + 3;
       }
-      svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (isCur ? ' is-today' : '')).text(MS[m - 1]);
+      svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (m === curRow.month ? ' is-today' : '')).text(MS[m - 1]);
     });
-    if (curX != null) scroll.scrollLeft = Math.max(0, curX - scroll.clientWidth / 2);
+    scroll.scrollLeft = 0;
   }
 
   function dashSources() {

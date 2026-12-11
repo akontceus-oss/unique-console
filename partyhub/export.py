@@ -106,9 +106,10 @@ def _bookings_by_day_sets(session, d2) -> dict:
     from .pipeline.bookings_by_day import bookings_by_day
 
     res = bookings_by_day(session, d2)
-    from .pipeline.bookings_by_day import bookings_by_month
+    from .pipeline.bookings_by_day import bookings_by_month, parties_by_month
 
     return {"bookings_by_month": bookings_by_month(session, min(d2, date.today())),
+            "parties_by_month": parties_by_month(session, min(d2, date.today())),
             "bookings_by_day": res["rows"],
             "bookings_by_day_meta": [{"target": res["target"], "month": res["month"], "year": res["year"],
                                       "history_until": res["history_until"]}]}

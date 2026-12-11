@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import load_rules
-from ..models import BookingHistory, Lead
+from ..models import BookingHistory, Lead, PartyHistory
 
 
 def _per_day(session: Session, until: date) -> tuple[Counter, dict]:
@@ -69,3 +69,50 @@ def bookings_by_month(session: Session, today: date) -> list[dict]:
             out.append(row)
     first = min(by)
     return [r for r in out if (r["year"], r["month"]) >= first]
+
+
+def parties_by_month(session: Session, today: date) -> list[dict]:
+    """Праздники по месяцам — по дате праздника (Андрей 11.12.2026), включая записанные на будущие дни.
+
+    До последнего дня истории YCLIENTS (по дню продажи) — история, дальше — брони панели с датой праздника.
+    sold_by_today — сколько праздников этого месяца было записано к тому же числу (для сравнения с прошлым годом).
+    """
+    rows = session.execute(select(PartyHistory.party_date, PartyHistory.sold_date, PartyHistory.parties)).all()
+    cutoff = max((r[1] for r in rows), default=None)
+    pairs: list[tuple[date, date, int]] = [(p, s, n) for p, s, n in rows]
+    booked = set(load_rules()["leads"]["booked_statuses"])
+    for party, sold, first in session.execute(select(Lead.party_date, Lead.booked_at, Lead.first_touch_at)
+                                              .where(Lead.status.in_(booked), Lead.party_date.is_not(None))):
+        sold = sold or (first.date() if first else None)
+        if sold is None or (cutoff and sold <= cutoff):
+            continue  # до перехода на панель — праздник уже есть в истории YCLIENTS
+        pairs.append((party, sold, 1))
+    if not pairs:
+        return []
+    total: Counter = Counter()
+    for p, s, n in pairs:
+        if s <= today:
+            total[(p.year, p.month)] += n
+    last = max(total) if total else (today.year, today.month)
+    first = min(total) if total else (today.year, today.month)
+    out = []
+    y, m = first
+    while (y, m) <= max(last, (today.year, today.month)):
+        # к этому же числу: для месяца, который в этом цикле ещё идёт или впереди (с текущего месяца на год вперёд),
+        # прошлогодние строки режем по «сегодня минус k лет» — сколько было записано на тот момент
+        cycle_year = today.year if m >= today.month else today.year + 1
+        k = cycle_year - y
+        cut = today if k <= 0 else _shift_years(today, -k)
+        sold_by = sum(n for p, s_, n in pairs if (p.year, p.month) == (y, m) and s_ <= cut)
+        out.append({"year": y, "month": m, "parties": total.get((y, m), 0), "sold_by_today": sold_by,
+                    "current": (y, m) == (today.year, today.month), "future": (y, m) > (today.year, today.month),
+                    "as_of": today.isoformat()})
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+    return out
+
+
+def _shift_years(d: date, years: int) -> date:
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:  # 29 февраля
+        return d.replace(year=d.year + years, day=28)

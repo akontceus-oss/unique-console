@@ -39,3 +39,26 @@ def test_bookings_by_month(session):
     assert rows[(2026, 12)]["bookings"] == 1 and rows[(2026, 12)]["current"]
     assert rows[(2026, 11)]["bookings"] == 1 and rows[(2025, 11)]["bookings"] == 2
     assert min(rows) == (2025, 11) and (2027, 1) not in rows
+
+
+def test_parties_by_month(session):
+    """Андрей 11.12: праздники по месяцам — по дате праздника; история YCLIENTS до перехода на панель, дальше панель."""
+    from partyhub.models import PartyHistory
+    from partyhub.pipeline.bookings_by_day import parties_by_month
+
+    session.add_all([PartyHistory(party_date=date(2025, 12, 20), sold_date=date(2025, 12, 5), parties=2),   # к 11.12.2025 — да
+                     PartyHistory(party_date=date(2025, 12, 27), sold_date=date(2025, 12, 15), parties=3),  # к 11.12.2025 — нет
+                     PartyHistory(party_date=date(2026, 12, 19), sold_date=date(2026, 11, 2), parties=4),
+                     PartyHistory(party_date=date(2026, 11, 7), sold_date=date(2026, 11, 30), parties=1)])
+    mk = lambda party, booked: Lead(phone=None, status="prepaid", party_date=party, booked_at=booked,
+                                    first_touch_at=datetime(2026, 11, 1, 12), last_touch_at=datetime(2026, 11, 1, 12),
+                                    channel="form", source_label="Сайт", source_channel="Сайт")
+    session.add_all([mk(date(2026, 12, 20), date(2026, 12, 3)),    # продано в панели после истории — считаем
+                     mk(date(2026, 12, 19), date(2026, 11, 2)),    # перенесено из YCLIENTS — уже в истории
+                     mk(date(2027, 1, 10), date(2026, 12, 9))])
+    session.commit()
+    rows = {(r["year"], r["month"]): r for r in parties_by_month(session, date(2026, 12, 11))}
+    assert rows[(2026, 12)]["parties"] == 5 and rows[(2026, 12)]["current"]
+    assert rows[(2025, 12)]["parties"] == 5 and rows[(2025, 12)]["sold_by_today"] == 2
+    assert rows[(2027, 1)]["parties"] == 1 and rows[(2027, 1)]["future"]
+    assert rows[(2026, 11)]["parties"] == 1
