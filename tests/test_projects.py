@@ -374,3 +374,19 @@ def test_director_sees_only_project_page(client, monkeypatch):
     monkeypatch.delenv("DIRECTOR_PASSWORD")
     get_settings.cache_clear()
     assert client.get("/p/crazy-drift/", auth=D).status_code == 401  # пароль не задан — входа нет
+
+
+def test_bookings_history_upload(client):
+    """Андрей 11.12: история броней по дням из Google-таблицы «Брони» — файлом, заменяет прежнюю, идёт в «Брони по дням»."""
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    up = lambda text: client.post("/p/crazy-drift/api/project/bookings-history", auth=AUTH, headers={"X-Requested-With": "partyhub"},
+                                  files={"file": ("h.csv", text.encode(), "text/csv")})
+    assert up("дата,брони\nвчера,3\n").status_code == 422
+    r = up("дата;брони\n2025-12-03;4\n04.12.2025;2\n2025-12-03;1\n2024-12-31;5\n")
+    assert r.status_code == 200, r.text
+    assert r.json()["days"] == 3 and r.json()["bookings"] == 12 and r.json()["from"] == "2024-12-31"
+    d = client.get("/p/crazy-drift/api/datasets?days=7&end=2026-12-10", auth=AUTH).json()
+    by = {(x["year"], x["day"]): x["bookings"] for x in d["bookings_by_day"]}
+    assert by[(2025, 3)] == 5 and by[(2025, 4)] == 2 and by[(2024, 31)] == 5
+    assert d["bookings_by_day_meta"][0]["history_until"] == "2025-12-04"
+    assert up("2025-12-05,1\n").json()["days"] == 1  # новый файл заменяет прежний

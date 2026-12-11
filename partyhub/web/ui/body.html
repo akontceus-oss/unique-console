@@ -2711,7 +2711,7 @@ dash.calc('journal_counts', {
     stat.append(rp);
     document.getElementById('bday-sub').textContent = `Сколько броней продали в каждый день. Черта — цель ${int(target)} в день.`
       + (shown.length ? ` Цель выполнена в ${atTarget} из ${shown.length} ${plural(shown.length, ['дня', 'дней', 'дней'])}.` : '')
-      + (past.length ? ' Тонкие столбики — тот же день прошлых лет.' : ' Прошлых лет за этот месяц в данных нет — появятся после выгрузки YCLIENTS за прошлые годы.');
+      + (past.length ? ' Тонкие столбики — тот же день прошлых лет.' : ' Прошлых лет за этот месяц в данных нет — загрузите историю из таблицы «Брони» во вкладке «Подключения».');
     const yc = {};
     past.forEach((y, i) => { yc[y] = BDAY_YEAR_COLORS[(past.length - 1 - i) % BDAY_YEAR_COLORS.length]; });
     const lg = document.getElementById('bday-legend');

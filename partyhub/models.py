@@ -508,3 +508,17 @@ class WeatherDay(Base):
     pressure: Mapped[float | None] = mapped_column(Float, nullable=True)  # гПа, на уровне моря
     sunshine_h: Mapped[float | None] = mapped_column(Float, nullable=True)  # часов солнца
     forecast: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class BookingHistory(Base):
+    """Брони по дням из старой Google-таблицы «Брони» (Андрей 11.12.2026): до перехода на панель заявок.
+
+    Только число броней за день, без клиентов. Загружается файлом во вкладке «Подключения»;
+    на «Бронях по дням» дни до последней даты истории берутся отсюда.
+    """
+
+    __tablename__ = "booking_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    date: Mapped[date] = mapped_column(Date, unique=True, index=True)
+    bookings: Mapped[int] = mapped_column(Integer, default=0)
