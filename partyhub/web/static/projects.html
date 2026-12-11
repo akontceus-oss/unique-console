@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Проекты · Пульт маркетинга</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Юник">
+<script src="/static/install.js" defer></script>
 <style>
 :root {
   color-scheme: light dark;
@@ -61,6 +66,7 @@ button:disabled { opacity: .5; }
         <option value="archived">архив</option>
       </select>
     </label>
+    <button type="button" class="ph-install" data-install hidden><img src="/static/icons/icon-192.png" alt="">На экран «Домой»</button>
   </div>
   <p class="sub" id="sub">Выберите проект. У каждого проекта свои подключения, своя база и свой дашборд.</p>
   <div class="grid" id="list"><p class="empty">Загружаю проекты…</p></div>

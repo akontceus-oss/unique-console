@@ -8,7 +8,12 @@
 <meta name="apple-mobile-web-app-title" content="Пульт">
 <meta name="theme-color" content="#f3f3ee">
 <title>Пульт маркетинга</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Юник">
+<script src="/static/install.js" defer></script>
 <style>
 :root {
   /* Тема «цветные карточки» (01.12.2026), общая с панелью заявок: тёплый фон, белые карточки, Onest */
@@ -562,6 +567,7 @@ body { -webkit-font-smoothing: antialiased; }
         <div class="ph-range-pop" id="period-pop" role="dialog" aria-label="Выбор периода" hidden></div>
       </div>
     </div>
+    <p style="margin: 12px 0 0"><button type="button" class="ph-install" data-install hidden><img src="/static/icons/icon-192.png" alt="">На экран «Домой»</button></p>
   </header>
 
   <nav class="ph-tabs" role="tablist" aria-label="Разделы">
