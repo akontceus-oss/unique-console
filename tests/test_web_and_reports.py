@@ -28,10 +28,40 @@ def demo(fixed_now):
 
 
 def test_dashboard_requires_login(client):
-    assert client.get("/").status_code == 401
+    r = client.get("/")
+    assert r.status_code == 200 and 'action="/login"' in r.text and 'name="password"' in r.text  # страница входа
+    assert client.get("/api/datasets").status_code == 401
     r = client.get("/", auth=AUTH)
-    assert r.status_code == 200 and "Пульт маркетинга" in r.text
+    assert r.status_code == 200 and "Пульт маркетинга" in r.text and "ph_auth" in r.headers.get("set-cookie", "")
     assert client.get("/api/datasets", auth=("admin", "wrong")).status_code == 401
+
+
+def test_login_cookie_keeps_app_signed_in(client, monkeypatch):
+    """Андрей 11.12: приложение на экране iPhone не должно спрашивать пароль при каждом запуске — вход кукой на год."""
+    from partyhub.config import get_settings
+
+    bad = client.post("/login", data={"username": AUTH[0], "password": "wrong", "next": "/"}, follow_redirects=False)
+    assert bad.status_code == 401 and "Неверный логин или пароль" in bad.text and "ph_auth" not in bad.headers.get("set-cookie", "")
+    r = client.post("/login", data={"username": AUTH[0], "password": AUTH[1], "next": "//evil.example"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    sc = r.headers["set-cookie"]
+    assert "ph_auth=" in sc and "HttpOnly" in sc and "Max-Age=31536000" in sc
+    assert client.get("/api/datasets?days=7").status_code == 200  # кука вместо пароля
+    forged = client.cookies.get("ph_auth")[:-2] + "00"
+    client.cookies.clear()
+    client.cookies.set("ph_auth", forged)
+    assert client.get("/api/datasets?days=7").status_code == 401  # подделка
+    client.cookies.clear()
+    client.post("/login", data={"username": AUTH[0], "password": AUTH[1]})
+    monkeypatch.setenv("DASHBOARD_PASSWORD", "new-pass-123")
+    get_settings.cache_clear()
+    assert client.get("/api/datasets?days=7").status_code == 401  # сменили пароль — вход сброшен
+    monkeypatch.setenv("DASHBOARD_PASSWORD", AUTH[1])
+    get_settings.cache_clear()
+    client.post("/login", data={"username": AUTH[0], "password": AUTH[1]})
+    assert client.get("/api/datasets?days=7").status_code == 200
+    client.get("/logout")
+    assert client.get("/api/datasets?days=7").status_code == 401
 
 
 def test_datasets_have_every_dashboard_source(client, demo):
