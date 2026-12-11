@@ -3872,20 +3872,18 @@ dash.calc('journal_counts', {
       rows = rowsOf('source_tiles');
     }
     for (const r of rows.filter((x) => x.key !== 'search')) box.append(srcTile(r, today));
-    // Андрей 11.12: сайт без рекламы по каждому сайту — те же числа, что в «Качестве заявок»;
-    // снизу — заходы из поиска на сайт и сколько из этих заявок пришли из поиска по Метрике
+    // Андрей 11.12: сайт без рекламы по каждому сайту. Считаем как остальные плитки и кольцо «Откуда заявки»:
+    // заявки — пришедшие в периоде, брони — сделанные в периоде (по дню брони, в том числе из заявок прошлых месяцев)
     if (!today) {
-      const lq = rowsOf('lead_quality');
       for (const site of ['hbmsk', 'vnukovo']) {
         const vis = siteGroups('search').find((x) => x.site === site);
         const br = rowsOf('site_breakdown').filter((x) => x.site === site);
-        const nm = (vis || br[0] || {}).site_name || ({ hbmsk: 'happy-birthday-msk.ru', vnukovo: 'vnukovo-crazydrift.ru' })[site];
-        const q = lq.find((x) => x.source === 'Сайт · ' + nm);
-        if (!q && !vis) continue;
+        if (!br.length && !vis) continue;
+        const nm = (vis || br[0]).site_name;
         const fromSearch = br.filter((x) => String(x.how).startsWith('search')).reduce((a, x) => a + num(x.leads), 0);
-        const t = srcTile({ name: 'Сайт ' + SITE_SHORT[site], full: nm, leads: q ? q.leads : 0, bookings: q ? q.bookings : 0,
-          visits: vis ? vis.visits : null,
-          hint: 'Все заявки с сайта без рекламы и брони из них — как в «Качестве заявок»; снизу — заходы из поиска на сайт. «Из поиска» — заявки, у которых Метрика нашла заход из Яндекса или Google перед заявкой' }, today);
+        const t = srcTile({ name: 'Сайт ' + SITE_SHORT[site], full: nm, leads: br.reduce((a, x) => a + num(x.leads), 0),
+          bookings: br.reduce((a, x) => a + num(x.bookings), 0), visits: vis ? vis.visits : null,
+          hint: 'Заявки с сайта без рекламы, пришедшие в периоде, и брони, сделанные в периоде (как в остальных плитках и в «Откуда заявки»). «Из поиска» — заявки, у которых Метрика нашла заход из Яндекса или Google перед заявкой' }, today);
         const sv = vis ? num(vis.visits) : null;
         t.querySelector('.ph-src-foot').textContent = (sv != null ? `из поиска ${int(sv)} ${plural(sv, ['заход', 'захода', 'заходов'])} и ` : 'из поиска ')
           + `${int(fromSearch)} ${plural(fromSearch, ['заявка', 'заявки', 'заявок'])}`;
