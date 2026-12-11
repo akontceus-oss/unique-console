@@ -43,6 +43,7 @@
     <label class="cx-field"><span>Цена брони из Директа, ₽</span><input id="tg-cpb" inputmode="numeric" autocomplete="off"></label>
     <label class="cx-field"><span>Конверсия из целевых заявок, %</span><input id="tg-conv" inputmode="decimal" autocomplete="off"></label>
     <label class="cx-field"><span>Средний чек праздника, ₽</span><input id="tg-check" inputmode="numeric" autocomplete="off"></label>
+    <label class="cx-field"><span>Броней в день (черта на «Бронях по дням»)</span><input id="tg-day" inputmode="numeric" autocomplete="off"></label>
   </div>
   <div class="cx-actions"><button type="button" class="ph-act" data-act="approve" id="tg-save">Сохранить цели</button><span class="cx-msg" id="tg-msg"></span></div>
 </div>
@@ -361,7 +362,7 @@
   }
 
   // ---- цели проекта: своё значение в поле, общая цель — подсказкой
-  const TG = [['tg-cpl', 'target_cpl', 1], ['tg-cpb', 'target_cpb', 1], ['tg-conv', 'target_conversion', 100], ['tg-check', 'average_check', 1]];
+  const TG = [['tg-cpl', 'target_cpl', 1], ['tg-cpb', 'target_cpb', 1], ['tg-conv', 'target_conversion', 100], ['tg-check', 'average_check', 1], ['tg-day', 'daily_bookings_target', 1]];
   const fmtN = (v) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
   function fillTargets(p) {
     const own = (p.rules && p.rules.economics) || {};

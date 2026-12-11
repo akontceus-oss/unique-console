@@ -197,12 +197,12 @@ def api_project(request: Request, user: str = Depends(auth)) -> dict:
     base = str(request.base_url).rstrip("/")
     hook = f"{base}/p/{view['slug']}/api/webhooks"
     view["webhooks"] = {"form": f"{hook}/form?token={view['webhook_token']}", "tilda": f"{hook}/tilda?token={view['webhook_token']}"}
-    view["economics"] = load_rules()["economics"]  # действующие цели: проекта или общие из config/rules.yaml
+    view["economics"] = {"daily_bookings_target": 4, **load_rules()["economics"]}  # действующие цели: проекта или общие из config/rules.yaml
     return view
 
 
 TARGET_KEYS = {"target_cpl": (1, 10_000_000), "target_cpb": (1, 10_000_000), "average_check": (1, 100_000_000),
-               "target_conversion": (0.01, 1)}
+               "target_conversion": (0.01, 1), "daily_bookings_target": (1, 100)}
 
 
 @app.post("/api/project/targets")

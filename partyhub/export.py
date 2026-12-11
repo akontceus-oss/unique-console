@@ -102,6 +102,14 @@ def _site_breakdown(session: Session, d1: date, d2: date) -> list[dict]:
     return site_breakdown(session, d1, d2)
 
 
+def _bookings_by_day_sets(session, d2) -> dict:
+    from .pipeline.bookings_by_day import bookings_by_day
+
+    res = bookings_by_day(session, d2)
+    return {"bookings_by_day": res["rows"],
+            "bookings_by_day_meta": [{"target": res["target"], "month": res["month"], "year": res["year"]}]}
+
+
 def _lead_quality(session: Session, d1: date, d2: date) -> list[dict]:
     """Качество заявок по площадкам: целевые, не целевые по причинам, брони и конверсия из целевых."""
     from .pipeline.lead_quality import lead_quality
@@ -198,6 +206,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         **_business_weather_sets(session, d2, sm, sq),
         "site_breakdown": _site_breakdown(session, d1, d2),
         "lead_quality": _lead_quality(session, d1, d2),
+        **_bookings_by_day_sets(session, d2),
         "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),
