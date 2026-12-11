@@ -386,7 +386,7 @@ def test_bookings_history_upload(client):
     assert r.status_code == 200, r.text
     assert r.json()["days"] == 3 and r.json()["bookings"] == 12 and r.json()["from"] == "2024-12-31"
     d = client.get("/p/crazy-drift/api/datasets?days=7&end=2026-12-10", auth=AUTH).json()
-    by = {(x["year"], x["day"]): x["bookings"] for x in d["bookings_by_day"]}
-    assert by[(2025, 3)] == 5 and by[(2025, 4)] == 2 and by[(2024, 31)] == 5
+    by = {(x["year"], x["month"]): x["bookings"] for x in d["bookings_by_month"]}
+    assert by[(2025, 12)] == 7 and by[(2024, 12)] == 5
     assert d["bookings_by_day_meta"][0]["history_until"] == "2025-12-04"
     assert up("2025-12-05,1\n").json()["days"] == 1  # новый файл заменяет прежний

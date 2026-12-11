@@ -610,6 +610,14 @@ body { -webkit-font-smoothing: antialiased; }
     </div>
 
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
+    <div class="ph-card ph-block" id="card-bmonth">
+      <div class="ph-bday-head">
+        <div class="ph-bday-stat" id="bmonth-stat"></div>
+        <div class="ph-bday-titles"><h2>Брони по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
+      </div>
+      <div class="ph-bday-legend" id="bmonth-legend"></div>
+      <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
+    </div>
     <div class="ph-card ph-block" id="card-bday">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bday-stat"></div>
@@ -3698,14 +3706,14 @@ dash.calc('journal_counts', {
     stat.append(rp);
     document.getElementById('bday-sub').textContent = `Сколько броней продали в каждый день. Черта — цель ${int(target)} в день.`
       + (shown.length ? ` Цель выполнена в ${atTarget} из ${shown.length} ${plural(shown.length, ['дня', 'дней', 'дней'])}.` : '')
-      + (past.length ? ' Тонкие столбики — тот же день прошлых лет.' : ' Прошлых лет за этот месяц в данных нет — загрузите историю из таблицы «Брони» во вкладке «Подключения».');
+      ;
     const yc = {};
     past.forEach((y, i) => { yc[y] = BDAY_YEAR_COLORS[(past.length - 1 - i) % BDAY_YEAR_COLORS.length]; });
     const lg = document.getElementById('bday-legend');
     lg.replaceChildren();
     for (const y of past) { const a = el('span'); const i = el('i'); i.style.background = yc[y]; a.append(i, document.createTextNode(String(y))); lg.append(a); }
     const a = el('span', 'ph-bday-cur'); const ci = el('i'); ci.style.background = 'linear-gradient(#8fc93a, #2e9e5b 40%, #f0b73c 70%, #d63c3c)';
-    a.append(ci, document.createTextNode(cur + ' — цвет по цели'));
+    a.append(ci, document.createTextNode('цвет по цели: мало — красный, цель — зелёный'));
     lg.append(a);
     const line = el('span'); const li = el('i', 'ph-bday-line'); line.append(li, document.createTextNode(`цель ${int(target)} в день`)); lg.append(line);
 
@@ -3759,6 +3767,84 @@ dash.calc('journal_counts', {
     // сегодня — по центру видимой недели
     if (todayX != null) scroll.scrollLeft = Math.max(0, todayX - scroll.clientWidth / 2);
     else if (shown.length) scroll.scrollLeft = W;
+  }
+
+
+  // ---- Брони по месяцам (Андрей 11.12.2026): месяц к месяцу прошлых лет; текущий год — жирно
+  const BMONTH_COLORS = ['#5b4be8', '#4f8ef7', '#8a8f98', '#b39ddb'];
+  function dashBookingsByMonth() {
+    const card = document.getElementById('card-bmonth');
+    const rows = rowsOf('bookings_by_month');
+    if (!rows.length) { card.hidden = true; return; }
+    card.hidden = false;
+    const MS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+    const MIN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+    const years = [...new Set(rows.map((r) => r.year))].sort();
+    const cur = years[years.length - 1];
+    const past = years.slice(0, -1);
+    const curRow = rows.find((r) => r.current) || rows[rows.length - 1];
+    const prevSame = rows.filter((r) => r.month === curRow.month && r.year < cur).sort((a, b) => b.year - a.year)[0];
+    // крупно: этот месяц и сравнение с тем же месяцем прошлого года к этому же числу
+    const stat = document.getElementById('bmonth-stat');
+    stat.replaceChildren(el('div', 'ph-kpi-value', int(curRow.bookings)),
+      el('div', 'ph-bday-cap', plural(curRow.bookings, ['бронь', 'брони', 'броней']) + ' в ' + MIN[curRow.month - 1] + ' ' + cur));
+    if (prevSame) {
+      const base = prevSame.to_same_day != null ? num(prevSame.to_same_day) : num(prevSame.bookings);
+      const ch = base ? (num(curRow.bookings) - base) / base : null;
+      const p = el('div', 'ph-bday-rate ' + (ch == null || ch >= 0 ? 'is-good' : 'is-bad'));
+      p.append(el('b', '', ch == null ? '—' : (ch >= 0 ? '+' : '') + Math.round(ch * 100) + '%'), document.createTextNode(' к ' + prevSame.year));
+      p.title = `${MIN[curRow.month - 1][0].toUpperCase() + MIN[curRow.month - 1].slice(1)} ${prevSame.year}: ${int(base)} к этому же числу, за весь месяц — ${int(prevSame.bookings)}`;
+      stat.append(p);
+    }
+    document.getElementById('bmonth-sub').textContent = 'Сколько броней продали за месяц. Рядом — тот же месяц прошлых лет'
+      + (prevSame && prevSame.to_same_day != null ? `; у текущего месяца сравнение — к этому же числу (${prevSame.year}: ${int(prevSame.to_same_day)} из ${int(prevSame.bookings)} за месяц).` : '.');
+    const yc = {};
+    past.forEach((y, i) => { yc[y] = BMONTH_COLORS[(past.length - 1 - i) % BMONTH_COLORS.length]; });
+    yc[cur] = '#2e9e5b';
+    const lg = document.getElementById('bmonth-legend');
+    lg.replaceChildren();
+    for (const y of years) { const a = el('span'); const i = el('i'); i.style.background = yc[y]; a.append(i, document.createTextNode(String(y))); lg.append(a); }
+    // месяцы по порядку от первого с данными до текущего; в группе — все годы этого месяца
+    const months = [];
+    const seen = new Set();
+    for (const r of rows.filter((x) => x.year === cur)) { months.push(r.month); seen.add(r.month); }
+    for (const r of rows) if (!seen.has(r.month)) { seen.add(r.month); months.unshift(r.month); }
+    months.sort((a, b) => a - b);
+    const val = {};
+    for (const r of rows) val[r.year + '-' + r.month] = num(r.bookings);
+    const maxV = Math.max(10, d3.max(rows, (r) => num(r.bookings)) || 0);
+    const H = 230, top = 16, bottom = 26;
+    const y = d3.scaleLinear().domain([0, maxV]).nice().range([H - bottom, top]);
+    const ax = d3.select('#bmonth-axis').attr('width', 34).attr('height', H);
+    ax.selectAll('*').remove();
+    for (const t of y.ticks(5)) ax.append('text').attr('x', 28).attr('y', y(t) + 4).attr('text-anchor', 'end').attr('class', 'ph-bday-tick').text(t);
+    const scroll = document.getElementById('bmonth-scroll');
+    scroll.replaceChildren();
+    const isPhone = scroll.clientWidth < 600;
+    const gW = Math.max(isPhone ? scroll.clientWidth / 4 : 56, scroll.clientWidth / months.length);
+    const W = gW * months.length;
+    const svg = d3.select(scroll).append('svg').attr('width', W).attr('height', H);
+    for (const t of y.ticks(5)) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(t)).attr('y2', y(t)).attr('class', 'ph-bday-grid');
+    let curX = null;
+    months.forEach((m, i) => {
+      const x0 = i * gW;
+      const ys = years.filter((yy) => val[yy + '-' + m] > 0 || (yy === cur && m === curRow.month));
+      const bw = Math.min(26, (gW - 12) / Math.max(1, ys.length) - 3);
+      let x = x0 + (gW - ys.length * (bw + 3) + 3) / 2;
+      const isCur = m === curRow.month;
+      if (isCur) { curX = x0 + gW / 2; svg.append('rect').attr('x', x0 + 2).attr('y', top - 10).attr('width', gW - 4).attr('height', H - top - 2).attr('rx', 10).attr('class', 'ph-bday-today'); }
+      for (const yy of ys) {
+        const v = val[yy + '-' + m];
+        const h = Math.max(v > 0 ? 3 : 1, y(0) - y(v));
+        const r = svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', bw).attr('height', h).attr('rx', Math.min(6, bw / 2)).attr('fill', yc[yy]);
+        if (yy === cur && isCur) r.attr('opacity', 0.85);
+        r.append('title').text(`${MS[m - 1]} ${yy}: ${v} ${plural(v, ['бронь', 'брони', 'броней'])}`);
+        if (v > 0) svg.append('text').attr('x', x + bw / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bday-val').text(v);
+        x += bw + 3;
+      }
+      svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (isCur ? ' is-today' : '')).text(MS[m - 1]);
+    });
+    if (curX != null) scroll.scrollLeft = Math.max(0, curX - scroll.clientWidth / 2);
   }
 
   function dashSources() {
@@ -3917,6 +4003,7 @@ dash.calc('journal_counts', {
       kp.append(dashTile(K[m], label, sg.length ? siteRows(sg, true) : m === 'cpb' ? cpbNote : qNote));
     }
     dashBookingsByDay();
+    dashBookingsByMonth();
     dashSources();
     dashDonut();
     dashQuality();
