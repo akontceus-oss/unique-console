@@ -390,3 +390,15 @@ def test_bookings_history_upload(client):
     assert by[(2025, 12)] == 7 and by[(2024, 12)] == 5
     assert d["bookings_by_day_meta"][0]["history_until"] == "2025-12-04"
     assert up("2025-12-05,1\n").json()["days"] == 1  # новый файл заменяет прежний
+
+
+def test_party_history_upload(client):
+    """Андрей 11.12: праздники YCLIENTS — «праздник;продано;кол-во»; брони по дням считаются из дня продажи."""
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    r = client.post("/p/crazy-drift/api/project/bookings-history", auth=AUTH, headers={"X-Requested-With": "partyhub"},
+                    files={"file": ("p.csv", "праздник;продано;кол-во\n2025-12-20;2025-12-05;2\n2025-12-27;2025-12-05;1\n2026-01-10;2025-12-15;3\n".encode(), "text/csv")})
+    assert r.status_code == 200, r.text
+    assert r.json()["parties"] == 6 and r.json()["bookings"] == 6 and r.json()["days"] == 2
+    d = client.get("/p/crazy-drift/api/datasets?days=7&end=2026-12-10", auth=AUTH).json()
+    pm = {(x["year"], x["month"]): x for x in d["parties_by_month"]}
+    assert pm[(2025, 12)]["parties"] == 3 and pm[(2026, 1)]["parties"] == 3

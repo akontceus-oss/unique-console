@@ -522,3 +522,18 @@ class BookingHistory(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     date: Mapped[date] = mapped_column(Date, unique=True, index=True)
     bookings: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PartyHistory(Base):
+    """Праздники из YCLIENTS до перехода на панель (Андрей 11.12.2026): дата праздника × день продажи → сколько.
+
+    Без клиентов. Нужна для «Праздников по месяцам»: сколько праздников прошло (или записано) в месяце
+    и сколько из них было записано к этому же числу — для честного сравнения с прошлым годом.
+    """
+
+    __tablename__ = "party_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    party_date: Mapped[date] = mapped_column(Date, index=True)
+    sold_date: Mapped[date] = mapped_column(Date, index=True)
+    parties: Mapped[int] = mapped_column(Integer, default=0)
