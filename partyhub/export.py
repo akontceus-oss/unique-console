@@ -107,7 +107,8 @@ def _bookings_by_day_sets(session, d2) -> dict:
 
     res = bookings_by_day(session, d2)
     return {"bookings_by_day": res["rows"],
-            "bookings_by_day_meta": [{"target": res["target"], "month": res["month"], "year": res["year"]}]}
+            "bookings_by_day_meta": [{"target": res["target"], "month": res["month"], "year": res["year"],
+                                      "history_until": res["history_until"]}]}
 
 
 def _lead_quality(session: Session, d1: date, d2: date) -> list[dict]:

@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import load_rules
-from ..models import Lead
+from ..models import BookingHistory, Lead
 
 
 def bookings_by_day(session: Session, month_of: date) -> dict:
@@ -23,6 +23,15 @@ def bookings_by_day(session: Session, month_of: date) -> dict:
         d = booked_at or (first.date() if first else None)
         if d and d.month == month_of.month and d.year <= month_of.year:
             per[d] += 1
+    # история из Google-таблицы «Брони»: до её последнего дня числа берём оттуда (в панели этих лет нет)
+    hist = dict(session.execute(select(BookingHistory.date, BookingHistory.bookings)).all())
+    if hist:
+        h1, h2 = min(hist), max(hist)
+        for d in [d for d in per if h1 <= d <= h2]:
+            del per[d]
+        for d, n in hist.items():
+            if d.month == month_of.month and d.year <= month_of.year and n:
+                per[d] = n
     years = sorted({d.year for d in per} | {month_of.year})
     rows = []
     for y in years:
@@ -32,4 +41,5 @@ def bookings_by_day(session: Session, month_of: date) -> dict:
             rows.append({"year": y, "day": day, "date": d.isoformat(), "bookings": per.get(d, 0),
                          "current": y == month_of.year})
     target = float((load_rules().get("economics") or {}).get("daily_bookings_target") or 4)
-    return {"rows": rows, "target": target, "month": month_of.month, "year": month_of.year}
+    return {"rows": rows, "target": target, "month": month_of.month, "year": month_of.year,
+            "history_until": max(hist).isoformat() if hist else None}

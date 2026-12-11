@@ -397,6 +397,61 @@ def api_project_collect(block: str, user: str = Depends(auth), _: None = Depends
     return {"results": res, "days": days}
 
 
+def _history_summary(session) -> dict:
+    from ..models import BookingHistory
+    from sqlalchemy import func
+
+    n, total, d1, d2 = session.execute(select(func.count(), func.sum(BookingHistory.bookings), func.min(BookingHistory.date),
+                                              func.max(BookingHistory.date))).one()
+    return {"days": n or 0, "bookings": int(total or 0), "from": d1.isoformat() if d1 else None, "to": d2.isoformat() if d2 else None}
+
+
+@app.get("/api/project/bookings-history")
+def api_bookings_history(user: str = Depends(auth)) -> dict:
+    _need_project()
+    with session_scope() as s:
+        return _history_summary(s)
+
+
+@app.post("/api/project/bookings-history")
+async def api_bookings_history_upload(file: UploadFile = File(...), user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    """История броней по дням из Google-таблицы «Брони»: файл CSV «дата;брони» (дата ГГГГ-ММ-ДД или ДД.ММ.ГГГГ).
+    Заменяет прежнюю историю целиком."""
+    from ..models import BookingHistory
+    from sqlalchemy import delete
+
+    _need_project()
+    raw = (await file.read(2_000_001))
+    if len(raw) > 2_000_000:
+        raise HTTPException(413, "Файл больше 2 МБ")
+    text = raw.decode("utf-8-sig", errors="replace")
+    rows: dict[date, int] = {}
+    for i, line in enumerate(text.splitlines(), 1):
+        parts = [p.strip() for p in line.replace(";", ",").replace("\t", ",").split(",")]
+        if len(parts) < 2 or not parts[0] or not any(ch.isdigit() for ch in parts[0]):
+            continue
+        d = parse_dt(parts[0])
+        try:
+            n = int(float(parts[1].replace(" ", "")))
+        except ValueError:
+            n = None
+        if d is None or n is None or n < 0 or n > 1000:
+            raise HTTPException(422, f"Строка {i}: «{line[:60]}» — нужна дата и число броней")
+        rows[d.date()] = rows.get(d.date(), 0) + n
+    if not rows:
+        raise HTTPException(422, "В файле нет строк «дата, брони»")
+
+    def save():
+        with session_scope() as s:
+            s.execute(delete(BookingHistory))
+            s.add_all(BookingHistory(date=d, bookings=n) for d, n in sorted(rows.items()))
+            s.flush()
+            return _history_summary(s)
+
+    res = await run_in_threadpool(save)
+    return {"ok": True, **res}
+
+
 @app.post("/api/project/yclients/import")
 async def api_yclients_import(file: UploadFile = File(...), user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
     """Кнопка «Загрузить выгрузку» на карточке YCLIENTS: файл Excel/CSV из раздела «Записи»."""

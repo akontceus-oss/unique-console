@@ -47,6 +47,12 @@
   </div>
   <div class="cx-actions"><button type="button" class="ph-act" data-act="approve" id="tg-save">Сохранить цели</button><span class="cx-msg" id="tg-msg"></span></div>
 </div>
+<div class="ph-card" id="cx-history">
+  <h2>История броней из таблицы «Брони»</h2>
+  <p class="ph-sub">Сколько броней продавали по дням до перехода на панель заявок — для тонких столбиков прошлых лет на «Бронях по дням». Файл CSV: дата и число броней в строке. Новый файл заменяет прежний.</p>
+  <p class="ph-sub" id="hist-state"></p>
+  <div class="cx-actions"><input type="file" id="hist-file" accept=".csv,text/csv,text/plain"><button type="button" class="ph-act" data-act="approve" id="hist-save">Загрузить</button><span class="cx-msg" id="hist-msg"></span></div>
+</div>
 <div class="cx-grid" id="cx-blocks"></div>
 <script>
 (function () {
@@ -389,6 +395,26 @@
       load();
     } catch (e) { say(msg, 'Не сохранилось: ' + e.message, 'bad'); }
   });
+  // ---- история броней из Google-таблицы «Брони»
+  const histState = (h) => h.days ? `Загружено: ${h.bookings} броней за ${h.days} дн., с ${h.from.split('-').reverse().join('.')} по ${h.to.split('-').reverse().join('.')}.` : 'Истории пока нет.';
+  async function loadHistory() {
+    if (document.documentElement.dataset.role === 'director') return;
+    try { $('hist-state').textContent = histState(await api('api/project/bookings-history')); } catch (e) { $('hist-state').textContent = ''; }
+  }
+  $('hist-save').addEventListener('click', async () => {
+    const msg = $('hist-msg');
+    const f = $('hist-file').files[0];
+    if (!f) { say(msg, 'Выберите файл', 'bad'); return; }
+    const fd = new FormData(); fd.append('file', f);
+    say(msg, 'Загружаю…');
+    try {
+      const h = await api('api/project/bookings-history', { method: 'POST', headers: { 'X-Requested-With': 'partyhub' }, body: fd });
+      say(msg, 'Готово. ' + histState(h), 'good');
+      $('hist-state').textContent = histState(h);
+      if (window.dash && window.dash.refresh) window.dash.refresh();
+    } catch (e) { say(msg, 'Не загрузилось: ' + e.message, 'bad'); }
+  });
+  loadHistory();
   load();
 })();
 </script>
