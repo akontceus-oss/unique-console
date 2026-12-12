@@ -2596,7 +2596,7 @@ async function renderTeam() {
         ${pm(`${pt.sold} (${pkSum(pt.packages)})`)}
         <div class="t-pk4">${Object.entries(t.packages || {}).map(([k, n]) => `<div><b>${n}</b><span>${k}</span></div>`).join("")}</div>
       </div>
-      ${kpi(`Праздников ${monIn}`, t.party, `<small>оплаченные брони с датой ${team.mode === "month" ? monIn : "праздника в эти дни"}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${pm(pt.party)}`)}
+      ${kpi(`Праздников | пакетов ${monIn}`, `${t.party} <em class="t-sep">|</em> ${t.party_packages ?? t.party}`, `<small>оплаченные брони с датой ${team.mode === "month" ? monIn : "праздника в эти дни"}${t.hold ? ` · ещё ${t.hold} без предоплаты` : ""}</small>${pm(`${pt.party} | ${pt.party_packages ?? pt.party}`)}`)}
     </div>
     <h3 class="t-sec">Заявки, поступившие ${monIn}</h3>
     <div class="t-kpis">

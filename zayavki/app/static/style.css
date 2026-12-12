@@ -1969,3 +1969,4 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 @media (max-width: 760px) {
   .t-kpis.t-book { grid-template-columns: minmax(0, 1fr) !important; }
 }
+.t-kpi b em.t-sep { font-style: normal; color: #8e8e93; font-weight: 300; margin: 0 2px; }
