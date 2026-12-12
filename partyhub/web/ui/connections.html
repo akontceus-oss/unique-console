@@ -352,7 +352,7 @@
   async function load() {
     let p;
     try { p = await api('api/project'); } catch (e) { say($('cx-status'), 'Не удалось загрузить подключения: ' + e.message, 'bad'); return; }
-    document.title = p.name + ' · Пульт маркетинга';
+    document.title = p.name + ' · Unique console';
     const title = document.querySelector('.ph-title');
     if (title && !title.dataset.project) {
       title.dataset.project = '1';

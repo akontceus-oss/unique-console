@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Пульт">
+<meta name="apple-mobile-web-app-title" content="Unique">
 <meta name="theme-color" content="#f3f3ee">
-<title>Пульт маркетинга</title>
+<title>Unique console</title>
 <link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
@@ -496,7 +496,7 @@ body { -webkit-font-smoothing: antialiased; }
 [data-role=director] #biz-weeks, [data-role=director] .ph-biz > .ph-card:nth-child(2) > div:first-child,
 [data-role=director] .ph-gauge-scale, [data-role=director] .ph-gauge small,
 [data-role=director] #src-sub, [data-role=director] #donut-sub, [data-role=director] .ph-src-live { display: none !important; }
-[data-role=director] .ph-title::after { content: " · для директора"; color: #8a8a92; font-weight: 400; }
+[data-role=director] .ph-title::after { content: "Executive summary"; display: block; margin-top: 2px; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #8a8a92; }
 [data-role=director] .ph-biz { grid-template-columns: 1fr; gap: 0; }
 [data-role=director] .ph-biz-main { border-radius: 24px 24px 0 0 !important; padding-bottom: 8px; gap: 8px; }
 [data-role=director] .ph-biz > .ph-card:nth-child(2) { border-radius: 0 0 24px 24px; background: #fff6ec; padding-top: 8px; }
@@ -558,7 +558,7 @@ body { -webkit-font-smoothing: antialiased; }
 
 <div class="ph">
   <header class="ph-head" id="top">
-    <h1 class="ph-title">Пульт маркетинга</h1>
+    <h1 class="ph-title">Unique console</h1>
     <p class="ph-takeaway" id="takeaway">За последние <b data-source="kpi" data-field="value" data-where="metric=period_days" class="dash-skeleton">—</b> <span data-plural="period_days" data-forms="день|дня|дней"></span> Директ дал <b data-source="kpi" data-field="value" data-where="metric=leads_direct" class="dash-skeleton">—</b> <span data-plural="leads_direct" data-forms="заявку|заявки|заявок"></span> и <b data-source="kpi" data-field="value" data-where="metric=bookings_direct" class="dash-skeleton">—</b> <span data-plural="bookings_direct" data-forms="бронь|брони|броней"></span>. Бронь обошлась в <b data-source="kpi" data-field="value" data-where="metric=cpb" class="dash-skeleton">—</b> — <span id="cpb-verdict"></span> <span data-source="kpi" data-field="value" data-where="metric=target_cpb" class="dash-skeleton">—</span>.</p>
     <p class="ph-note" id="ph-note">Демо-данные: вымышленный детский центр в Ереване, период <span data-source="kpi" data-field="label" data-where="metric=period_days" class="dash-skeleton">—</span>. Все цифры сгенерированы платформой; живые появятся после подключения кабинета клиента.</p>
     <div class="ph-period" id="seg-period" hidden>
@@ -1907,7 +1907,7 @@ body { -webkit-font-smoothing: antialiased; }
   async function load() {
     let p;
     try { p = await api('api/project'); } catch (e) { say($('cx-status'), 'Не удалось загрузить подключения: ' + e.message, 'bad'); return; }
-    document.title = p.name + ' · Пульт маркетинга';
+    document.title = p.name + ' · Unique console';
     const title = document.querySelector('.ph-title');
     if (title && !title.dataset.project) {
       title.dataset.project = '1';
@@ -3163,9 +3163,12 @@ dash.calc('journal_counts', {
       card.append(foot);
       return card;
     }
-    foot.append(pill(trend(k.change, k.good), true));
-    if (isNum(num(k.previous))) foot.append(document.createTextNode('было ' + dashFmt(k.metric, k.previous)));
-    card.append(foot);
+    // без прошлого периода (данные собираются с 1 декабря) — ни стрелки, ни «было»
+    if (isNum(num(k.previous))) {
+      foot.append(pill(trend(k.change, k.good), true));
+      foot.append(document.createTextNode('было ' + dashFmt(k.metric, k.previous)));
+      card.append(foot);
+    }
     return card;
   }
 
