@@ -241,6 +241,8 @@ class CrmRecord(Base):
     utm_campaign: Mapped[str] = mapped_column(String(255), default="")
     utm_content: Mapped[str] = mapped_column(String(500), default="")
     booked_at: Mapped[date | None] = mapped_column(Date, nullable=True)  # день брони: предоплата в панели, запись YCLIENTS
+    # день праздника в журнале записи панели (дата, время и комната выбраны) — так праздники считает панель
+    slot_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
 
 
 class Lead(Base):

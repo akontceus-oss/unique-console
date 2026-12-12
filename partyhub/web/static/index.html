@@ -520,6 +520,10 @@ body { -webkit-font-smoothing: antialiased; }
   [data-role=director] .ph-site-row { font-size: 11px; grid-template-columns: 1fr auto; }
   [data-role=director] .ph-site-row .ph-trend { display: none; }
 }
+/* ---- SEO: два графика в одном блоке ---- */
+.ph-seo-grid { gap: 16px 32px; margin-top: 8px; }
+.ph-seo-part h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.ph-seo-part .ph-sub { margin-top: 0; }
 /* ---- Брони по дням ---- */
 .ph-bday-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 6px; }
 .ph-bday-stat { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; }
@@ -706,16 +710,19 @@ body { -webkit-font-smoothing: antialiased; }
       <div class="ph-movers" id="dash-movers"></div>
     </div>
 
-    <div class="ph-grid" id="dash-seo-charts">
-      <div class="ph-card">
-        <h2>Видимость по проверкам</h2>
-        <p class="ph-sub">Какую долю возможных переходов из поиска собирает сайт: 100% — все запросы на первом месте. Учитывает частотность запросов.</p>
-        <div class="ph-chart" id="ch-dash-seo"></div>
-      </div>
-      <div class="ph-card">
-        <h2>Запросов в топ-10 по проверкам</h2>
-        <p class="ph-sub">Сколько запросов на первой странице выдачи, где их и видят клиенты</p>
-        <div class="ph-chart" id="ch-dash-seo-top"></div>
+    <div class="ph-card ph-block" id="card-seo-charts">
+      <h2>SEO</h2>
+      <div class="ph-grid ph-seo-grid" id="dash-seo-charts">
+        <div class="ph-seo-part">
+          <h3>Видимость по проверкам</h3>
+          <p class="ph-sub">Какую долю возможных переходов из поиска собирает сайт: 100% — все запросы на первом месте. Учитывает частотность запросов.</p>
+          <div class="ph-chart" id="ch-dash-seo"></div>
+        </div>
+        <div class="ph-seo-part">
+          <h3>Запросов в топ-10 по проверкам</h3>
+          <p class="ph-sub">Сколько запросов на первой странице выдачи, где их и видят клиенты</p>
+          <div class="ph-chart" id="ch-dash-seo-top"></div>
+        </div>
       </div>
     </div>
 
@@ -3447,7 +3454,7 @@ dash.calc('journal_counts', {
     na: '<circle cx="16" cy="16" r="3" fill="#C9C7BF"/>',
   };
   const svgIcon = (inner, size, vb) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('viewBox', vb); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
-  const GAUGE_FMT = { bookings_ahead: int, parties_month: int, leads_month: int, leads_week: int, conversion: pct, seo: (v) => (num(v) > 0 ? '+' : '') + int(v), cpl: money, cpb: money };
+  const GAUGE_FMT = { bookings_ahead: int, parties_month: int, leads_month: int, conversion: pct, seo: (v) => (num(v) > 0 ? '+' : '') + int(v), cpl: money, cpb: money };
   const lc = (t) => t.replace('Директ', '\u0000').toLowerCase().replace('\u0000', 'Директ');  // «цена брони Директ»
   const gaugeColor = (sc) => (sc >= 60 ? '#2E9E6A' : sc >= 40 ? '#E9A23B' : '#D9464F');
   function dashBiz() {
@@ -3735,7 +3742,7 @@ dash.calc('journal_counts', {
     const svg = d3.select(scroll).append('svg').attr('width', W).attr('height', H);
     for (let t = 0; t <= maxV; t += maxV > 12 ? 2 : 1) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(t)).attr('y2', y(t)).attr('class', 'ph-bday-grid');
     const thin = Math.min(5, Math.max(3, dayW * 0.1));
-    const thick = Math.min(18, dayW * 0.38);
+    const thick = Math.min(36, dayW * 0.69);  // Андрей 12.12: промежуток между днями вдвое меньше
     const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
     let todayX = null;
     curRows.forEach((r, i) => {
@@ -3807,8 +3814,8 @@ dash.calc('journal_counts', {
     lg.replaceChildren();
     for (const y of years) { const a = el('span'); const i = el('i'); i.style.background = yc[y]; a.append(i, document.createTextNode(String(y))); lg.append(a); }
     const ca = el('span'); const cI = el('i'); cI.style.background = '#2e9e5b'; ca.append(cI, document.createTextNode('с ' + MS[curRow.month - 1] + ' ' + cur + ' — уже записано')); lg.append(ca);
-    // по календарным месяцам с текущего: дек, янв, фев… — чтобы впереди были будущие месяцы
-    const order = []; for (let k = 0; k < 12; k++) order.push(((curRow.month - 1 + k) % 12) + 1);
+    // Андрей 12.12: с января по декабрь
+    const order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     const months = order.filter((m) => rows.some((r) => r.month === m && num(r.parties) > 0) || m === curRow.month);
     const maxV = Math.max(10, d3.max(rows, (r) => num(r.parties)) || 0);
     const H = 230, top = 16, bottom = 26;
@@ -3841,7 +3848,8 @@ dash.calc('journal_counts', {
       }
       svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (m === curRow.month ? ' is-today' : '')).text(MS[m - 1]);
     });
-    scroll.scrollLeft = 0;
+    const curI = months.indexOf(curRow.month);
+    scroll.scrollLeft = curI >= 0 ? Math.max(0, (curI + 0.5) * gW - scroll.clientWidth / 2) : 0;
   }
 
   function dashSources() {

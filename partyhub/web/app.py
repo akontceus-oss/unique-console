@@ -502,7 +502,7 @@ async def api_topvisor_schedule_set(request: Request, user: str = Depends(auth),
 # блок «Подключений» → сборщики (jobs.COLLECTORS) и за сколько дней собирать по кнопке
 COLLECT_BY_BLOCK = {"direct": (["direct"], 7), "metrika": (["metrika", "metrika_logs"], 30), "topvisor": (["topvisor"], 30),
                     "callibri": (["callibri"], 30), "bitrix": (["bitrix24", "bitrix_chat"], 30),
-                    "yclients": (["yclients", "yclients_file"], 60), "zayavki": (["zayavki"], 60)}
+                    "yclients": (["yclients", "yclients_file"], 60), "zayavki": (["zayavki"], 400)}  # 400: даты праздников в журнале меняются и у старых заявок
 
 
 @app.get("/api/project/collect")

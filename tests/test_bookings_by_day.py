@@ -62,3 +62,26 @@ def test_parties_by_month(session):
     assert rows[(2025, 12)]["parties"] == 5 and rows[(2025, 12)]["sold_by_today"] == 2
     assert rows[(2027, 1)]["parties"] == 1 and rows[(2027, 1)]["future"]
     assert rows[(2026, 11)]["parties"] == 1
+
+
+def test_parties_follow_panel_journal(session):
+    """Андрей 12.12: праздники в консоли = журнал панели (дата, время, комната), без отказов и удалённых."""
+    from partyhub.models import CrmRecord, PartyHistory
+    from partyhub.pipeline.bookings_by_day import parties_by_month
+    from partyhub.pipeline.business_weather import _booked_count
+
+    rec = lambda ext, slot, raw, booked=None: CrmRecord(entity="panel", external_id=ext, phone="79000000000", status_raw=raw,
+                                                        status="prepaid", created_at=datetime(2026, 11, 20, 12), slot_date=slot, booked_at=booked)
+    session.add_all([rec("1", date(2026, 12, 5), "бронь оплачена", date(2026, 11, 25)),
+                     rec("2", date(2026, 12, 6), "бронь оплачена", date(2026, 12, 3)),
+                     rec("3", date(2026, 12, 7), "отказ"),
+                     rec("4", None, "бронь оплачена"),                       # дата праздника без слота — не в журнале
+                     PartyHistory(party_date=date(2026, 12, 9), sold_date=date(2026, 11, 2), parties=5),  # перекрыто журналом
+                     PartyHistory(party_date=date(2026, 11, 9), sold_date=date(2026, 11, 2), parties=3)])
+    session.add(Lead(phone=None, status="prepaid", party_date=date(2026, 12, 10), booked_at=date(2026, 12, 1),
+                     first_touch_at=datetime(2026, 11, 1, 12), last_touch_at=datetime(2026, 11, 1, 12),
+                     channel="form", source_label="Сайт", source_channel="Сайт"))  # не из журнала — не считаем
+    session.commit()
+    rows = {(r["year"], r["month"]): r for r in parties_by_month(session, date(2026, 12, 4))}
+    assert rows[(2026, 12)]["parties"] == 2 and rows[(2026, 12)]["sold_by_today"] == 2 and rows[(2026, 11)]["parties"] == 3
+    assert _booked_count(session, date(2026, 12, 1), date(2026, 12, 31)) == 2

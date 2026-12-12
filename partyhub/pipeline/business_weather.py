@@ -36,9 +36,20 @@ def _score(ratio: float | None) -> int | None:
 
 
 def _booked_count(session: Session, d1: date, d2: date) -> int:
+    """Праздники с d1 по d2. С начала журнала записи панели — как в журнале (Андрей 12.12.2026), раньше — по заявкам."""
+    from .bookings_by_day import panel_slots
+
     booked = list(load_rules()["leads"]["booked_statuses"])
-    return int(session.scalar(select(func.count()).select_from(Lead)
-                              .where(Lead.status.in_(booked), Lead.party_date.between(d1, d2))) or 0)
+    slots = panel_slots(session)
+    panel_from = min((p for p, _ in slots), default=None)
+    n = 0
+    if panel_from is None or d1 < panel_from:
+        end = d2 if panel_from is None else min(d2, panel_from - timedelta(days=1))
+        n += int(session.scalar(select(func.count()).select_from(Lead)
+                                .where(Lead.status.in_(booked), Lead.party_date.between(d1, end))) or 0)
+    if panel_from is not None and d2 >= panel_from:
+        n += sum(1 for p, _ in slots if max(d1, panel_from) <= p <= d2)
+    return n
 
 
 def _leads_count(session: Session, d1: date, d2: date) -> int:
@@ -151,12 +162,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
         _score(parties / exp_m) if exp_m else None)
     # 2. заявки за текущий месяц (Андрей 11.12.2026) — по вчерашний день против тех же дней трёх прошлых месяцев
     add("leads_month", *_month_gauge(session, today))
-    # 3. заявки за неделю
-    week = _leads_count(session, today - timedelta(days=7), today - timedelta(days=1))
-    month = _leads_count(session, today - timedelta(days=35), today - timedelta(days=8))
-    norm = month / 4
-    add("leads_week", "Заявки за неделю", week, f"обычная неделя — {norm:.0f}".replace(".", ","),
-        _score(week / norm) if norm else None)
+    # «Заявки за неделю» убрана (Андрей 12.12.2026: бесполезная)
     # 3. конверсия — как в «Сводке» панели
     target_conv = float(econ.get("target_conversion") or 0.3)
     qual, qual_booked = qualified_conversion(session, *(period or (today - timedelta(days=30), today - timedelta(days=1))))
