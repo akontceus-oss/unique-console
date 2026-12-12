@@ -78,15 +78,22 @@ def parties_by_month(session: Session, today: date) -> list[dict]:
     sold_by_today — сколько праздников этого месяца было записано к тому же числу (для сравнения с прошлым годом).
     """
     rows = session.execute(select(PartyHistory.party_date, PartyHistory.sold_date, PartyHistory.parties)).all()
-    cutoff = max((r[1] for r in rows), default=None)
-    pairs: list[tuple[date, date, int]] = [(p, s, n) for p, s, n in rows]
-    booked = set(load_rules()["leads"]["booked_statuses"])
-    for party, sold, first in session.execute(select(Lead.party_date, Lead.booked_at, Lead.first_touch_at)
-                                              .where(Lead.status.in_(booked), Lead.party_date.is_not(None))):
-        sold = sold or (first.date() if first else None)
-        if sold is None or (cutoff and sold <= cutoff):
-            continue  # до перехода на панель — праздник уже есть в истории YCLIENTS
-        pairs.append((party, sold, 1))
+    slots = panel_slots(session)
+    if slots:
+        # с месяца, где начинается журнал панели, — только журнал (как в панели), раньше — история YCLIENTS
+        panel_from = min(p for p, _ in slots).replace(day=1)
+        pairs: list[tuple[date, date, int]] = [(p, s, n) for p, s, n in rows if p < panel_from]
+        pairs += [(p, s, 1) for p, s in slots]
+    else:
+        cutoff = max((r[1] for r in rows), default=None)
+        pairs = [(p, s, n) for p, s, n in rows]
+        booked = set(load_rules()["leads"]["booked_statuses"])
+        for party, sold, first in session.execute(select(Lead.party_date, Lead.booked_at, Lead.first_touch_at)
+                                                  .where(Lead.status.in_(booked), Lead.party_date.is_not(None))):
+            sold = sold or (first.date() if first else None)
+            if sold is None or (cutoff and sold <= cutoff):
+                continue  # до перехода на панель — праздник уже есть в истории YCLIENTS
+            pairs.append((party, sold, 1))
     if not pairs:
         return []
     total: Counter = Counter()
@@ -116,3 +123,22 @@ def _shift_years(d: date, years: int) -> date:
         return d.replace(year=d.year + years)
     except ValueError:  # 29 февраля
         return d.replace(year=d.year + years, day=28)
+
+
+# статусы, с которыми журнал записи панели не показывает бронь (zayavki/app/booking.py)
+SLOT_EXCLUDED = {"отказ", "далеко", "нецелевой лид", "просто покататься", "другое", "удалена"}
+
+
+def panel_slots(session: Session) -> list[tuple[date, date]]:
+    """Праздники в журнале записи панели (Андрей 12.12.2026: консоль должна совпадать с панелью):
+    (день праздника, день продажи) для заявок с датой, временем и комнатой брони."""
+    from ..models import CrmRecord
+
+    out = []
+    for slot, booked, created, raw in session.execute(
+            select(CrmRecord.slot_date, CrmRecord.booked_at, CrmRecord.created_at, CrmRecord.status_raw)
+            .where(CrmRecord.entity == "panel", CrmRecord.slot_date.is_not(None))):
+        if (raw or "").strip().lower() in SLOT_EXCLUDED:
+            continue
+        out.append((slot, booked or created.date()))
+    return out

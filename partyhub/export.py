@@ -59,6 +59,16 @@ def dashboard_kpi(session: Session, d1: date, d2: date, sm: dict, tr: dict, sour
         add("visits_search", "Из всех поисковиков", *visits("search_yandex", "search_google", "search_other"))
         add("visits_instagram", "Из Instagram", *visits("instagram"))
     t, pt = sm["totals"], sm["previous_totals"]
+    # Андрей 12.12.2026: заявки, брони и Директ собираются полностью только с 1 декабря 2026 — с более ранним
+    # периодом не сравниваем (в январе будет сравнение с декабрём). Заходы Метрики сравниваем как раньше.
+    from .config import load_rules
+
+    compare_from = date.fromisoformat(str((load_rules().get("dashboard") or {}).get("compare_from") or "2026-12-01"))
+    if p2 - timedelta(days=days - 1) < compare_from:
+        _add = add
+
+        def add(metric, label, value, previous, good="up"):  # noqa: F811
+            _add(metric, label, value, None, good)
     add("leads_all", "Заявки", t["leads_all"], pt["leads_all"])
     # целевые заявки — как в «Сводке» панели (Андрей 11.12.2026): число, доля от всех заявок, прошлый период
     from .pipeline.business_weather import qualified_conversion
@@ -66,7 +76,7 @@ def dashboard_kpi(session: Session, d1: date, d2: date, sm: dict, tr: dict, sour
     q_prev = qualified_conversion(session, p2 - timedelta(days=days - 1), p2)[0]
     add("leads_qualified", "Целевые заявки", q_cur, q_prev)
     out[-1]["share"] = round(q_cur / t["leads_all"], 4) if t["leads_all"] else None
-    out[-1]["previous_share"] = round(q_prev / pt["leads_all"], 4) if pt["leads_all"] else None
+    out[-1]["previous_share"] = (round(q_prev / pt["leads_all"], 4) if pt["leads_all"] else None) if out[-1]["previous"] is not None else None
     add("bookings_all", "Брони", t["bookings_all"], pt["bookings_all"])
     add("cost", "Расход на Директ", t["cost"], pt["cost"], good="none")
     add("cpb", "Цена брони из Директа", t["cpb"], pt["cpb"], good="down")

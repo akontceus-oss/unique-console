@@ -32,7 +32,7 @@ def test_dashboard_requires_login(client):
     assert r.status_code == 200 and 'action="/login"' in r.text and 'name="password"' in r.text  # страница входа
     assert client.get("/api/datasets").status_code == 401
     r = client.get("/", auth=AUTH)
-    assert r.status_code == 200 and "Пульт маркетинга" in r.text and "ph_auth" in r.headers.get("set-cookie", "")
+    assert r.status_code == 200 and "Unique console" in r.text and "ph_auth" in r.headers.get("set-cookie", "")
     assert client.get("/api/datasets", auth=("admin", "wrong")).status_code == 401
 
 

@@ -402,3 +402,13 @@ def test_party_history_upload(client):
     d = client.get("/p/crazy-drift/api/datasets?days=7&end=2026-12-10", auth=AUTH).json()
     pm = {(x["year"], x["month"]): x for x in d["parties_by_month"]}
     assert pm[(2025, 12)]["parties"] == 3 and pm[(2026, 1)]["parties"] == 3
+
+
+def test_kpi_no_compare_before_december(client):
+    """Андрей 12.12: заявки, брони и Директ сравниваем только с периодами с 1 декабря 2026; заходы — как раньше."""
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    k = {r["metric"]: r for r in client.get("/p/crazy-drift/api/datasets?days=11&end=2026-12-11", auth=AUTH).json()["dash_kpi"]}
+    for m in ("leads_all", "leads_qualified", "bookings_all", "cost", "cpb"):
+        assert k[m]["previous"] is None and k[m]["change"] is None, m
+    k = {r["metric"]: r for r in client.get("/p/crazy-drift/api/datasets?days=7&end=2026-12-20", auth=AUTH).json()["dash_kpi"]}
+    assert k["leads_all"]["previous"] is not None

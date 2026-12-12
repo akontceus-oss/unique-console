@@ -60,7 +60,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Пульт маркетинга", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app = FastAPI(title="Unique console", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 
 class ProjectPrefix:
@@ -189,8 +189,8 @@ async def issue_login_cookie(request: Request, call_next):
 LOGIN_HTML = """<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Пульт"><meta name="theme-color" content="#f3f3ee">
-<title>Вход — Пульт маркетинга</title><link rel="icon" href="data:,">
+<meta name="apple-mobile-web-app-title" content="Unique"><meta name="theme-color" content="#f3f3ee">
+<title>Вход — Unique console</title><link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f3ee;
 font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111114;padding:20px}
@@ -201,7 +201,7 @@ button{font:inherit;font-weight:600;padding:13px;border:0;border-radius:999px;ba
 .err{color:#b02a35;font-size:14px;margin:0}
 </style></head><body>
 <form method="post" action="/login">
-<h1>Пульт маркетинга</h1>
+<h1>Unique console</h1>
 __ERR__
 <label>Логин<input name="username" autocomplete="username" autocapitalize="none" required value="__USER__"></label>
 <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
@@ -502,7 +502,7 @@ async def api_topvisor_schedule_set(request: Request, user: str = Depends(auth),
 # блок «Подключений» → сборщики (jobs.COLLECTORS) и за сколько дней собирать по кнопке
 COLLECT_BY_BLOCK = {"direct": (["direct"], 7), "metrika": (["metrika", "metrika_logs"], 30), "topvisor": (["topvisor"], 30),
                     "callibri": (["callibri"], 30), "bitrix": (["bitrix24", "bitrix_chat"], 30),
-                    "yclients": (["yclients", "yclients_file"], 60), "zayavki": (["zayavki"], 60)}
+                    "yclients": (["yclients", "yclients_file"], 60), "zayavki": (["zayavki"], 400)}  # 400: даты праздников в журнале меняются и у старых заявок
 
 
 @app.get("/api/project/collect")

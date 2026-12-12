@@ -94,6 +94,7 @@ def parse_leads(items: list[dict], date_from: date, date_to: date) -> tuple[list
         if phone:  # без телефона запись CRM не к чему привязать: осталась бы отдельной заявкой-дублем
             party = parse_dt(item.get("booking_date") or item.get("holiday_date") or "")
             paid = parse_dt(item.get("prepaid_at") or "")
+            slot = parse_dt(item.get("booking_date") or "") if item.get("booking_time") and item.get("booking_room") else None
             records.append(CrmRecord(
                 entity="panel", external_id=ext, phone=phone, title=item.get("name") or None,
                 status_raw=str(item.get("status") or "")[:64], status=panel_status(item),
@@ -103,6 +104,7 @@ def parse_leads(items: list[dict], date_from: date, date_to: date) -> tuple[list
                 lost_reason=(item.get("refusal_reason") or None),
                 utm_source=utm.get("source") or "", utm_campaign=utm.get("campaign") or "", utm_content=utm.get("content") or "",
                 booked_at=paid.date() if paid else None,
+                slot_date=slot.date() if slot else None,
             ))
     return touches, records
 
