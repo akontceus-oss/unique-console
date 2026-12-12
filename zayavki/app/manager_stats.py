@@ -140,7 +140,8 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
             for m in managers if m.active or m.id in active_ids]
     if None in active_ids:
         rows.append({"id": None, "name": "без менеджера", "color": "#86868b", "active": True, **row(None)})
-    total = {**block(leads), **money(sold), "packages": pkg_counts(sold), "party": len(party), "hold": len(hold)}
+    total = {**block(leads), **money(sold), "packages": pkg_counts(sold), "party": len(party),
+             "party_packages": sum(max(1, sum(pkg_counts([l]).values())) for l in party), "hold": len(hold)}
     # источники и причины отказа — по заявкам, поступившим в месяце (бывшая вкладка «Сводка»)
     src: dict[str, list[Lead]] = {}
     for l in leads:
@@ -167,10 +168,21 @@ def prev_month(d: date) -> date:
 
 
 def pkg_counts(leads: list[Lead]) -> dict[str, int]:
-    """Сколько каких пакетов в бронях: «Медиум + Премиум» — по одному каждого, «Мини ×2» — два Мини."""
+    """Сколько каких пакетов в бронях. Пакет каждой комнаты (booking_room_packages) — главный источник: бронь
+    на Монако и Барселону по «Медиуму» — 2 Медиума (12.12.2026: раньше считалась как один). Нет пакетов по
+    комнатам — по полю «Пакет»: «Медиум + Премиум» — по одному каждого, «Мини ×2» — два Мини."""
+    import json
     from .models import PACKAGES
     out = {p: 0 for p in reversed(PACKAGES)}            # Премиум, Медиум, Стандарт, Мини
     for l in leads:
+        try:
+            per_room = [v for v in json.loads(l.booking_room_packages or "{}").values() if v in out]
+        except (ValueError, AttributeError):
+            per_room = []
+        if per_room:
+            for v in per_room:
+                out[v] += 1
+            continue
         for part in (l.package or "").split(" + "):
             name, _, n = part.partition("×")
             name = name.strip()

@@ -1928,3 +1928,17 @@ def test_show_list_zoom(env):
     c.patch(f"/api/leads/{lid}", json={"booking_show": "Усатая вечеринка"})
     l = c.patch(f"/api/leads/{lid}", json={"name": "Ольга"}).json()["lead"]
     assert l["booking_show"] == "Усатая вечеринка"
+
+
+def test_packages_by_room(env):
+    """Бронь на две комнаты с одним пакетом в поле «Пакет» — 2 пакета (по пакетам комнат); «праздников | пакетов»."""
+    from app import clock
+    c = login(env)
+    clock.freeze(datetime(2026, 12, 2, 12, 0))
+    lid = c.post("/api/leads", json={"phone": "+79260001212"}).json()["lead"]["id"]
+    r = c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "package": "Медиум",
+                                           "booking_date": "2026-12-23", "booking_time": "12:00", "booking_room": "Монако + Барселона",
+                                           "booking_room_packages": '{"Монако": "Медиум", "Барселона": "Медиум"}'})
+    assert r.status_code == 200, r.text
+    t = c.get("/api/manager-stats?month=2026-12").json()["cur"]["total"]
+    assert t["packages"]["Медиум"] == 2 and t["party"] == 1 and t["party_packages"] == 2
