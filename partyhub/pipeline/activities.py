@@ -47,7 +47,7 @@ def window(a: MarketingActivity) -> tuple[date, date]:
 
 def _series(session: Session, d1: date, d2: date) -> dict[str, dict[date, int]]:
     from .channels import traffic_tile
-    from .metrics import _maps_by_day, _traffic_by_day
+    from .metrics import _maps_by_day, _traffic_by_day, traffic_group
 
     out: dict[str, dict[date, int]] = {k: {} for k, _ in WATCH}
     for k in CHANNEL_TILE.values():
@@ -60,7 +60,11 @@ def _series(session: Session, d1: date, d2: date) -> dict[str, dict[date, int]]:
                    TrafficStat.utm_source, TrafficStat.visits).where(TrafficStat.date.between(d1, d2))).all():
         for k in CHANNEL_TILE.values():
             out["visits_" + k].setdefault(d, 0)  # день с данными Метрики — ноль, а не «нет данных»
-        key = traffic_tile(src, eng, net, det, utm)
+        # соцсеть — по полю «соцсеть» Метрики (есть за все дни), а не только по детальному источнику (с 04.12.2026),
+        # иначе «обычно» до 4 декабря выходило нулём
+        key = traffic_group(src, eng, net)
+        if key not in CHANNEL_TILE.values():
+            key = traffic_tile(src, eng, net, det, utm)
         if key in CHANNEL_TILE.values():
             out["visits_" + key][d] += int(v or 0)
     out["maps"] = {d: v for d, v in _maps_by_day(session, d1, d2).items() if d1 <= d <= d2}
@@ -116,8 +120,8 @@ def effect(session: Session, a: MarketingActivity, today: date) -> dict:
         vis = data["visits_" + tile]
         cur = [vis.get(d, 0) for d in _days(w1, last)]
         base = [vis[d] for d in _days(b1, b2) if d in vis]
-        name = CHANNELS[a.channel]
-        parts.append(f"из {name}: {cl} {_pl(cl, 'заявка', 'заявки', 'заявок')}, {cb} {_pl(cb, 'бронь', 'брони', 'броней')}"
+        # канал уже в заголовке строки («Instagram, история») — здесь без «из Instagram» (Андрей 13.12.2026)
+        parts.append(f"{cl} {_pl(cl, 'заявка', 'заявки', 'заявок')}, {cb} {_pl(cb, 'бронь', 'брони', 'броней')}"
                      + (f" (обычно ~{usual:.0f} заявок)" if bl else ""))
         if any(d in vis for d in _days(w1, last)):
             v_now, v_usual = sum(cur), (mean(base) * n if base else None)
