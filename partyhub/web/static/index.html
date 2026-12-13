@@ -1715,59 +1715,101 @@ body { -webkit-font-smoothing: antialiased; }
   <!-- Только в платформе: partyhub/web/ui/connections.html, его вставляет tools/build_ui.py. -->
   <section class="ph-page" id="connections" role="tabpanel" aria-label="Подключения" hidden>
 <style>
-.cx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--cds-gap-md); }
-.cx-card h2 { display: flex; align-items: center; justify-content: space-between; gap: var(--cds-gap-sm); }
-.cx-state { font-size: var(--cds-font-size-caption); font-weight: 400; color: var(--color-fg-muted); }
-.cx-state[data-on="true"] { color: var(--color-ok); }
-.cx-field { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--cds-gap-sm); }
-.cx-field span { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
-.cx-field input, .cx-field select { font: inherit; font-size: var(--cds-font-size-body); padding: var(--cds-pad-xs) var(--cds-pad-sm); border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-bg); color: var(--color-fg); min-width: 0; }
-.cx-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-sm); margin-top: var(--cds-gap-sm); }
-.cx-msg { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow-wrap: anywhere; }
+/* «Подключения» (13.12.2026): слева — карточки включённых блоков, справа — список блоков с ползунками, как в настройках панели заявок */
+.cx-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--cds-gap-md); align-items: start; }
+.cx-side { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; overscroll-behavior: contain; }
+.cx-side h2 { margin-bottom: 4px; }
+.cx-side .ph-sub { margin-bottom: 8px; }
+.cx-lgroup { font-size: 12px; font-weight: 600; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 2px; }
+.cx-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-top: 1px solid var(--color-border-line); cursor: pointer; }
+.cx-lgroup + .cx-row { border-top: 0; }
+.cx-row b { display: block; font-weight: 500; font-size: 14.5px; line-height: 1.3; }
+.cx-row small { display: block; color: var(--color-fg-muted); font-size: 12.5px; margin-top: 1px; }
+.cx-row small[data-on="true"] { color: var(--color-ok); }
+.cx-row[aria-busy="true"] { opacity: .6; cursor: progress; }
+.cx-note { font-size: 12px; color: var(--color-fg-muted); line-height: 1.5; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--color-border-line); }
+/* ползунок как в iPhone — из панели заявок (.switch.big) */
+.cx-sw { position: relative; display: inline-block; width: 41px; height: 25px; flex: none; }
+.cx-sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+.cx-sw span { position: absolute; inset: 0; background: #d4d4cf; border-radius: 999px; transition: background .15s; cursor: pointer; }
+.cx-sw span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .15s; }
+.cx-sw input:checked + span { background: var(--color-accent, #5b4be8); }
+.cx-sw input:checked + span::after { transform: translateX(16px); }
+.cx-sw input:focus-visible + span { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.cx-sw input:disabled + span { cursor: progress; }
+
+.cx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: var(--cds-gap-md); }
+.cx-group { margin: 26px 0 10px; font-size: 12px; font-weight: 600; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .05em; }
+#cx-blocks > .cx-group:first-child { margin-top: 0; }
+.cx-card { display: flex; flex-direction: column; }
+.cx-card h2 { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--cds-gap-sm); margin-bottom: 14px; }
+.cx-state { flex: none; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: var(--color-bg-subtle); color: var(--color-fg-muted); letter-spacing: 0; }
+.cx-state[data-on="true"] { background: #ddf1e5; color: var(--color-ok); }
+.cx-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.cx-field span { font-size: 12.5px; color: var(--color-fg-muted); }
+#connections .cx-field input, #connections .cx-field select { font: inherit; font-size: 14.5px; padding: 10px 14px; border: 1px solid transparent; border-radius: 14px; background: var(--color-bg-subtle); color: var(--color-fg); min-width: 0; outline: none; transition: border-color .15s, background .15s; }
+#connections .cx-field input:hover, #connections .cx-field select:hover { background: #f1efe8; }
+#connections .cx-field input:focus, #connections .cx-field select:focus { border-color: var(--color-fg); background: var(--color-panel); }
+#connections .cx-field input::placeholder { color: #a3a29b; }
+#connections .cx-field select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236a6a72' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; }
+.cx-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+/* кнопки как в панели заявок: главная — фиолетовая «таблетка», остальные — мягкие серые */
+#connections .dx-btn { font: inherit; font-size: 13.5px; font-weight: 500; padding: 8px 16px; border: 0; border-radius: 999px; background: var(--color-bg); color: var(--color-fg); cursor: pointer; transition: background .15s, opacity .15s; }
+#connections .dx-btn:hover { background: #e9e8e1; }
+#connections .dx-btn.dx-primary { background: var(--color-accent, #5b4be8); color: #fff; font-weight: 600; padding: 8px 20px; }
+#connections .dx-btn.dx-primary:hover { background: #4a3bd0; }
+#connections .dx-btn.dx-primary:disabled { background: var(--color-bg); color: #a3a29b; opacity: 1; cursor: default; }
+#connections .dx-btn:disabled { opacity: .5; }
+#connections input[type="file"] { font: inherit; font-size: 12.5px; color: var(--color-fg-muted); max-width: 100%; }
+#connections input[type="file"]::file-selector-button { font: inherit; font-size: 12.5px; border: 0; border-radius: 999px; padding: 6px 12px; margin-right: 8px; background: var(--color-bg); color: var(--color-fg); cursor: pointer; }
+.cx-msg { font-size: 12.5px; color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.cx-msg:empty { display: none; }
 .cx-msg[data-tone="bad"] { color: var(--color-bad); }
-.cx-msg[data-tone="good"] { color: var(--color-ok); }
-.cx-hook { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: 6px; padding: var(--cds-pad-xs) var(--cds-pad-sm); margin: 2px 0 var(--cds-gap-sm); }
-.cx-pick { margin: var(--cds-gap-sm) 0; padding: var(--cds-pad-sm); border: 1px dashed var(--color-border-line); border-radius: 6px; font-size: var(--cds-font-size-caption); max-height: 22rem; overflow: auto; }
+.cx-msg[data-tone="good"] { color: var(--color-fg); }
+.cx-msg[data-tone="good"]::before { content: "✓ "; color: var(--color-ok); font-weight: 600; }
+.cx-hook { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; background: var(--color-bg-subtle); border-radius: 12px; padding: 9px 12px; margin: 4px 0 12px; }
+.cx-pick { margin: 4px 0 12px; padding: 12px 14px; background: var(--color-bg-subtle); border-radius: 14px; font-size: 13px; max-height: 22rem; overflow: auto; }
 .cx-pick:empty { display: none; }
-.cx-pick h3 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-sm) 0 2px; }
-.cx-pick label { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; }
+.cx-pick h3 { font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+.cx-pick h3:first-child { margin-top: 0; }
+.cx-pick label { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; }
+.cx-pick input { accent-color: var(--color-accent, #5b4be8); }
 .cx-pick .cx-sub { padding-left: 1.4rem; }
-.cx-last { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-sm); overflow-wrap: anywhere; }
+.cx-last { font-size: 12px; color: var(--color-fg-muted); margin-top: auto; padding-top: 14px; overflow-wrap: anywhere; line-height: 1.45; }
+.cx-last::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #c9c8c0; margin-right: 7px; vertical-align: 1px; }
+.cx-last[data-tone="ok"]::before { background: var(--color-ok); }
 .cx-last[data-tone="bad"] { color: var(--color-bad); }
-.cx-sched { margin-top: var(--cds-gap-sm); padding-top: var(--cds-gap-sm); border-top: 1px solid var(--color-border-line); }
-.cx-sched h3 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: 0 0 2px; }
-.cx-sp { margin: var(--cds-gap-sm) 0; }
-.cx-sp-name { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); }
-.cx-sp-now { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 2px 0 4px; }
-.cx-sp-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-xs); }
-.cx-day { font: inherit; font-size: var(--cds-font-size-caption); min-width: 2.2rem; padding: 2px 6px; border: 1px solid var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg); cursor: pointer; }
-.cx-day[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
-.cx-sp-row input[type="time"] { font: inherit; font-size: var(--cds-font-size-caption); padding: 1px var(--cds-pad-xs); border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-bg); color: var(--color-fg); }
-.cx-group { margin: var(--cds-gap-lg, 24px) 0 var(--cds-gap-sm); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; }
-.cx-head-r { display: flex; align-items: center; gap: var(--cds-gap-sm); }
-.cx-switch { font: inherit; font-size: var(--cds-font-size-caption); padding: 2px 10px; border: 1px solid var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg-muted); cursor: pointer; }
-.cx-switch:hover { color: var(--color-fg); border-color: var(--color-fg); }
-.cx-goals { margin-top: var(--cds-gap-sm); padding-top: var(--cds-gap-sm); border-top: 1px solid var(--color-border-line); }
-.cx-goals h3, .cx-hist h3 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: 0 0 4px; }
-.cx-hist { margin-top: var(--cds-gap-sm); padding-top: var(--cds-gap-sm); border-top: 1px solid var(--color-border-line); }
-.cx-off { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs, 6px); }
-.cx-off button { font: inherit; font-size: var(--cds-font-size-caption); padding: 4px 12px; border: 1px dashed var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg); cursor: pointer; }
-.cx-off button:hover { border-style: solid; border-color: var(--color-fg); }
-#cx-offbox { margin-top: var(--cds-gap-md, 16px); }
+.cx-last[data-tone="bad"]::before { background: var(--color-bad); }
+.cx-sched, .cx-goals, .cx-hist { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--color-border-line); }
+.cx-sched h3, .cx-goals h3, .cx-hist h3 { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+.cx-sp { margin: 12px 0; }
+.cx-sp-name { font-size: 13px; font-weight: 600; }
+.cx-sp-now { font-size: 12.5px; color: var(--color-fg-muted); margin: 2px 0 6px; }
+.cx-sp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cx-day { font: inherit; font-size: 12.5px; min-width: 2.4rem; padding: 5px 8px; border: 0; border-radius: 999px; background: var(--color-bg); color: var(--color-fg); cursor: pointer; }
+.cx-day[aria-pressed="true"] { background: var(--color-fg); color: #fff; }
+.cx-sp-row input[type="time"] { font: inherit; font-size: 13px; padding: 5px 10px; border: 0; border-radius: 999px; background: var(--color-bg); color: var(--color-fg); }
 .cx-back { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-decoration: none; }
 .cx-back:hover { color: var(--color-fg); }
+@media (max-width: 900px) {
+  .cx-layout { grid-template-columns: minmax(0, 1fr); }
+  .cx-side { position: static; order: -1; }
+}
 </style>
-<div class="ph-card" id="cx-intro">
-  <h2>Подключения проекта</h2>
-  <p class="ph-sub">Ключи хранятся в базе в зашифрованном виде и обратно в интерфейс не показываются. Пустое поле ключа — оставить как есть. «Проверить» делает один лёгкий запрос к сервису и ничего не меняет. Ненужное проекту — «Выключить»: блок не собирает данные и пропадает с дашборда.</p>
-  <p class="cx-msg" id="cx-status"></p>
-</div>
-<div id="cx-blocks"></div>
-<div class="ph-card" id="cx-offbox" hidden>
-  <h2>Выключено</h2>
-  <p class="ph-sub">Эти блоки не собирают данные и не показываются на дашборде. Ключи сохранены — после включения всё заработает как раньше.</p>
-  <div class="cx-off" id="cx-off"></div>
-  <p class="cx-msg" id="cx-off-msg"></p>
+<div class="cx-layout">
+  <div class="cx-main">
+    <p class="cx-msg" id="cx-status"></p>
+    <div id="cx-blocks"></div>
+  </div>
+  <aside class="ph-card cx-side" aria-label="Блоки проекта">
+    <h2>Блоки проекта</h2>
+    <p class="ph-sub">Включите блок — появится его карточка с настройками. Выключенный не собирает данные и не виден на дашборде, но ключи и уже собранные данные остаются: включите — и всё заработает как раньше.</p>
+    <div id="cx-list"></div>
+    <p class="cx-msg" id="cx-side-msg"></p>
+    <p class="cx-note">Ключи хранятся в базе в зашифрованном виде и обратно не показываются. Пустое поле ключа — оставить как есть. «Проверить» делает один лёгкий запрос к сервису и ничего не меняет.</p>
+  </aside>
 </div>
 <script>
 (function () {
@@ -1790,14 +1832,38 @@ body { -webkit-font-smoothing: antialiased; }
     card.append(el('span', 'cx-msg', 'Tilda (Настройки сайта → Формы → Webhook):'), el('div', 'cx-hook', PROJ.webhooks.tilda));
   }
 
-  async function toggle(id, on, msg) {
-    if (!on && !confirm('Выключить блок? Он перестанет собирать данные и пропадёт с дашборда. Ключи сохранятся.')) return;
-    if (msg) say(msg, on ? 'Включаю…' : 'Выключаю…');
+  async function toggle(id, on, row) {
+    const msg = $('cx-side-msg');
+    const inp = row.querySelector('input');
+    inp.disabled = true; row.setAttribute('aria-busy', 'true'); say(msg, '');
     try {
       await api('api/project/modules', { method: 'POST', headers: H, body: JSON.stringify({ block: id, on }) });
       await load();
       if (window.dash && window.dash.refresh) window.dash.refresh();
-    } catch (e) { if (msg) say(msg, e.message, 'bad'); }
+    } catch (e) {
+      inp.checked = !on; inp.disabled = false; row.removeAttribute('aria-busy');
+      say(msg, 'Не переключилось: ' + e.message, 'bad');
+    }
+  }
+
+  function stateText(b) {
+    if (!b.enabled) return 'выключен';
+    if (!b.fields.length || ['general', 'weather'].includes(b.id)) return 'включён';
+    return b.connected ? 'подключено' : 'включён, ключей нет';
+  }
+  function sideRow(b) {
+    const row = el('label', 'cx-row');
+    const txt = el('span');
+    const st = el('small', '', stateText(b));
+    if (b.enabled && b.connected) st.dataset.on = 'true';
+    txt.append(el('b', '', b.title), st);
+    const sw = el('span', 'cx-sw');
+    const inp = el('input'); inp.type = 'checkbox'; inp.checked = b.enabled;
+    inp.setAttribute('aria-label', b.title);
+    inp.onchange = () => toggle(b.id, inp.checked, row);
+    sw.append(inp, el('span'));
+    row.append(txt, sw);
+    return row;
   }
 
   // цели проекта внизу карточки блока: своё значение в поле, общая цель — подсказкой
@@ -1882,25 +1948,20 @@ body { -webkit-font-smoothing: antialiased; }
     if (!runs.length) { line.textContent = 'Данные ещё не собирались. Автоматически — каждое утро в ' + (COLLECT.schedule.daily || '06:00') + ', или нажмите «Собрать сейчас».'; return line; }
     line.textContent = 'Последний сбор: ' + runs.map((r) => `${r.at.slice(8, 10)}.${r.at.slice(5, 7)} ${r.at.slice(11, 16)} — ${STATUS_RU[r.status] || r.status}${r.status === 'ok' ? ', строк ' + r.rows : ''}${r.message && r.status !== 'ok' ? ': ' + r.message : ''}`).join('; ');
     if (runs.some((r) => r.status === 'error')) line.dataset.tone = 'bad';
+    else if (runs.some((r) => r.status === 'ok')) line.dataset.tone = 'ok';
     return line;
   }
 
   function blockCard(b) {
     const card = el('div', 'ph-card cx-card');
     const h = el('h2', '', b.title);
-    const right = el('span', 'cx-head-r');
+    const save = el('button', 'dx-btn dx-primary', 'Сохранить');
+    save.disabled = true;
     if (b.fields.length && !['general', 'weather'].includes(b.id)) {
       const st = el('span', 'cx-state', b.connected ? 'подключено' : 'не подключено');
       st.dataset.on = String(b.connected);
-      right.append(st);
+      h.append(st);
     }
-    if (b.toggle) {
-      const off = el('button', 'cx-switch', 'Выключить');
-      off.type = 'button'; off.title = 'Блок не нужен этому проекту';
-      off.onclick = () => toggle(b.id, false);
-      right.append(off);
-    }
-    h.append(right);
     card.append(h);
     const inputs = {};
     for (const f of b.fields) {
@@ -1924,13 +1985,14 @@ body { -webkit-font-smoothing: antialiased; }
         if (f.secret) input.placeholder = f.set ? 'задан — оставьте пустым, чтобы не менять' : 'не задан';
       }
       input.name = f.key;
+      input.addEventListener('input', () => { save.disabled = false; });
+      input.addEventListener('change', () => { save.disabled = false; });
       inputs[f.key] = input;
       lab.append(input);
       card.append(lab);
     }
     const pick = el('div', 'cx-pick');
     const actions = el('div', 'cx-actions');
-    const save = el('button', 'dx-btn dx-primary', 'Сохранить');
     const msg = el('span', 'cx-msg');
     save.type = 'button';
     save.onclick = async () => {
@@ -1942,8 +2004,7 @@ body { -webkit-font-smoothing: antialiased; }
       }
       save.disabled = true;
       try { await api('api/project/settings', { method: 'POST', headers: H, body: JSON.stringify(body) }); say(msg, 'Сохранено', 'good'); load(); }
-      catch (e) { say(msg, e.message, 'bad'); }
-      finally { save.disabled = false; }
+      catch (e) { say(msg, e.message, 'bad'); save.disabled = false; }
     };
     if (b.fields.length) actions.append(save);
     if (b.check) {
@@ -1964,7 +2025,7 @@ body { -webkit-font-smoothing: antialiased; }
       pb.type = 'button';
       pb.onclick = async () => {
         pb.disabled = true; say(msg, 'Загружаю список… Если ключ только что вписан, сначала нажмите «Сохранить».');
-        try { await (b.picker === 'metrika' ? pickMetrika : pickTopvisor)(pick, inputs); say(msg, 'Отметьте нужное и нажмите «Сохранить»'); }
+        try { await (b.picker === 'metrika' ? pickMetrika : pickTopvisor)(pick, inputs); save.disabled = false; say(msg, 'Отметьте нужное и нажмите «Сохранить»'); }
         catch (e) { say(msg, e.message, 'bad'); }
         finally { pb.disabled = false; }
       };
@@ -2187,14 +2248,13 @@ body { -webkit-font-smoothing: antialiased; }
       parts.push(el('h2', 'cx-group', g.title), grid);
     }
     box.replaceChildren(...parts);
-    const off = p.blocks.filter((b) => !b.enabled);
-    $('cx-offbox').hidden = !off.length;
-    $('cx-off').replaceChildren(...off.map((b) => {
-      const btn = el('button', '', '+ ' + b.title);
-      btn.type = 'button'; btn.title = 'Включить';
-      btn.onclick = () => toggle(b.id, true, $('cx-off-msg'));
-      return btn;
-    }));
+    const list = [];
+    for (const g of p.groups) {
+      const items = p.blocks.filter((b) => b.group === g.id && b.toggle);
+      if (!items.length) continue;
+      list.push(el('div', 'cx-lgroup', g.title), ...items.map(sideRow));
+    }
+    $('cx-list').replaceChildren(...list);
   }
 
   load();
