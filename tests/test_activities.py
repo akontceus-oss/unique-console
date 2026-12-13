@@ -32,7 +32,7 @@ def test_story_in_instagram_counts_channel_and_spikes(session):
     r = activities(session, date(2026, 12, 13))[0]
     assert r["window"] == ["2026-12-06", "2026-12-07"] and r["format_name"] == "История" and r["link_site"]
     assert (r["channel_leads"], r["channel_bookings"]) == (3, 1) and r["channel_visits"] == 180
-    assert r["verdict"].startswith("из Instagram: 3 заявки, 1 бронь") and r["verdict"].endswith("+40 подп.")
+    assert r["verdict"].startswith("3 заявки, 1 бронь") and "Instagram" not in r["verdict"] and r["verdict"].endswith("+40 подп.")
     assert not any(sp["key"] == "leads" for sp in r["spikes"])
     assert any(s["key"] == "ybiz_route" and s["date"] == "2026-12-06" for s in r["spikes"])
     assert "ybiz_route" in r["effect_keys"] and "search_yandex" not in r["effect_keys"]
