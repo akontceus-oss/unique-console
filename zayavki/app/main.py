@@ -84,6 +84,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         tg_booking.refresh_room_order(s)
         backfill_booking_at(s)
         backfill_status_at(s)
+        fix_maps_marked_as_direct(s)
         backfill_prepaid_at(s)
         fix_people_values(s)
         backfill_first_touch(s)
@@ -159,6 +160,19 @@ def backfill_first_touch(s: Session) -> None:
     for lead in s.scalars(q):
         s.add(LeadEvent(lead_id=lead.id, field="status", old=lead.status, new=FIRST_TOUCH, at=at))
         lead.status, lead.status_at = FIRST_TOUCH, lead.last_action_at or at
+
+
+def fix_maps_marked_as_direct(s: Session) -> None:
+    """Заявки с меткой Яндекс Карт, которым раньше ставился канал «Яндекс Директ» (№509, 13.12.2026), — на «Яндекс Карты».
+    Трогаем только канал, выставленный по метке: если менеджер сменил его руками на другой — не меняем."""
+    maps = s.scalar(select(Source).where(Source.name == "Яндекс Карты"))
+    direct = s.scalar(select(Source).where(Source.name == "Яндекс Директ"))
+    if not maps or not direct:
+        return
+    for lead in s.scalars(select(Lead).where(Lead.source_id == direct.id, Lead.utm_source != "")):
+        if _is_maps(lead.utm_source):
+            s.add(LeadEvent(lead_id=lead.id, field="source", old=direct.name, new=maps.name, at=now()))
+            lead.source_id = maps.id
 
 
 def backfill_status_at(s: Session) -> None:
@@ -1886,8 +1900,19 @@ UTM_SOURCES = {
 }
 
 
+MAPS_UTM = ("ya_maps", "yamaps", "ya-maps", "yandex_maps", "yandexmaps", "ymaps", "maps", "yandex.maps")
+
+
+def _is_maps(src: str) -> bool:
+    """Ссылка с карточки на Яндекс Картах (utm_source=ya_maps и т. п.) — это Яндекс Карты, а не Директ (Андрей, 13.12.2026)."""
+    src = (src or "").lower().strip()
+    return src in MAPS_UTM or "maps" in src
+
+
 def _source_by_utm(p: dict) -> str:
     src = (p.get("utm_source") or "").lower().strip()
+    if _is_maps(src):
+        return "Яндекс Карты"
     if _is_direct(p):
         return "Яндекс Директ"
     key = re.sub(r"^(https?://)?(www\.)?", "", src).split("/")[0]

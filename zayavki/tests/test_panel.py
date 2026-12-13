@@ -208,6 +208,9 @@ def test_intake_tilda_and_export(env):
     assert anon.get("/api/export/leads").status_code == 403
     exp = anon.get("/api/export/leads", headers={"x-export-token": "out-tok"}).json()
     assert exp["leads"][0]["utm"]["source"] == "yandex"
+    # Андрей 13.12: ссылка с Яндекс Карт (utm_source=ya_maps) — это Яндекс Карты, а не Директ (№509)
+    r = anon.post("/api/intake?token=in-tok", data={"Phone": "+79260000099", "utm_source": "ya_maps"})
+    assert c.get(f"/api/leads/{r.json()['id']}").json()["lead"]["source"] == "Реклама и интернет · Яндекс Карты"
 
 
 

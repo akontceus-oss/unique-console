@@ -86,6 +86,7 @@ window.PH = {
   let seq = 0;  // быстро переключили период — показываем ответ на последний запрос, а не на тот, что пришёл позже
   async function load() {
     const my = ++seq;
+    document.dispatchEvent(new CustomEvent('dash:loading'));  // экран «идёт сбор данных» (Андрей 13.12.2026)
     let data = null, st = 'ok';
     try {
       const r = await fetch('api/datasets?days=' + params.days + (params.end ? '&end=' + params.end : ''), { credentials: 'same-origin' });
@@ -99,6 +100,7 @@ window.PH = {
     if (data) store = data;
     status = st;
     emit();
+    document.dispatchEvent(new CustomEvent('dash:loaded', { detail: { status: st } }));
   }
   window.dash = {
     colors,

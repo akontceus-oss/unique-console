@@ -56,7 +56,7 @@ _UTM_SOURCES = {
     "2gis": GIS, "dgis": GIS, "2гис": GIS,
     "ozon": OZON, "ozon_ads": OZON, "ozonads": OZON,
     "vk": VK, "vkontakte": VK, "vk.com": VK, "vkads": VK,
-    "yandex_maps": MAPS, "yandexmaps": MAPS, "ymaps": MAPS, "maps": MAPS,
+    "yandex_maps": MAPS, "yandexmaps": MAPS, "ymaps": MAPS, "maps": MAPS, "ya_maps": MAPS, "yamaps": MAPS, "ya-maps": MAPS,
     "google": SEARCH, "bing": SEARCH,
     "biglion": OTHER_ADS, "kp": OTHER_ADS, "kp.ru": OTHER_ADS, "timeout": OTHER_ADS, "time_out": OTHER_ADS,
 }
