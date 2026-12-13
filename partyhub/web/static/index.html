@@ -484,6 +484,9 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-acts-dates { position: relative; display: grid; gap: 4px; font-size: 12px; color: #6a6a72; }
 .ph-acts-dbtn { font: inherit; font-size: 14px; text-align: left; padding: 8px 10px; border: 1px solid #dcdad2; border-radius: 10px; background: #fff; color: var(--color-fg); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ph-acts-dbtn.empty { color: #8a8f98; }
+.ph-acts-checks { display: grid; gap: 4px; font-size: 12px; color: #6a6a72; }
+.ph-acts-checks label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--color-fg); margin-right: 12px; }
+.ph-acts-checks input { width: 16px; height: 16px; }
 #acts-pop { position: absolute; top: calc(100% + 6px); left: 0; right: auto; width: 286px; max-width: calc(100vw - 40px); margin: 0; }
 .ph-donut-legend div { display: grid; grid-template-columns: 12px 1fr 3.5rem 3.5rem; gap: 8px; align-items: center; font-size: 13px; }
 .ph-donut-legend i { width: 10px; height: 10px; border-radius: 3px; }
@@ -880,7 +883,7 @@ body { -webkit-font-smoothing: antialiased; }
   <section class="ph-page" id="activities" role="tabpanel" aria-label="Календарь активностей" hidden>
     <div class="ph-card ph-block">
       <h2>Календарь активностей</h2>
-      <p class="ph-sub">Разовая реклама не из Директа: блогеры, статьи, телеграм-каналы, розыгрыши. На графиках заходов они отмечаются жёлтой точкой с подписью, в «Главном за период» — жёлтым с выводом: что дали. Эффект — среднее в день за дни активности (не меньше трёх) против 14 дней до неё.</p>
+      <p class="ph-sub">Разовая реклама не из Директа: блогеры, статьи, телеграм-каналы, розыгрыши. На графиках заходов они отмечаются жёлтой точкой с подписью, в «Главном за период» — жёлтым с выводом: что дали. Считаем по формату: история — день выхода и следующий, Reels, пост, видео и статья — неделя. Итог: заявки, брони и переходы на сайт из канала активности против 14 дней до неё; всплески — в поиске, на Яндекс Картах (маршруты, звонки, переходы) и в заявках. Подписчиков и охват берите из статистики площадки.</p>
       <form class="ph-acts-form" id="acts-form">
         <input type="hidden" name="id">
         <input type="hidden" name="date_from"><input type="hidden" name="date_to">
@@ -889,15 +892,22 @@ body { -webkit-font-smoothing: antialiased; }
           <div class="ph-range-pop" id="acts-pop" role="dialog" aria-label="Даты активности" hidden></div>
         </div>
         <label>Что это<select name="kind"><option value="blogger">Блогер</option><option value="article">Статья</option><option value="telegram">Телеграм-канал</option><option value="giveaway">Розыгрыш</option><option value="site">Сайт / каталог</option><option value="offline">Офлайн</option><option value="other">Другое</option></select></label>
+        <label>Где<select name="channel"><option value="instagram">Instagram</option><option value="telegram">Telegram</option><option value="vk">ВКонтакте</option><option value="youtube">YouTube</option><option value="site">Сайт / СМИ</option><option value="offline">Офлайн</option><option value="other">Другое</option></select></label>
+        <label>Формат<select name="format"><option value="story">История (сутки)</option><option value="reels">Reels</option><option value="story_reels">История + Reels</option><option value="post">Пост</option><option value="video">Видео</option><option value="article">Статья</option><option value="other">Другое</option></select></label>
         <label>Название<input name="title" maxlength="200" placeholder="Блогер @masha, розыгрыш к Новому году" required></label>
         <label>Ссылка<input name="link" maxlength="500" placeholder="https://"></label>
-        <label>Заметка<input name="note" maxlength="500" placeholder="охват, цена, условия"></label>
+        <div class="ph-acts-checks"><span class="ph-acts-lbl">Ссылка вела</span>
+          <label><input type="checkbox" name="link_site"> на сайт</label><label><input type="checkbox" name="link_profile"> на профиль</label></div>
+        <label>Подписчиков пришло<input name="followers" inputmode="numeric" placeholder="из статистики Instagram"></label>
+        <label>Охват / просмотры<input name="reach" inputmode="numeric"></label>
+        <label>Стоимость, ₽<input name="cost" inputmode="numeric"></label>
+        <label>Заметка<input name="note" maxlength="500" placeholder="условия, промокод"></label>
         <button type="submit" id="acts-save">Добавить</button>
       </form>
       <p class="ph-acts-msg" id="acts-msg" role="status"></p>
       <div class="ph-tablebox">
         <table class="ph-table" id="t-acts">
-          <thead><tr><th>Даты</th><th>Что</th><th>Название</th><th>Что дало</th><th class="num">Заявки</th><th class="num">Брони</th><th></th></tr></thead>
+          <thead><tr><th>Даты</th><th>Где</th><th>Название</th><th>Что дало</th><th class="num">Заявки<br>из канала</th><th class="num">Брони</th><th class="num">Переходы<br>на сайт</th><th class="num">Подписчики</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -2601,6 +2611,17 @@ dash.calc('journal_counts', {
   // ---- Активности (Андрей 13.12.2026): блогеры, статьи, розыгрыши — точечная вертикаль, жёлтая точка и подпись
   const ACTS = () => rowsOf('activities');
   const actShort = (a) => { const d1 = dateRu(a.date_from), d2 = dateRu(a.date_to); return d1 === d2 ? d1 : `${d1} – ${d2}`; };
+  const actWhere = (a) => [a.channel_name, a.format_name ? a.format_name.toLowerCase() : ''].filter(Boolean).join(', ');
+  // итог одной строкой для плитки: из канала — заявки, брони, переходы; без канала — всплески
+  function actLine(a) {
+    if (a.status === 'ahead') return 'ещё впереди';
+    const p = [];
+    if (isNum(num(a.channel_leads))) p.push(`${int(a.channel_leads)} ${plural(num(a.channel_leads), ['заявка', 'заявки', 'заявок'])}, ${int(a.channel_bookings)} ${plural(num(a.channel_bookings), ['бронь', 'брони', 'броней'])}`);
+    if (isNum(num(a.channel_visits))) p.push(`${int(a.channel_visits)} ${plural(num(a.channel_visits), ['переход', 'перехода', 'переходов'])}`);
+    if (num(a.followers)) p.push(`+${int(a.followers)} подписчиков`);
+    if ((a.spikes || []).length) p.push('всплеск: ' + a.spikes.map((x) => x.name).join(', '));
+    return p.length ? p.join(', ') : a.verdict;
+  }
   function actsBetween(fromIso, toIso) { return ACTS().filter((a) => a.date_from <= toIso && a.date_to >= fromIso); }
   // Андрей 13.12.2026: вертикаль из точек, жёлтая точка внизу (на нуле), подпись — вдоль вертикали, серым и тонко;
   // у всех подписей конец на одной высоте — сверху графика, чтобы они ровнялись
@@ -3787,8 +3808,7 @@ dash.calc('journal_counts', {
     for (const a of actsBetween(fromIso, toIso)) {
       const li = el('li', 'is-act');
       const txt = el('span');
-      txt.append(el('b', '', a.title), document.createTextNode(` (${a.kind_name.toLowerCase()}, ${actShort(a)}): ${a.verdict}`
-        + (isNum(num(a.leads)) && a.status !== 'ahead' ? ` · заявок за эти дни ${int(a.leads)}` + (isNum(num(a.leads_usual)) ? ` (обычно ~${int(a.leads_usual)})` : '') + `, броней ${int(a.bookings)}` : '')));
+      txt.append(el('b', '', a.title), document.createTextNode(` (${[a.kind_name.toLowerCase(), actWhere(a), actShort(a)].filter(Boolean).join(', ')}): ${a.verdict}`));
       const tags = el('span', 'ph-news-tags');
       tags.append(el('span', 'ph-chip-act', a.kind_name));
       li.append(txt, tags);
@@ -3811,7 +3831,7 @@ dash.calc('journal_counts', {
     } else document.getElementById('news-sub').textContent = 'Сравниваем с таким же периодом до этого';
     const pFrom = pf || '0000-00-00', pTo = pt || '9999-12-31';
     newsActs(list, pFrom, pTo);
-    const ACT_KEY = { visits_search_yandex: 'search_yandex', visits_search_google: 'search_google', leads_all: 'leads', visits_maps: 'maps' };
+    const ACT_KEY = { visits_search_yandex: 'search_yandex', visits_search_google: 'search_google', leads_all: 'leads', visits_maps: 'maps', visits_instagram: 'visits_instagram' };
     const actsFor = (m) => actsBetween(pFrom, pTo).filter((a) => ACT_KEY[m] && (a.effect_keys || []).includes(ACT_KEY[m]));
     const items = [
       ['visits_search_yandex', 'Заходы из Яндекс Поиска', 'pl'],
@@ -4694,7 +4714,8 @@ dash.calc('journal_counts', {
       if (a.note) link.append(el('div', 'ph-muted', a.note));
       const acts = el('td');
       const ed = el('button', 'ph-acts-edit', 'Изменить'); ed.type = 'button';
-      ed.onclick = () => { for (const k of ['id', 'kind', 'title', 'link', 'note']) form.elements[k].value = a[k] || ''; actsDates(a.date_from, a.date_to); document.getElementById('acts-save').textContent = 'Сохранить'; form.scrollIntoView({ behavior: 'smooth' }); };
+      ed.onclick = () => { for (const k of ['id', 'kind', 'title', 'link', 'note', 'channel', 'format', 'followers', 'reach', 'cost']) form.elements[k].value = a[k] ?? '';
+        form.elements.link_site.checked = !!a.link_site; form.elements.link_profile.checked = !!a.link_profile; actsDates(a.date_from, a.date_to); document.getElementById('acts-save').textContent = 'Сохранить'; form.scrollIntoView({ behavior: 'smooth' }); };
       const del = el('button', 'ph-acts-del', 'Удалить'); del.type = 'button';
       del.onclick = async () => {
         if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Точно удалить?'; return; }
@@ -4703,11 +4724,18 @@ dash.calc('journal_counts', {
         if (r.ok) dash.setParams({});
       };
       acts.append(ed, document.createTextNode(' '), del);
-      tr.append(el('td', '', actShort(a)), el('td', '', a.kind_name), link, el('td', '', a.verdict || '—'),
-        el('td', 'num', a.status === 'ahead' ? '—' : int(a.leads)), el('td', 'num', a.status === 'ahead' ? '—' : int(a.bookings)), acts);
+      const win = a.window && (a.window[0] !== a.date_from || a.window[1] !== a.date_to) ? el('div', 'ph-muted', `считаем ${dateRu(a.window[0])} – ${dateRu(a.window[1])}`) : null;
+      const dt = el('td', '', actShort(a)); if (win) dt.append(win);
+      const where = el('td', '', [a.kind_name, actWhere(a)].filter(Boolean).join(' · '));
+      const lk = [a.link_site ? 'на сайт' : '', a.link_profile ? 'на профиль' : ''].filter(Boolean);
+      if (lk.length) where.append(el('div', 'ph-muted', 'ссылка ' + lk.join(' и ')));
+      const has = isNum(num(a.channel_leads));
+      tr.append(dt, where, link, el('td', '', a.verdict || '—'),
+        el('td', 'num', has ? int(a.channel_leads) : '—'), el('td', 'num', has ? int(a.channel_bookings) : '—'),
+        el('td', 'num', isNum(num(a.channel_visits)) ? int(a.channel_visits) : '—'), el('td', 'num', num(a.followers) ? '+' + int(a.followers) : '—'), acts);
       tb.append(tr);
     }
-    if (!tb.children.length) { const tr = el('tr'); const td = el('td', 'ph-muted', 'Пока пусто — добавьте первую активность'); td.colSpan = 7; tr.append(td); tb.append(tr); }
+    if (!tb.children.length) { const tr = el('tr'); const td = el('td', 'ph-muted', 'Пока пусто — добавьте первую активность'); td.colSpan = 9; tr.append(td); tb.append(tr); }
     if (!form.dataset.bound) {
       form.dataset.bound = '1';
       form.addEventListener('submit', async (ev) => {
@@ -4839,8 +4867,7 @@ dash.calc('journal_counts', {
           const li = el('li');
           li.title = `${a.kind_name}: ${a.verdict}`;
           const sp = el('span');
-          sp.append(el('b', '', a.title), document.createTextNode(` · ${actShort(a)} — ` + (a.status === 'ahead' ? 'ещё впереди'
-            : `${int(a.leads)} ${plural(num(a.leads), ['заявка', 'заявки', 'заявок'])}, ${int(a.bookings)} ${plural(num(a.bookings), ['бронь', 'брони', 'броней'])}`)));
+          sp.append(el('b', '', a.title), document.createTextNode(` · ${[actShort(a), actWhere(a)].filter(Boolean).join(', ')} — ${actLine(a)}`));
           li.append(sp);
           ul.append(li);
         }

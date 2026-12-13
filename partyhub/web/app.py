@@ -408,10 +408,10 @@ async def api_project_targets(request: Request, user: str = Depends(auth), _: No
 @app.get("/api/project/activities")
 def api_activities(user: str = Depends(auth)) -> dict:
     """Календарь активностей (Андрей 13.12.2026): блогеры, статьи, розыгрыши — и что они дали."""
-    from ..pipeline.activities import KINDS, activities
+    from ..pipeline.activities import CHANNELS, FORMATS, KINDS, activities
 
     with session_scope() as s:
-        return {"kinds": KINDS, "rows": activities(s, today_local())}
+        return {"kinds": KINDS, "channels": CHANNELS, "formats": FORMATS, "rows": activities(s, today_local())}
 
 
 @app.post("/api/project/activities")
