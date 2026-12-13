@@ -34,3 +34,24 @@ def test_season_norm_follows_last_year(session):
     assert special_of(date(2027, 1, 5))["kind"] == "new_year"
     f = forecast(session, date(2026, 12, 11))
     assert any(w["mark"] == "dip" for w in f["weeks"][:6])
+
+
+def test_forecast_months_match_parties_chart(session):
+    """Андрей 13.12.2026: «записано» в прогнозе = праздники на графике по месяцам; прогноз не меньше записанного."""
+    from partyhub.models import PartyHistory
+    from partyhub.pipeline.bookings_by_day import parties_by_month
+    from partyhub.pipeline.seasonality import forecast
+
+    today = date(2026, 12, 13)
+    for i in range(500):
+        d = date(2025, 9, 1) + timedelta(days=i)
+        if d < date(2027, 1, 20):
+            session.add(PartyHistory(party_date=d, sold_date=min(today, d - timedelta(days=12)), parties=3))
+    session.commit()
+    f = forecast(session, today)["months"]
+    assert [(m["year"], m["month"]) for m in f[:2]] == [(2026, 12), (2027, 1)] and len(f) == 12
+    chart = {(r["year"], r["month"]): r["parties"] for r in parties_by_month(session, today)}
+    for m in f[:2]:
+        assert m["booked"] == chart[(m["year"], m["month"])]
+        assert m["forecast"] >= m["booked"]
+    assert f[0]["year_ago"] == 93 and "Новогодние каникулы" in f[0]["special"]

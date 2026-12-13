@@ -72,12 +72,9 @@ def bookings_by_month(session: Session, today: date) -> list[dict]:
     return [r for r in out if (r["year"], r["month"]) >= first]
 
 
-def parties_by_month(session: Session, today: date) -> list[dict]:
-    """Праздники по месяцам — по дате праздника (Андрей 11.12.2026), включая записанные на будущие дни.
-
-    До последнего дня истории YCLIENTS (по дню продажи) — история, дальше — брони панели с датой праздника.
-    sold_by_today — сколько праздников этого месяца было записано к тому же числу (для сравнения с прошлым годом).
-    """
+def party_pairs(session: Session) -> list[tuple[date, date, int]]:
+    """Праздники: (день праздника, день продажи, сколько). Один источник и для «Праздников по месяцам», и для
+    прогноза (Андрей 13.12.2026: в прогнозе «записано» расходилось с графиком — считали по-разному)."""
     rows = session.execute(select(PartyHistory.party_date, PartyHistory.sold_date, PartyHistory.parties)).all() \
         if get_settings().module_on("bookings") else []
     slots = panel_slots(session)
@@ -96,6 +93,16 @@ def parties_by_month(session: Session, today: date) -> list[dict]:
             if sold is None or (cutoff and sold <= cutoff):
                 continue  # до перехода на панель — праздник уже есть в истории YCLIENTS
             pairs.append((party, sold, 1))
+    return pairs
+
+
+def parties_by_month(session: Session, today: date) -> list[dict]:
+    """Праздники по месяцам — по дате праздника (Андрей 11.12.2026), включая записанные на будущие дни.
+
+    До последнего дня истории YCLIENTS (по дню продажи) — история, дальше — брони панели с датой праздника.
+    sold_by_today — сколько праздников этого месяца было записано к тому же числу (для сравнения с прошлым годом).
+    """
+    pairs = party_pairs(session)
     if not pairs:
         return []
     total: Counter = Counter()
