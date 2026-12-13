@@ -47,6 +47,10 @@ COLLECTORS = {
 # Сколько дней назад пересобирать: поздние правки источников (статусы, конверсии) подтягиваются.
 # Топвизор проверяет позиции ночью по своему расписанию: утренний сбор берёт и сегодняшнюю проверку,
 # иначе она попала бы в пульт только через сутки.
+# сборщик → блок «Подключений»: выключенный блок не собирается и не пишет «не настроено» в журнал сборов
+COLLECTOR_BLOCK = {"direct": "direct", "metrika": "metrika", "metrika_logs": "metrika", "callibri": "callibri",
+                   "bitrix24": "bitrix", "bitrix_chat": "bitrix", "topvisor": "topvisor", "yclients": "yclients",
+                   "zayavki": "zayavki", "weather": "weather", "gsc": "gsc", "mentions": "mentions", "ybiz": "ybiz"}
 UP_TO_TODAY = {"topvisor", "weather", "mentions"}
 LOOKBACK = {"direct": 3, "metrika": 3, "metrika_logs": 3, "callibri": 3, "bitrix24": 45, "bitrix_chat": 3, "topvisor": 3, "yclients": 60,
             "zayavki": 60, "weather": 10, "gsc": 7, "mentions": 1, "ybiz": 3}
@@ -57,8 +61,11 @@ def collect(session: Session | None = None, date_from: date | None = None, date_
     """Каждый источник — в своей транзакции: сбой одного не откатывает остальные."""
     date_to = date_to or yesterday()
     out = []
+    st = get_settings()
     for name, cls in COLLECTORS.items():
         if only and name not in only:
+            continue
+        if not st.module_on(COLLECTOR_BLOCK.get(name, name)):
             continue
         d1 = date_from or (date_to - timedelta(days=LOOKBACK[name] - 1))
         d2 = max(date_to, today_local()) if name in UP_TO_TODAY else date_to
@@ -149,7 +156,7 @@ def live_sync(name: str) -> dict:
     Вчерашний день добирает утренний сбор: он пересобирает последние 3 дня.
     """
     cls = COLLECTORS[name]
-    if not cls().configured():
+    if not get_settings().module_on(COLLECTOR_BLOCK.get(name, name)) or not cls().configured():
         return {"collector": name, "status": "off"}
     today = today_local()
     return collect(date_from=today, date_to=today, only=[name])[0]

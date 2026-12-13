@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     currency_symbol: str = "֏"
     phone_region: str = "AM"  # регион по умолчанию для разбора телефонов
     business_name: str = "Детский развлекательный центр"
+    business_kind: str = "party"  # party — праздники, hotel — заезды (Андрей 13.12.2026: консоль и для гостиниц)
+    modules_off: str = ""  # выключенные блоки «Подключений» через запятую (projects.MODULES)
     rules_file: str = str(ROOT / "config" / "rules.yaml")
 
     # --- Доступ к дашборду ---
@@ -143,6 +145,10 @@ class Settings(BaseSettings):
             if x.isdigit() and x not in out:
                 out.append(x)
         return out[:MAX_SITE_GOALS]
+
+    def module_on(self, block: str) -> bool:
+        """Блок «Подключений» включён в проекте (выключенные перечислены в modules_off)."""
+        return block not in {x.strip() for x in self.modules_off.split(",")}
 
 
 MAX_SITE_GOALS = 17
