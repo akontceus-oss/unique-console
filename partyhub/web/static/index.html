@@ -452,7 +452,7 @@ body { -webkit-font-smoothing: antialiased; }
 /* ---- Активности (Андрей 13.12.2026): жёлтые пометки ---- */
 .ph-act-mark-l { stroke: #9aa0a6; stroke-width: 1.6; stroke-dasharray: 0.1 4; stroke-linecap: round; }
 .ph-act-mark-d { fill: #f5c518; }
-.ph-act-mark-t { font-size: 10px; font-weight: 600; fill: #6b5200; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.ph-act-mark-t { font-size: 10px; font-weight: 400; fill: #8a8f98; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 .ph-chip-act { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: #fff4c2; color: #6b5200; white-space: nowrap; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
 .ph-chip-act::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: #f5c518; }
 .ph-news li.is-act { background: #fffbe6; margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-radius: 10px; border-bottom-color: transparent; }
@@ -2582,30 +2582,35 @@ dash.calc('journal_counts', {
   const ACTS = () => rowsOf('activities');
   const actShort = (a) => { const d1 = dateRu(a.date_from), d2 = dateRu(a.date_to); return d1 === d2 ? d1 : `${d1} – ${d2}`; };
   function actsBetween(fromIso, toIso) { return ACTS().filter((a) => a.date_from <= toIso && a.date_to >= fromIso); }
+  // Андрей 13.12.2026: вертикаль из точек, жёлтая точка внизу (на нуле), подпись — вдоль вертикали, серым и тонко;
+  // у всех подписей конец на одной высоте — сверху графика, чтобы они ровнялись
   function drawActMarks(svg, xOf, fromIso, toIso, top, bottom, left, right) {
-    const list = ACTS().filter((a) => a.date_from >= fromIso && a.date_from <= toIso).sort((a, b) => (a.date_from < b.date_from ? -1 : 1));
-    let lastEnd = -Infinity, row = 0;
+    const list = ACTS().filter((a) => a.date_from >= fromIso && a.date_from <= toIso);
     for (const a of list) {
       const xx = xOf(a.date_from);
       if (!isNum(xx)) continue;
       const g = svg.append('g').attr('class', 'ph-act-mark');
-      row = xx - lastEnd < 12 ? row + 1 : 0;
-      const yy = Math.max(6, top - 8 - row * 12);
-      g.append('line').attr('class', 'ph-act-mark-l').attr('x1', xx).attr('x2', xx).attr('y1', yy).attr('y2', bottom);
-      g.append('circle').attr('class', 'ph-act-mark-d').attr('cx', xx).attr('cy', yy).attr('r', 4);
-      const text = `${a.title} · ${actShort(a)}`;
-      const t = g.append('text').attr('class', 'ph-act-mark-t').attr('y', yy).attr('dy', '0.32em').text(text);
-      const w = measure(svg, text, 'ph-act-mark-t');
-      if (xx + 8 + w <= right) t.attr('x', xx + 8); else t.attr('x', xx - 8).attr('text-anchor', 'end');
+      g.append('line').attr('class', 'ph-act-mark-l').attr('x1', xx).attr('x2', xx).attr('y1', top).attr('y2', bottom);
+      g.append('circle').attr('class', 'ph-act-mark-d').attr('cx', xx).attr('cy', bottom).attr('r', 4);
+      const tx = xx + 4 + 3;  // правее вертикали
+      // подпись умещается между верхом графика и жёлтой точкой; длинная — с многоточием
+      const room = bottom - top - 10;
+      let text = `${a.title} · ${actShort(a)}`;
+      if (measure(svg, text, 'ph-act-mark-t') > room) {
+        let t = a.title;
+        while (t.length > 3 && measure(svg, t + '…', 'ph-act-mark-t') > room) t = t.slice(0, -1);
+        text = t + '…';
+      }
+      g.append('text').attr('class', 'ph-act-mark-t').attr('transform', `translate(${tx},${top}) rotate(-90)`).attr('text-anchor', 'end')
+        .attr('dy', '0.32em').text(text);
       g.append('title').text(`${a.kind_name}: ${a.title} (${actShort(a)})${a.verdict ? ' — ' + a.verdict : ''}`);
-      lastEnd = xx + 8 + w;
     }
   }
   function drawLines(box, data, series, opt) {
     box.replaceChildren();
     if (!data.length) { box.append(el('p', 'ph-empty', 'Нет данных за период')); return; }
     const nActs = opt.marks && data.length ? ACTS().filter((a) => a.date_from >= String(data[0].date).slice(0, 10) && a.date_from <= String(data[data.length - 1].date).slice(0, 10)).length : 0;
-    const W = Math.max(280, box.clientWidth), H = (opt.height || 210) + Math.min(2, nActs) * 12, mt = 12 + Math.min(2, nActs) * 12, mb = 26;
+    const W = Math.max(280, box.clientWidth), H = (opt.height || 210) + (nActs ? 10 : 0), mt = 12 + (nActs ? 10 : 0), mb = 26;
     const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', opt.label);
     const dates = data.map((d) => new Date(String(d.date).slice(0, 10) + 'T00:00:00Z'));
     const vals = series.flatMap((s) => data.map((d) => num(d[s.key])).filter(isNum));
@@ -3554,7 +3559,7 @@ dash.calc('journal_counts', {
     box.replaceChildren();
     if (!rows.length) { box.append(el('p', 'ph-empty', 'Нет данных за период')); return; }
     const nActs = ACTS().filter((a) => a.date_from >= String(rows[0].date).slice(0, 10) && a.date_from <= String(rows[rows.length - 1].date).slice(0, 10)).length;
-    const W = Math.max(260, box.clientWidth), H = 130 + Math.min(2, nActs) * 12, mt = 8 + Math.min(2, nActs) * 12, mb = 22;
+    const W = Math.max(260, box.clientWidth), H = 130 + (nActs ? 30 : 0), mt = 8 + (nActs ? 10 : 0), mb = 22;
     const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
       .attr('aria-label', 'Заходы по дням: этот период и прошлый');
     const vals = rows.flatMap((r) => [num(r[key]), num(r['prev_' + key])]).filter(isNum);
