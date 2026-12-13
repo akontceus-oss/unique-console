@@ -461,7 +461,9 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-src > div.ph-src-acts { background: #fffbe6; box-shadow: inset 0 0 0 1.5px #f5c518; align-content: start; }
 .ph-src-acts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; line-height: 1.35; }
 .ph-src-acts li { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
-.ph-src-acts .ph-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ph-src-acts .ph-act-name { flex: 1 1 auto; min-width: 5.5em; overflow: hidden; text-overflow: ellipsis; }
+/* Андрей 13.12.2026: на телефоне — на две плитки, название сокращается, числа видны целиком */
+@media (max-width: 899px) { .ph-src > div.ph-src-acts { grid-column: 1 / -1; } .ph-src-acts li { gap: 8px; } }
 .ph-src-acts .ph-act-n { flex: none; font-size: 11px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
 .ph-src-acts .ph-act-l { font-size: 13px; font-weight: 500; color: #55585f; }
 .ph-src-acts .ph-act-b { font-size: 15px; font-weight: 700; color: #1f7a4d; }
