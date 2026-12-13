@@ -113,6 +113,16 @@ def _site_breakdown(session: Session, d1: date, d2: date) -> list[dict]:
     return site_breakdown(session, d1, d2)
 
 
+def _season_sets(session) -> dict:
+    """Календарь сезона (Андрей 13.12.2026): прогноз праздников по неделям, месяцы, каникулы и праздники."""
+    from .pipeline.normalize import today_local
+    from .pipeline.seasonality import forecast
+
+    f = forecast(session, today_local())
+    return {"season_weeks": f["weeks"], "season_months": f["months"], "season_special": f["special"],
+            "season_meta": [{"trend": f["trend"], "avg_week": f["avg_week"], "history_from": f["history_from"]}]}
+
+
 def _bookings_by_day_sets(session, d2) -> dict:
     from .pipeline.bookings_by_day import bookings_by_day
 
@@ -239,6 +249,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "site_breakdown": _site_breakdown(session, d1, d2),
         "lead_quality": _lead_quality(session, d1, d2),
         **_bookings_by_day_sets(session, d2),
+        **_season_sets(session),
         "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),

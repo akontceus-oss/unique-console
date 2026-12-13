@@ -423,7 +423,7 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-gauge { min-width: 56px; }
 .ph-kpi-goal { font-size: 13px; color: #6a6a72; margin-top: 4px; }
 .ph-gauges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; }
-.ph-gauge { flex: 1; min-width: 84px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.ph-gauge { flex: 1; min-width: 70px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .ph-gauge > b { font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .ph-gauge-bar { position: relative; width: 28px; height: 150px; border-radius: 14px; background: #f1efe8; }
 .ph-gauge-bar i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 14px; }
@@ -478,7 +478,7 @@ body { -webkit-font-smoothing: antialiased; }
 /* Плитки «Источники» (04.12.2026): переходы мелко | брони крупно зелёным */
 .ph-src { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: 12px; }
 .ph-src > div { background: var(--color-bg-subtle); border-radius: 18px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
-.ph-src-name { font-size: 14px; font-weight: 500; color: var(--color-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-src-name { font-size: 14px; font-weight: 500; color: var(--color-fg); line-height: 1.25; }
 .ph-src-nums { display: flex; align-items: flex-end; gap: 12px; }
 .ph-src-nums > span { display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
 .ph-src-nums small { font-size: 11px; color: var(--color-fg-muted); line-height: 1.2; }
@@ -535,12 +535,39 @@ body { -webkit-font-smoothing: antialiased; }
   [data-role=director] .ph-site-row { font-size: 11px; grid-template-columns: 1fr auto; }
   [data-role=director] .ph-site-row .ph-trend { display: none; }
 }
+.ph-bmonth-past { font-size: 9.5px; fill: #6a6a72; font-variant-numeric: tabular-nums; }
 .ph-bmonth-year { stroke: #d9d6cc; stroke-width: 1; stroke-dasharray: 3 3; }
+.ph-fold { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 6px; padding: 0;
+  border: 1px solid #d9d6cc; border-radius: 6px; background: #fff; color: #4a4a52; font: 600 13px/1 inherit; cursor: pointer; vertical-align: 1px; }
+.ph-fold:hover { border-color: #5b4be8; color: #5b4be8; }
+.ph-fold[aria-expanded="true"] { background: #f1efff; border-color: #5b4be8; color: #5b4be8; }
+.ph-src-sites { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: 11px; color: #8a8a92; }
+.ph-src-sites span { display: inline-flex; align-items: center; gap: 4px; }
+.ph-src-sites i { width: 6px; height: 6px; border-radius: 50%; }
 .ph-src-det { font-size: 11px; color: #8a8a92; font-weight: 400; }
 /* ---- SEO: два графика в одном блоке ---- */
 .ph-seo-grid { gap: 16px 32px; margin-top: 8px; }
 .ph-seo-part h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 .ph-seo-part .ph-sub { margin-top: 0; }
+.ph-ybiz-src { margin-top: 6px; font-size: 12px; color: #6a6a72; }
+.ph-ybiz-src span[title] { border-bottom: 1px dotted #b8bcc4; cursor: help; }
+@media (min-width: 900px) { .ph-gauges { flex-wrap: nowrap; } .ph-gauge { min-width: 0; } .ph-gauge small { font-size: 10.5px; } .ph-gauge > b { font-size: 17px; white-space: nowrap; letter-spacing: -0.02em; } }
+/* ---- Календарь ---- */
+.ph-cal-special { fill: #fff3e6; }
+.ph-cal-ago { stroke: #8a8f98; stroke-width: 2; stroke-dasharray: 3 2; }
+.ph-cal-mark { font-size: 11px; font-weight: 600; }
+.ph-cal-mark.is-peak { fill: #1f7a4d; }
+.ph-cal-mark.is-dip { fill: #b02a35; }
+.ph-cal-list { display: flex; flex-direction: column; gap: 6px; }
+.ph-cal-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #f0eee8; }
+.ph-cal-row b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ph-cal-k { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #f3f3ee; color: #4a4a52; white-space: nowrap; }
+.ph-cal-new_year { background: #fbe0e2; color: #b02a35; }
+.ph-cal-school { background: #fff3e6; color: #a25a17; }
+.ph-cal-summer { background: #fff7cc; color: #7a6510; }
+.ph-cal-holiday { background: #e8e5ff; color: #4a3fc2; }
+.ph-cal-weights { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.ph-cal-weights b { display: inline-block; min-width: 36px; }
 /* ---- Брони по дням ---- */
 .ph-bday-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 6px; }
 .ph-bday-stat { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; }
@@ -597,7 +624,7 @@ body { -webkit-font-smoothing: antialiased; }
   <div class="ph-topline" id="dash-topline" hidden></div>
   <header class="ph-head" id="top">
     <h1 class="ph-title">Unique console</h1>
-    <p class="ph-takeaway" id="takeaway" data-mod="direct">За последние <b data-source="kpi" data-field="value" data-where="metric=period_days" class="dash-skeleton">—</b> <span data-plural="period_days" data-forms="день|дня|дней"></span> Директ дал <b data-source="kpi" data-field="value" data-where="metric=leads_direct" class="dash-skeleton">—</b> <span data-plural="leads_direct" data-forms="заявку|заявки|заявок"></span> и <b data-source="kpi" data-field="value" data-where="metric=bookings_direct" class="dash-skeleton">—</b> <span data-plural="bookings_direct" data-forms="бронь|брони|броней"></span>. Бронь обошлась в <b data-source="kpi" data-field="value" data-where="metric=cpb" class="dash-skeleton">—</b> — <span id="cpb-verdict"></span> <span data-source="kpi" data-field="value" data-where="metric=target_cpb" class="dash-skeleton">—</span>.</p>
+    <p class="ph-takeaway" id="takeaway" data-mod="direct"><span id="takeaway-period">За период</span> Директ дал <b data-source="kpi" data-field="value" data-where="metric=leads_direct" class="dash-skeleton">—</b> <span data-plural="leads_direct" data-forms="заявку|заявки|заявок"></span> и <b data-source="kpi" data-field="value" data-where="metric=bookings_direct" class="dash-skeleton">—</b> <span data-plural="bookings_direct" data-forms="бронь|брони|броней"></span>. Бронь обошлась в <b data-source="kpi" data-field="value" data-where="metric=cpb" class="dash-skeleton">—</b> — <span id="cpb-verdict"></span> <span data-source="kpi" data-field="value" data-where="metric=target_cpb" class="dash-skeleton">—</span>.</p>
     <p class="ph-note" id="ph-note">Демо-данные: вымышленный детский центр в Ереване, период <span data-source="kpi" data-field="label" data-where="metric=period_days" class="dash-skeleton">—</span>. Все цифры сгенерированы платформой; живые появятся после подключения кабинета клиента.</p>
     <div class="ph-period" id="seg-period" hidden>
       <div class="ph-seg" id="period-quick" role="group" aria-label="Период">
@@ -614,6 +641,7 @@ body { -webkit-font-smoothing: antialiased; }
 
   <nav class="ph-tabs" role="tablist" aria-label="Разделы">
     <button class="ph-tab" role="tab" data-tab="dashboard" aria-selected="true">Дашборд</button>
+    <button class="ph-tab" role="tab" data-tab="calendar" aria-selected="false">Календарь</button>
     <button class="ph-tab" role="tab" data-tab="summary" aria-selected="false">Сводка</button>
     <button class="ph-tab" role="tab" data-tab="placements" data-mod="direct" aria-selected="false">Площадки РСЯ</button>
     <button class="ph-tab" role="tab" data-tab="campaigns" data-mod="direct" aria-selected="false">Кампании</button>
@@ -786,6 +814,32 @@ body { -webkit-font-smoothing: antialiased; }
         </table>
         <p class="ph-empty" id="e-traffic" hidden>Заходов по источникам пока нет. Они появятся после ближайшего сбора Метрики: в первый раз консоль заберёт историю за полгода.</p>
       </div>
+    </div>
+  </section>
+
+  <!-- ============================ Календарь (Андрей 13.12.2026) ============================ -->
+  <section class="ph-page" id="calendar" role="tabpanel" aria-label="Календарь" hidden>
+    <div class="ph-card ph-block">
+      <h2 id="cal-title">Прогноз праздников по неделям</h2>
+      <p class="ph-sub" id="cal-sub"></p>
+      <div class="ph-bday-legend" id="cal-legend"></div>
+      <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="cal-axis"></svg><div class="ph-bday-scroll" id="cal-scroll"></div></div>
+    </div>
+    <div class="ph-grid">
+      <div class="ph-card ph-block">
+        <h2>Каникулы и праздники впереди</h2>
+        <p class="ph-sub">Одноклассники разъезжаются — собрать день рождения трудно. Насколько обычно меньше — по прошлым годам</p>
+        <div class="ph-cal-list" id="cal-special"></div>
+      </div>
+      <div class="ph-card ph-block">
+        <h2>По месяцам</h2>
+        <p class="ph-sub">Прошлый год — сколько прошло; этот — прогноз и сколько уже записано</p>
+        <div class="ph-cal-list" id="cal-months"></div>
+      </div>
+    </div>
+    <div class="ph-card ph-block">
+      <h2>Как считается «Погода в бизнесе»</h2>
+      <div class="ph-sub" id="cal-method"></div>
     </div>
   </section>
 
@@ -3468,14 +3522,28 @@ dash.calc('journal_counts', {
       + `. Данные по ${dateRu(s.last_date)}.`;
     card.append(was);
     const daily = rowsOf('ybiz_daily');
-    const svc = rowsOf('ybiz_services').slice(0, 5);
-    const color = (i) => dash.colors[(i + 5) % dash.colors.length];
-    const series = svc.length ? svc.map((r, i) => ({ key: r.key, name: r.service, color: color(i) }))
-      : [{ key: main, name: main === 'views' ? 'Просмотры' : 'Переходы в профиль', color: dash.colors[5] }];
+    // Андрей 13.12: на графике — что люди делают в карточке: звонят, пишут, строят маршрут, идут на сайт
+    const ACT = [['call', 'Позвонить', '#2e9e5b'], ['messenger', 'Мессенджеры', '#5b4be8'], ['route', 'Маршрут', '#ee7a3b'], ['site', 'На сайт', '#4f8ef7']]
+      .filter(([k]) => num(s[k]) || daily.some((r) => num(r[k])));
     const box = el('div', 'ph-chart');
     card.append(box);
-    drawLines(box, daily, series, { fmt: int, tick: (t) => nf.format(t), label: title + ' по дням', height: 170,
-      legend: svc.length ? svc.map((r, i) => ({ color: color(i), value: int(r.value), name: r.service })) : 'below' });
+    if (ACT.length) {
+      drawLines(box, daily, ACT.map(([k, n, c]) => ({ key: k, name: n, color: c })), { fmt: int, tick: (t) => nf.format(t),
+        label: 'Действия в карточке по дням', height: 170, legend: ACT.map(([k, n, c]) => ({ color: c, value: int(s[k]), name: n })) });
+    } else {
+      drawLines(box, daily, [{ key: main, name: main === 'views' ? 'Просмотры' : 'Переходы в профиль', color: dash.colors[5] }],
+        { fmt: int, tick: (t) => nf.format(t), label: title + ' по дням', height: 170, legend: 'below' });
+    }
+    // откуда смотрели карточку — мелко, с пояснением
+    const svc = rowsOf('ybiz_services');
+    if (svc.length) {
+      const HINT = { 'Прямые заходы': 'нашли в Яндексе или на Картах сами', 'Переходы с сайтов': 'по ссылке на карточку с других сайтов',
+        'Реклама': 'показ карточки в рекламе Яндекса (приоритетное размещение)', 'Внутренние переходы': 'перешли внутри Карт: из подборок, с соседних организаций' };
+      const src = el('div', 'ph-ybiz-src');
+      src.append(el('span', 'ph-ybiz-src-h', 'Откуда открывали карточку: '));
+      svc.forEach((r, i) => { const sp = el('span', '', `${i ? ' · ' : ''}${r.service} ${int(r.value)}`); if (HINT[r.service]) sp.title = HINT[r.service]; src.append(sp); });
+      card.append(src);
+    }
   }
 
   // заходы по двум сайтам (Андрей 11.12): строки «сайт — число, стрелка»
@@ -3529,9 +3597,17 @@ dash.calc('journal_counts', {
   function dashNews(K, regs, pd) {
     const list = document.getElementById('dash-news');
     list.replaceChildren();
-    document.getElementById('news-sub').textContent = isNum(pd)
-      ? `Последние ${nf.format(pd)} ${plural(pd, ['день', 'дня', 'дней'])} против ${nf.format(pd)} ${plural(pd, ['дня', 'дней', 'дней'])} до этого. Зелёное — хорошо, красное — стоит присмотреться`
-      : 'Сравниваем с таким же периодом до этого';
+    // Андрей 13.12: датами, а не «последние 13 дней»
+    const pl = (rowsOf('kpi').find((r) => r.metric === 'period_days') || {}).label || '';
+    const [pf, pt] = pl.split(' — ');
+    const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+    const span = (a, b) => (a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${GEN[b.getMonth()]}` : `${a.getDate()} ${GEN[a.getMonth()]} – ${b.getDate()} ${GEN[b.getMonth()]}`);
+    if (pf && pt && isNum(pd)) {
+      const a = new Date(pf + 'T12:00:00'), b = new Date(pt + 'T12:00:00');
+      const pb = new Date(a); pb.setDate(pb.getDate() - 1);
+      const pa = new Date(pb); pa.setDate(pa.getDate() - (pd - 1));
+      document.getElementById('news-sub').textContent = `${span(a, b)} против ${span(pa, pb)}. Зелёное — хорошо, красное — стоит присмотреться`;
+    } else document.getElementById('news-sub').textContent = 'Сравниваем с таким же периодом до этого';
     const items = [
       ['visits_search_yandex', 'Заходы из Яндекс Поиска', 'pl'],
       ['visits_search_google', 'Заходы из Google Поиска', 'pl'],
@@ -3800,7 +3876,9 @@ dash.calc('journal_counts', {
     na: '<circle cx="16" cy="16" r="3" fill="#C9C7BF"/>',
   };
   const svgIcon = (inner, size, vb) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('viewBox', vb); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
-  const GAUGE_FMT = { bookings_ahead: int, parties_month: int, leads_month: int, conversion: pct, seo: (v) => (num(v) > 0 ? '+' : '') + int(v), cpl: money, cpb: money };
+  const GAUGE_FMT = { bookings_ahead: int, parties_month: int, in_work: int, leads_month: int, conversion: pct, seo: (v) => (num(v) > 0 ? '+' : '') + int(v), cpl: moneyK, cpb: moneyK };
+  // цены в шкалах — коротко: «12,9 тыс ₽», чтобы семь шкал помещались в ряд
+  function moneyK(v) { v = num(v); if (!isNum(v)) return '—'; return v >= 1000 ? nf1.format(Math.round(v / 100) / 10) + 'к' + curSign() : money(v); }
   const lc = (t) => t.replace('Директ', '\u0000').toLowerCase().replace('\u0000', 'Директ');  // «цена брони Директ»
   const gaugeColor = (sc) => (sc >= 60 ? '#2E9E6A' : sc >= 40 ? '#E9A23B' : '#D9464F');
   function dashBiz() {
@@ -3917,13 +3995,30 @@ dash.calc('journal_counts', {
       if (r.details) nm.append(el('small', 'ph-src-det', ' (' + r.details + ')'));
       row.append(sw, nm, el('span', 'ph-dl-l', int(r.leads)), cell(r.bookings));
       lg.append(row);
+      // Андрей 13.12: расшифровки свёрнуты, раскрываются плюсиком
+      const fold = (headRow, subRows) => {
+        if (!subRows.length) return;
+        const btn = el('button', 'ph-fold', '+');
+        btn.type = 'button';
+        btn.setAttribute('aria-expanded', 'false');
+        btn.title = 'Показать расшифровку';
+        headRow.children[1].prepend(btn);
+        for (const x of subRows) { x.hidden = true; lg.append(x); }
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const open = btn.getAttribute('aria-expanded') !== 'true';
+          btn.setAttribute('aria-expanded', String(open));
+          btn.textContent = open ? '−' : '+';
+          for (const x of subRows) x.hidden = !open;
+        });
+      };
       if (r.source === 'Поиск') {
-        // «Поиск» — со слов клиента (тег в панели) или по метке; это не визиты Метрики, поэтому отдельно от «Сайта»
-        for (const x of rowsOf('search_breakdown')) {
+        // «Поиск» — со слов клиента (канал в панели); это не визиты Метрики, поэтому отдельно от «Сайта»
+        fold(row, rowsOf('search_breakdown').map((x) => {
           const sub = el('div', 'ph-sub-how');
           sub.append(el('span'), el('span', '', x.how_name), el('span', 'ph-dl-l', int(x.leads)), cell(x.bookings));
-          lg.append(sub);
-        }
+          return sub;
+        }));
         return;
       }
       if (r.source !== 'Сайт' || !sites.length) return;
@@ -3933,11 +4028,11 @@ dash.calc('journal_counts', {
         head.append(el('span'), el('span', '', list[0].site_name), el('span', 'ph-dl-l', int(d3.sum(list, (x) => num(x.leads)))),
           cell(d3.sum(list, (x) => num(x.bookings))));
         lg.append(head);
-        for (const x of list) {
+        fold(head, list.map((x) => {
           const sub = el('div', 'ph-sub-how');
           sub.append(el('span'), el('span', '', x.how_name), el('span', 'ph-dl-l', int(x.leads)), cell(x.bookings));
-          lg.append(sub);
-        }
+          return sub;
+        }));
       }
     });
     if (none && num(none.leads)) {
@@ -4019,8 +4114,21 @@ dash.calc('journal_counts', {
       if (nl && nb) parts.push('конверсия ' + Math.round(100 * nb / nl) + '%');
       foot.textContent = parts.join(' · ');
       c.append(foot);
+      // Андрей 13.12: на какой сайт были переходы — Happy Birthday или Внуково
+      if (r.visits_from !== 'direct' && (num(r.visits_hbmsk) || num(r.visits_vnukovo))) {
+        const sf = el('div', 'ph-src-sites');
+        for (const [k, v] of [['hbmsk', r.visits_hbmsk], ['vnukovo', r.visits_vnukovo]]) {
+          if (!num(v)) continue;
+          const sp = el('span'); const i = el('i'); i.style.background = SITE_COLOR[k];
+          sp.append(i, document.createTextNode(`${SITE_SHORT[k]} ${int(v)}`));
+          sf.append(sp);
+        }
+        c.append(sf);
+      }
+      if (SEARCH_SAID[r.key]) c.title += '. Заявки — те, где клиент сам сказал, что нашёл через этот поиск (канал в панели); на какой сайт он заходил, неизвестно. Переходы — все заходы из этого поиска на сайты по Метрике';
       return c;
   }
+  const SEARCH_SAID = { search_yandex: true, search_google: true };
 
 
   // ---- Брони по дням (Андрей 11.12.2026): месяц периода, тонкие столбики — прошлые годы, жирный — текущий,
@@ -4190,7 +4298,7 @@ dash.calc('journal_counts', {
       const future = yy > cur || (yy === cur && m > curRow.month);
       if (isCur) { curX = x0 + gW / 2; svg.append('rect').attr('x', x0 + 2).attr('y', top - 10).attr('width', gW - 4).attr('height', H - top - 4).attr('rx', 10).attr('class', 'ph-bday-today'); }
       if (m === 1 && i > 0) svg.append('line').attr('x1', x0).attr('x2', x0).attr('y1', top - 6).attr('y2', H - 4).attr('class', 'ph-bmonth-year');
-      const thinW = Math.min(8, gW * 0.1), mainW = Math.min(26, gW * 0.34);
+      const thinW = Math.min(15, gW * 0.19), mainW = Math.min(24, gW * 0.3);  // Андрей 13.12: прошлые годы шире и с числами
       const bars = [...AGO.map((a) => ({ v: val[(yy - a.k) + '-' + m], w: thinW, color: a.color, label: `${MS[m - 1]} ${yy - a.k}` })),
         { v: val[yy + '-' + m], w: mainW, color: future ? '#9fd6b4' : '#2e9e5b', label: `${MS[m - 1]} ${yy}` + (future ? ' (уже записано)' : isCur ? ' (прошло и записано)' : ''), main: true }]
         .filter((b) => b.main || b.v > 0);
@@ -4201,7 +4309,7 @@ dash.calc('journal_counts', {
         const h = Math.max(v > 0 ? 3 : 0, y(0) - y(v));
         if (h > 0) svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', b.w).attr('height', h).attr('rx', Math.min(6, b.w / 2)).attr('fill', b.color)
           .append('title').text(`${b.label}: ${v} ${plural(v, UNITS())}`);
-        if (b.main && v > 0) svg.append('text').attr('x', x + b.w / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bday-val').text(v);
+        if (v > 0) svg.append('text').attr('x', x + b.w / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', b.main ? 'ph-bday-val' : 'ph-bmonth-past').text(v);
         x += b.w + 3;
       }
       svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 20).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (isCur ? ' is-today' : '')).text(MS[m - 1]);
@@ -4209,6 +4317,82 @@ dash.calc('journal_counts', {
     });
     // январь текущего года — слева; если текущий месяц не помещается, сдвигаем так, чтобы он был виден по центру
     scroll.scrollLeft = curX != null && curX > scroll.clientWidth - gW ? Math.max(0, curX - scroll.clientWidth / 2) : 0;
+  }
+
+
+  // ---- Календарь сезона (Андрей 13.12.2026): прогноз праздников по неделям с учётом каникул и прошлых лет
+  function drawCalendar() {
+    const W_ = rowsOf('season_weeks');
+    const meta = rowsOf('season_meta')[0] || {};
+    const U = UNITS();
+    const short = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${RU_MONTHS[d.getMonth()]}`; };
+    document.getElementById('cal-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' по неделям';
+    document.getElementById('cal-sub').textContent = W_.length
+      ? `Норма недели — сколько было в эти же недели прошлых лет (тот же день недели), с поправкой на тренд: сейчас ${meta.trend >= 1 ? '+' : ''}${Math.round((meta.trend - 1) * 100)}% к прошлому году. История — с ${dateRu(meta.history_from)}. Средняя неделя прогноза — ${one(meta.avg_week)}.`
+      : 'Нет истории праздников — загрузите её во вкладке «Подключения»';
+    const lg = document.getElementById('cal-legend'); lg.replaceChildren();
+    const item = (color, text, line) => { const a = el('span'); const i = el('i', line ? 'ph-bday-line' : ''); if (!line) i.style.background = color; else i.style.borderTopColor = color; a.append(i, document.createTextNode(text)); lg.append(a); };
+    item('#d7d2f7', 'прогноз (норма недели)'); item('#2e9e5b', 'уже записано'); item('#8a8f98', 'год назад', true);
+    const scroll = document.getElementById('cal-scroll'); scroll.replaceChildren();
+    const ax = d3.select('#cal-axis'); ax.selectAll('*').remove();
+    if (!W_.length) return;
+    const H = 260, top = 30, bottom = 44;
+    const maxV = Math.max(10, d3.max(W_, (r) => Math.max(num(r.forecast) || 0, num(r.booked) || 0, num(r.year_ago) || 0)));
+    const y = d3.scaleLinear().domain([0, maxV]).nice().range([H - bottom, top]);
+    ax.attr('width', 34).attr('height', H);
+    for (const t of y.ticks(5)) ax.append('text').attr('x', 28).attr('y', y(t) + 4).attr('text-anchor', 'end').attr('class', 'ph-bday-tick').text(t);
+    const gW = scroll.clientWidth < 600 ? scroll.clientWidth / 5 : Math.max(46, scroll.clientWidth / W_.length);
+    const Wd = gW * W_.length;
+    const svg = d3.select(scroll).append('svg').attr('width', Wd).attr('height', H);
+    for (const t of y.ticks(5)) svg.append('line').attr('x1', 0).attr('x2', Wd).attr('y1', y(t)).attr('y2', y(t)).attr('class', 'ph-bday-grid');
+    W_.forEach((r, i) => {
+      const x0 = i * gW, cx = x0 + gW / 2;
+      if (r.special && r.special.length) svg.append('rect').attr('x', x0 + 1).attr('y', top - 22).attr('width', gW - 2).attr('height', H - top + 18 - bottom + 4).attr('rx', 8).attr('class', 'ph-cal-special')
+        .append('title').text(r.special.join(', '));
+      const bw = Math.min(30, gW * 0.6);
+      const f = num(r.forecast) || 0, b = num(r.booked) || 0;
+      svg.append('rect').attr('x', cx - bw / 2).attr('y', y(f)).attr('width', bw).attr('height', y(0) - y(f)).attr('rx', 6).attr('fill', '#d7d2f7')
+        .append('title').text(`${short(r.from)} – ${short(r.to)}: прогноз ${one(f)}, записано ${b}` + (r.year_ago != null ? `, год назад ${r.year_ago}` : '') + (r.special.length ? ' · ' + r.special.join(', ') : ''));
+      if (b > 0) svg.append('rect').attr('x', cx - bw / 2 + 4).attr('y', y(b)).attr('width', bw - 8).attr('height', y(0) - y(b)).attr('rx', 4).attr('fill', '#2e9e5b');
+      if (r.year_ago != null) svg.append('line').attr('x1', cx - bw / 2 - 3).attr('x2', cx + bw / 2 + 3).attr('y1', y(r.year_ago)).attr('y2', y(r.year_ago)).attr('class', 'ph-cal-ago');
+      if (r.mark) svg.append('text').attr('x', cx).attr('y', y(Math.max(f, b, num(r.year_ago) || 0)) - 6).attr('text-anchor', 'middle')
+        .attr('class', 'ph-cal-mark ' + (r.mark === 'peak' ? 'is-peak' : 'is-dip')).text((r.mark === 'peak' ? '▲ ' : '▼ ') + Math.round(f));
+      const d = new Date(r.from + 'T12:00:00');
+      svg.append('text').attr('x', cx).attr('y', H - 24).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (i === 0 ? ' is-today' : '')).text(d.getDate());
+      if (i === 0 || d.getDate() <= 7) svg.append('text').attr('x', cx).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd').text(RU_MONTHS[d.getMonth()]);
+    });
+    // каникулы и праздники впереди: насколько обычно меньше
+    const list = document.getElementById('cal-special'); list.replaceChildren();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const avg = num(meta.avg_week) || 0;
+    for (const p of rowsOf('season_special').filter((x) => x.to >= todayIso).slice(0, 8)) {
+      const wk = W_.filter((r) => r.from <= p.to && r.to >= p.from);
+      const f = wk.length ? d3.mean(wk, (r) => num(r.forecast)) : null;
+      const row = el('div', 'ph-cal-row');
+      row.append(el('span', 'ph-cal-k ph-cal-' + p.kind, ({ new_year: 'Новый год', school: 'Каникулы', holiday: 'Праздники', summer: 'Лето' })[p.kind] || ''),
+        el('span', '', `${p.name} · ${short(p.from)} – ${short(p.to)}`),
+        el('b', '', f != null && avg ? `${f >= avg ? '+' : '−'}${Math.abs(Math.round((f / avg - 1) * 100))}% к средней неделе` : 'нет прогноза'));
+      list.append(row);
+    }
+    if (!list.children.length) list.append(el('div', 'ph-muted', 'Впереди ничего нет'));
+    // месяцы
+    const ml = document.getElementById('cal-months'); ml.replaceChildren();
+    const MS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+    const byKey = {}; for (const r of rowsOf('season_months')) byKey[r.year + '-' + r.month] = r;
+    for (const r of rowsOf('season_months').filter((x) => x.forecast != null)) {
+      const ago = byKey[(r.year - 1) + '-' + r.month];
+      const row = el('div', 'ph-cal-row');
+      row.append(el('span', 'ph-cal-k', `${MS[r.month - 1]} ${r.year}`),
+        el('span', '', `прогноз ~${int(r.forecast)} · записано ${int(r.booked)}`),
+        el('b', '', ago && ago.actual != null ? `год назад ${int(ago.actual)}` : '—'));
+      ml.append(row);
+    }
+    // как считается погода
+    const g = rowsOf('biz_gauges');
+    const m = document.getElementById('cal-method'); m.replaceChildren();
+    const ul = el('ul', 'ph-cal-weights');
+    for (const x of g) { const li = el('li'); li.append(el('b', '', (x.weight || 0) + '%'), document.createTextNode(' ' + x.label + (x.note ? ' — ' + x.note : ''))); ul.append(li); }
+    m.append(el('p', '', 'Каждая шкала — от 0 до 100, 50 — норма. Итог — среднее с весами: брони вперёд и праздники месяца важнее всего, Директ скачет от пары заявок — его вес меньше. Нормы броней и праздников — по сезону из этого календаря.'), ul);
   }
 
   function dashSources() {
@@ -4238,7 +4422,11 @@ dash.calc('journal_counts', {
       if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(box); return; }
       rows = rowsOf('source_tiles');
     }
-    for (const r of rows.filter((x) => x.key !== 'search')) box.append(srcTile(r, today));
+    for (const r of rows.filter((x) => x.key !== 'search')) {
+      const t = srcTile(SEARCH_SAID[r.key] ? { ...r, name: r.name + ' (со слов клиента)' } : r, today);
+      t.dataset.key = r.key;
+      box.append(t);
+    }
     // Андрей 11.12: сайт без рекламы по каждому сайту. Считаем как остальные плитки и кольцо «Откуда заявки»:
     // заявки — пришедшие в периоде, брони — сделанные в периоде (по дню брони, в том числе из заявок прошлых месяцев)
     if (!today) {
@@ -4254,9 +4442,14 @@ dash.calc('journal_counts', {
         const sv = vis ? num(vis.visits) : null;
         t.querySelector('.ph-src-foot').textContent = (sv != null ? `из поиска ${int(sv)} ${plural(sv, ['заход', 'захода', 'заходов'])} и ` : 'из поиска ')
           + `${int(fromSearch)} ${plural(fromSearch, ['заявка', 'заявки', 'заявок'])}`;
+        t.dataset.key = 'site_' + site;
         box.append(t);
       }
     }
+    // Андрей 13.12: порядок плиток — сайты, Директ, Instagram, 2ГИС, Ozon, остальные; Time Out и ВКонтакте в конце
+    const ORDER = ['site_hbmsk', 'site_vnukovo', 'direct', 'instagram', 'gis', 'ozon', 'search_yandex', 'search_google', 'maps', 'kp', 'timeout', 'vk'];
+    const rank = (k) => { const i = ORDER.indexOf(k); return i < 0 ? 9 : i; };
+    [...box.children].sort((a, b) => rank(a.dataset.key) - rank(b.dataset.key)).forEach((n) => box.append(n));
     const unk = rows.find((x) => x.key === 'search');
     if (unk && (num(unk.leads) || num(unk.bookings))) {
       note.hidden = false;
@@ -4352,6 +4545,13 @@ dash.calc('journal_counts', {
     kp.replaceChildren();
     const pl = (rowsOf('kpi').find((r) => r.metric === 'period_days') || {}).label || '';
     const [pf, pt] = pl.split(' — ');
+    // Андрей 13.12: не «за последние 13 дней», а календарными датами — «С 1 по 13 декабря»
+    if (pf && pt) {
+      const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+      const d1 = +pf.slice(8, 10), d2 = +pt.slice(8, 10), m1 = +pf.slice(5, 7), m2 = +pt.slice(5, 7);
+      document.getElementById('takeaway-period').textContent = pf === pt ? `${d2} ${GEN[m2 - 1]}`.replace(/^/, 'За ')
+        : m1 === m2 ? `С ${d1} по ${d2} ${GEN[m2 - 1]}` : `С ${d1} ${GEN[m1 - 1]} по ${d2} ${GEN[m2 - 1]}`;
+    }
     const MONTHS_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
     const inMonth = pf && pt && pf.slice(8, 10) === '01' && pf.slice(0, 7) === pt.slice(0, 7);
     const bookLabel = inMonth ? 'Брони, сделанные в ' + MONTHS_IN[Number(pf.slice(5, 7)) - 1] : 'Брони, сделанные за период';
@@ -4388,6 +4588,8 @@ dash.calc('journal_counts', {
   function drawPage() {
     if (active === 'dashboard') {
       drawDashboard();
+    } else if (active === 'calendar') {
+      drawCalendar();
     } else if (active === 'summary') {
       withData(document.getElementById('ch-cost'), 'daily', (rows) => drawCost(document.getElementById('ch-cost'), rows));
       withData(document.getElementById('ch-leads'), 'daily', (rows) => drawLines(document.getElementById('ch-leads'), rows,

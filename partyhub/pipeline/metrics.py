@@ -458,10 +458,13 @@ def source_tiles(session: Session, d1: date, d2: date) -> list[dict]:
     visits: dict[str, int] = {}
     prev_visits: dict[str, int] = {}
     has_cur = has_prev = False
+    from .site_breakdown import DOMAINS
+
+    by_site: dict[str, dict[str, int]] = {}  # Андрей 13.12.2026: переходы — на какой из двух сайтов
     rows = session.execute(select(TrafficStat.date, TrafficStat.source, TrafficStat.engine, TrafficStat.network,
-                                  TrafficStat.detail, TrafficStat.utm_source, TrafficStat.visits)
+                                  TrafficStat.detail, TrafficStat.utm_source, TrafficStat.visits, TrafficStat.site)
                            .where(TrafficStat.date.between(p1, d2))).all()
-    for d, src, eng, net, det, utm, v in rows:
+    for d, src, eng, net, det, utm, v, site in rows:
         cur = d >= d1
         if cur:
             has_cur = True
@@ -473,6 +476,10 @@ def source_tiles(session: Session, d1: date, d2: date) -> list[dict]:
         if key:
             box = visits if cur else prev_visits
             box[key] = box.get(key, 0) + int(v or 0)
+            sk = DOMAINS.get((site or "").lower().removeprefix("www."))
+            if cur and sk:
+                by_site.setdefault(key, {})
+                by_site[key][sk] = by_site[key].get(sk, 0) + int(v or 0)
 
     clicks = session.execute(select(func.sum(AdStat.clicks)).where(AdStat.date.between(d1, d2))).scalar() or 0
     prev_clicks = session.execute(select(func.sum(AdStat.clicks)).where(AdStat.date.between(p1, p2))).scalar() or 0
@@ -502,6 +509,8 @@ def source_tiles(session: Session, d1: date, d2: date) -> list[dict]:
             "visits_previous": pv,
             "visits_change": _div((v or 0) - pv, pv) if isinstance(v, int) and pv else None,
             "visits_from": direct_from if key == "direct" else "metrika",
+            "visits_hbmsk": by_site.get(key, {}).get("hbmsk"),
+            "visits_vnukovo": by_site.get(key, {}).get("vnukovo"),
             "leads": int(n_leads.get(key, 0)),
             "bookings": int(n_booked.get(key, 0)),
             "bookings_previous": int(p_booked.get(key, 0)),
