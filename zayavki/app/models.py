@@ -291,6 +291,8 @@ class Lead(Base):
     actions_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # напоминания в Telegram «заявка не обработана»: [[id сообщения, текст], ...] и отметка, что её взяли
     overdue_tg: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # «клиент написал ещё раз, 30 минут без ответа»: {"bumped": когда написал, "mid": id сообщения, "text": текст}
+    again_tg: Mapped[str | None] = mapped_column(Text, nullable=True)
     # перенесена с прошлой смены: от кого и когда
     moved_from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     moved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

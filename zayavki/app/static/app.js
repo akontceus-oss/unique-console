@@ -850,7 +850,7 @@ async function openLead(id) {
   const mgrHTML = canReassign
     ? `<select id="l-mgr" class="lt-mgr" title="Переназначить менеджера">${l.manager_id ? "" : '<option value="" selected>без менеджера</option>'}${state.meta.managers.filter((x) => x.active || x.id === l.manager_id).map((x) => `<option value="${x.id}" ${x.id === l.manager_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`
     : esc(l.manager || "без менеджера");
-  $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub ${canReassign ? "has-mgr" : ""}"><span class="lt-when">${whenText(l.created_at)} · </span>${mgrHTML}${l.employee_id ? " · оставил(а): " + esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "") : ""}</span>`;
+  $("#l-title").innerHTML = `<span class="lt-no">Заявка №${l.day_no}</span><span class="lt-sub ${canReassign ? "has-mgr" : ""}"><span class="lt-when">${whenText(l.created_at)} · </span>${mgrHTML}${l.employee_id ? `<span class="lt-emp"><span class="lt-dot"> · </span>оставил(а): ${esc((state.meta.employees || []).find((x) => x.id === l.employee_id)?.name || "")}</span>` : ""}</span>`;
   if (canReassign) $("#l-mgr").onchange = async (e) => {
     const mid = +e.target.value;
     try {
