@@ -176,7 +176,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     from .seasonality import Season
 
     season = Season(session, today)
-    unit = "Заезды" if get_settings().business_kind == "hotel" else "Праздники"
+    unit = {"hotel": "Заезды", "seo": "Заявки"}.get(get_settings().business_kind, "Праздники")
     # 1. брони на 30 дней вперёд — от прогноза: сколько праздников ждём на эти дни и сколько из них обычно
     #    уже записано к сегодняшнему дню (остальные запишутся позже — это нормально)
     end30 = today + timedelta(days=29)

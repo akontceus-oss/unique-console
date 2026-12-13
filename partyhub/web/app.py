@@ -354,7 +354,7 @@ GOAL_LABELS = {"target_cpl": "Цена заявки из Директа, {cur}",
 
 
 def _unit(kind: str) -> str:
-    return "брони" if kind == "hotel" else "праздника"
+    return {"hotel": "брони", "seo": "заявки"}.get(kind, "праздника")
 
 
 @app.post("/api/project/modules")
