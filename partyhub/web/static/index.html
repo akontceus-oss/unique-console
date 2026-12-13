@@ -568,12 +568,14 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-bday-day.is-today { font-weight: 700; fill: #5b4be8; }
 .ph-bday-wd { font-size: 10px; fill: #8a8f98; }
 .ph-bday-wd.is-we { fill: #b02a35; }
+/* блок выключен в «Подключениях» проекта (Андрей 13.12.2026) */
+[data-mod-off] { display: none !important; }
 </style>
 
 <div class="ph">
   <header class="ph-head" id="top">
     <h1 class="ph-title">Unique console</h1>
-    <p class="ph-takeaway" id="takeaway">За последние <b data-source="kpi" data-field="value" data-where="metric=period_days" class="dash-skeleton">—</b> <span data-plural="period_days" data-forms="день|дня|дней"></span> Директ дал <b data-source="kpi" data-field="value" data-where="metric=leads_direct" class="dash-skeleton">—</b> <span data-plural="leads_direct" data-forms="заявку|заявки|заявок"></span> и <b data-source="kpi" data-field="value" data-where="metric=bookings_direct" class="dash-skeleton">—</b> <span data-plural="bookings_direct" data-forms="бронь|брони|броней"></span>. Бронь обошлась в <b data-source="kpi" data-field="value" data-where="metric=cpb" class="dash-skeleton">—</b> — <span id="cpb-verdict"></span> <span data-source="kpi" data-field="value" data-where="metric=target_cpb" class="dash-skeleton">—</span>.</p>
+    <p class="ph-takeaway" id="takeaway" data-mod="direct">За последние <b data-source="kpi" data-field="value" data-where="metric=period_days" class="dash-skeleton">—</b> <span data-plural="period_days" data-forms="день|дня|дней"></span> Директ дал <b data-source="kpi" data-field="value" data-where="metric=leads_direct" class="dash-skeleton">—</b> <span data-plural="leads_direct" data-forms="заявку|заявки|заявок"></span> и <b data-source="kpi" data-field="value" data-where="metric=bookings_direct" class="dash-skeleton">—</b> <span data-plural="bookings_direct" data-forms="бронь|брони|броней"></span>. Бронь обошлась в <b data-source="kpi" data-field="value" data-where="metric=cpb" class="dash-skeleton">—</b> — <span id="cpb-verdict"></span> <span data-source="kpi" data-field="value" data-where="metric=target_cpb" class="dash-skeleton">—</span>.</p>
     <p class="ph-note" id="ph-note">Демо-данные: вымышленный детский центр в Ереване, период <span data-source="kpi" data-field="label" data-where="metric=period_days" class="dash-skeleton">—</span>. Все цифры сгенерированы платформой; живые появятся после подключения кабинета клиента.</p>
     <div class="ph-period" id="seg-period" hidden>
       <div class="ph-seg" id="period-quick" role="group" aria-label="Период">
@@ -591,14 +593,14 @@ body { -webkit-font-smoothing: antialiased; }
   <nav class="ph-tabs" role="tablist" aria-label="Разделы">
     <button class="ph-tab" role="tab" data-tab="dashboard" aria-selected="true">Дашборд</button>
     <button class="ph-tab" role="tab" data-tab="summary" aria-selected="false">Сводка</button>
-    <button class="ph-tab" role="tab" data-tab="placements" aria-selected="false">Площадки РСЯ</button>
-    <button class="ph-tab" role="tab" data-tab="campaigns" aria-selected="false">Кампании</button>
-    <button class="ph-tab" role="tab" data-tab="direct" aria-selected="false">Директ</button>
+    <button class="ph-tab" role="tab" data-tab="placements" data-mod="direct" aria-selected="false">Площадки РСЯ</button>
+    <button class="ph-tab" role="tab" data-tab="campaigns" data-mod="direct" aria-selected="false">Кампании</button>
+    <button class="ph-tab" role="tab" data-tab="direct" data-mod="direct" aria-selected="false">Директ</button>
     <button class="ph-tab" role="tab" data-tab="leads" aria-selected="false">Заявки</button>
-    <button class="ph-tab" role="tab" data-tab="journey" aria-selected="false">Путь клиента</button>
+    <button class="ph-tab" role="tab" data-tab="journey" data-mod="metrika" aria-selected="false">Путь клиента</button>
     <button class="ph-tab" role="tab" data-tab="processing" aria-selected="false">Обработка</button>
-    <button class="ph-tab" role="tab" data-tab="seo" aria-selected="false">SEO</button>
-    <button class="ph-tab" role="tab" data-tab="journal" aria-selected="false">Журнал правок<span class="ph-badge" id="journal-badge" data-source="journal_counts" data-field="count" data-where="status_code=proposed" hidden>—</span></button>
+    <button class="ph-tab" role="tab" data-tab="seo" data-mod="topvisor gsc" aria-selected="false">SEO</button>
+    <button class="ph-tab" role="tab" data-tab="journal" data-mod="direct" aria-selected="false">Журнал правок<span class="ph-badge" id="journal-badge" data-source="journal_counts" data-field="count" data-where="status_code=proposed" hidden>—</span></button>
     <button class="ph-tab" role="tab" data-tab="connections" aria-selected="false">Подключения</button>
   </nav>
 
@@ -622,18 +624,18 @@ body { -webkit-font-smoothing: antialiased; }
       <ul class="ph-news" id="dash-news"></ul>
     </div>
 
-    <div class="ph-hero" id="dash-hero">
-      <div class="ph-card" id="hero-yandex" data-key="search_yandex"></div>
-      <div class="ph-card" id="hero-google" data-key="search_google"></div>
-      <div class="ph-card" id="hero-maps" data-key="maps"></div>
-      <div class="ph-card" id="hero-ybiz" hidden></div>
+    <div class="ph-hero" id="dash-hero" data-mod="metrika ybiz">
+      <div class="ph-card" id="hero-yandex" data-key="search_yandex" data-mod="metrika"></div>
+      <div class="ph-card" id="hero-google" data-key="search_google" data-mod="metrika"></div>
+      <div class="ph-card" id="hero-maps" data-key="maps" data-mod="metrika ybiz"></div>
+      <div class="ph-card" id="hero-ybiz" data-mod="ybiz" hidden></div>
     </div>
 
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
     <div class="ph-card ph-block" id="card-bmonth">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bmonth-stat"></div>
-        <div class="ph-bday-titles"><h2>Праздники по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
+        <div class="ph-bday-titles"><h2 id="bmonth-title">Праздники по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
       </div>
       <div class="ph-bday-legend" id="bmonth-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
@@ -664,12 +666,12 @@ body { -webkit-font-smoothing: antialiased; }
         <div class="ph-donut-legend" id="donut-legend"></div>
       </div>
       <div class="ph-card" style="display:flex;flex-direction:column;gap:12px">
-        <div><h2>Брони на ближайшие 30 дней</h2><p class="ph-sub" id="wd-sub" style="margin:0">Праздники по дням недели</p></div>
+        <div><h2>Брони на ближайшие 30 дней</h2><p class="ph-sub" id="wd-sub" style="margin:0">По дням недели</p></div>
         <div class="ph-wdbars" id="ch-weekdays"></div>
       </div>
     </div>
 
-    <div class="ph-card ph-block" id="card-quality">
+    <div class="ph-card ph-block" id="card-quality" data-mod="zayavki">
       <h2>Качество заявок по площадкам</h2>
       <p class="ph-sub" id="q-sub">Сколько заявок с каждой площадки оказались целевыми — как в «Сводке» панели заявок</p>
       <div class="ph-q-legend" id="q-legend"></div>
@@ -683,14 +685,14 @@ body { -webkit-font-smoothing: antialiased; }
       <p class="ph-note">Целевые — все, кроме «новой», «написали, ждём ответа», «не дозвонились», «перестал отвечать», «просто покататься» и «нецелевой лид». «Ещё не ясно» — с клиентом пока не поговорили: часть станет целевыми. Брони и конверсия — из целевых заявок периода, как в «Сводке» панели. Удалённые заявки не считаются.</p>
     </div>
 
-    <div class="ph-card ph-block" id="card-sites" hidden>
+    <div class="ph-card ph-block" id="card-sites" data-mod="metrika" hidden>
       <h2>Посещаемость сайтов</h2>
       <p class="ph-sub" id="dash-sites-sub">Все заходы на каждый сайт по Яндекс Метрике, без переходов внутри сайта</p>
       <div class="ph-mini" id="dash-sites"></div>
       <div class="ph-chart" id="ch-sites"></div>
     </div>
 
-    <div class="ph-card ph-block" id="card-weather">
+    <div class="ph-card ph-block" id="card-weather" data-mod="weather">
       <h2>Погода и заявки</h2>
       <p class="ph-sub" id="wx-sub">Погода по Open-Meteo. Сравниваем с тем, насколько день отличался от обычного для этого дня недели</p>
       <div class="ph-wx-days" id="wx-forecast"></div>
@@ -719,14 +721,14 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
     </div>
 
-    <div class="ph-card ph-block" id="card-dash-seo">
+    <div class="ph-card ph-block" id="card-dash-seo" data-mod="topvisor">
       <h2>Позиции сайта в поиске</h2>
       <p class="ph-sub" id="dash-seo-sub">По данным Топвизора: последняя проверка против предыдущей</p>
       <div class="ph-mini" id="dash-seo"></div>
       <div class="ph-movers" id="dash-movers"></div>
     </div>
 
-    <div class="ph-card ph-block" id="card-seo-charts">
+    <div class="ph-card ph-block" id="card-seo-charts" data-mod="topvisor">
       <h2>SEO</h2>
       <div class="ph-grid ph-seo-grid" id="dash-seo-charts">
         <div class="ph-seo-part">
@@ -748,7 +750,7 @@ body { -webkit-font-smoothing: antialiased; }
       <div class="ph-mini" id="dash-ig"></div>
     </div>
 
-    <div class="ph-card ph-block" id="card-traffic">
+    <div class="ph-card ph-block" id="card-traffic" data-mod="metrika">
       <h2>Откуда приходят на сайт</h2>
       <p class="ph-sub">Все заходы на сайт по источникам, по Яндекс Метрике</p>
       <div class="ph-tablebox">
@@ -819,19 +821,19 @@ body { -webkit-font-smoothing: antialiased; }
       <p class="ph-sub">Серая полоса — заявки, цветная — брони. Источник берётся из колтрекинга, если звонка не было — из UTM-метки, если и её нет — из тега администратора в панели заявок</p>
       <div class="ph-hbars dash-skeleton" id="ch-sources" data-source="sources"></div>
     </div>
-    <div class="ph-card ph-block" id="card-metrika-check">
+    <div class="ph-card ph-block" id="card-metrika-check" data-mod="metrika">
       <h2>Сверка с Яндекс Метрикой</h2>
       <p class="ph-sub">Заявки с сайта и звонки колтрекинга против цели «заявка» в Метрике по тем же источникам. Заявки, вписанные админом вручную, в сверку не входят: Метрика их видеть не может</p>
       <div id="mc-summary" class="ph-mc-summary"></div>
       <div class="ph-tablebox" id="mc-box" data-source="metrika_check"></div>
     </div>
-    <div class="ph-card ph-block" id="card-offline">
+    <div class="ph-card ph-block" id="card-offline" data-mod="metrika">
       <h2>Брони в Метрике</h2>
       <p class="ph-sub">Брони уходят в Метрику офлайн-конверсией каждое утро — по ним Директ учится. Уходят только брони, у заявки которых есть ClientID Метрики или yclid. Статусы обновляются утром и при частом сборе заявок</p>
       <div id="oc-summary" class="ph-mc-summary"></div>
       <div class="ph-tablebox" id="oc-box" data-source="offline_conversions"></div>
     </div>
-    <div class="ph-card ph-block" id="card-bookings">
+    <div class="ph-card ph-block" id="card-bookings" data-mod="yclients">
       <h2>Сверка броней</h2>
       <p class="ph-sub">Брони из YCLIENTS по источникам: клиент найден среди заявок по телефону. «Без источника» — записались сами, без обращения с метками</p>
       <div class="ph-tablebox">
@@ -943,7 +945,7 @@ body { -webkit-font-smoothing: antialiased; }
             <th data-field="keyword">Ключ</th>
             <th data-field="status">Статус</th>
             <th data-field="amount">Сумма</th>
-            <th data-field="party_date">Праздник</th>
+            <th data-field="party_date" id="th-party">Праздник</th>
             <th data-field="manager">Менеджер</th>
           </tr></thead>
           <tbody></tbody>
@@ -1087,7 +1089,7 @@ body { -webkit-font-smoothing: antialiased; }
     </div>
 
     <!-- Google Search Console и упоминания бренда (13.12.2026). Без данных блоки скрыты. -->
-    <div class="ph-card ph-block" id="card-gsc" hidden>
+    <div class="ph-card ph-block" id="card-gsc" data-mod="gsc" hidden>
       <h2>Google: показы и клики по Search Console</h2>
       <p class="ph-sub" id="gsc-sub">Все запросы, по которым Google показывал сайт. Сравнение — с прошлым таким же периодом.</p>
       <div class="ph-kpis" id="gsc-kpis"></div>
@@ -1097,7 +1099,7 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
     </div>
 
-    <div class="ph-grid" id="grid-gsc-split" hidden>
+    <div class="ph-grid" id="grid-gsc-split" data-mod="gsc" hidden>
       <div class="ph-card">
         <h2>По языкам</h2>
         <p class="ph-sub">Язык запроса — по алфавиту (армянский, кириллица, латиница). Версия сайта — по адресу страницы: /hy/, /ru/, /en/.</p>
@@ -1120,7 +1122,7 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
     </div>
 
-    <div class="ph-card ph-block" id="card-gsc-queries" hidden>
+    <div class="ph-card ph-block" id="card-gsc-queries" data-mod="gsc" hidden>
       <h2>Запросы в Google</h2>
       <p class="ph-sub">Позиция — средняя за период; «±» — насколько поднялись (+) или опустились (−) против прошлого периода. Редкие запросы Google не показывает.</p>
       <div class="ph-toolbar">
@@ -1142,7 +1144,7 @@ body { -webkit-font-smoothing: antialiased; }
       <p class="ph-empty" id="e-gsc-queries" hidden>Ничего не нашлось</p>
     </div>
 
-    <div class="ph-card ph-block" id="card-mentions" hidden>
+    <div class="ph-card ph-block" id="card-mentions" data-mod="mentions" hidden>
       <h2>Упоминания в сети</h2>
       <p class="ph-sub" id="mentions-sub">Новые страницы, где Google нашёл название, — из Google Оповещений. Копятся с первого сбора.</p>
       <div class="ph-kpis" id="mentions-kpis"></div>
@@ -1661,33 +1663,32 @@ body { -webkit-font-smoothing: antialiased; }
 .cx-day { font: inherit; font-size: var(--cds-font-size-caption); min-width: 2.2rem; padding: 2px 6px; border: 1px solid var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg); cursor: pointer; }
 .cx-day[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
 .cx-sp-row input[type="time"] { font: inherit; font-size: var(--cds-font-size-caption); padding: 1px var(--cds-pad-xs); border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-bg); color: var(--color-fg); }
+.cx-group { margin: var(--cds-gap-lg, 24px) 0 var(--cds-gap-sm); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+.cx-head-r { display: flex; align-items: center; gap: var(--cds-gap-sm); }
+.cx-switch { font: inherit; font-size: var(--cds-font-size-caption); padding: 2px 10px; border: 1px solid var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg-muted); cursor: pointer; }
+.cx-switch:hover { color: var(--color-fg); border-color: var(--color-fg); }
+.cx-goals { margin-top: var(--cds-gap-sm); padding-top: var(--cds-gap-sm); border-top: 1px solid var(--color-border-line); }
+.cx-goals h3, .cx-hist h3 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: 0 0 4px; }
+.cx-hist { margin-top: var(--cds-gap-sm); padding-top: var(--cds-gap-sm); border-top: 1px solid var(--color-border-line); }
+.cx-off { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs, 6px); }
+.cx-off button { font: inherit; font-size: var(--cds-font-size-caption); padding: 4px 12px; border: 1px dashed var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg); cursor: pointer; }
+.cx-off button:hover { border-style: solid; border-color: var(--color-fg); }
+#cx-offbox { margin-top: var(--cds-gap-md, 16px); }
 .cx-back { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-decoration: none; }
 .cx-back:hover { color: var(--color-fg); }
 </style>
 <div class="ph-card" id="cx-intro">
   <h2>Подключения проекта</h2>
-  <p class="ph-sub">Ключи хранятся в базе в зашифрованном виде и обратно в интерфейс не показываются. Пустое поле ключа — оставить как есть. «Проверить» делает один лёгкий запрос к сервису и ничего не меняет.</p>
+  <p class="ph-sub">Ключи хранятся в базе в зашифрованном виде и обратно в интерфейс не показываются. Пустое поле ключа — оставить как есть. «Проверить» делает один лёгкий запрос к сервису и ничего не меняет. Ненужное проекту — «Выключить»: блок не собирает данные и пропадает с дашборда.</p>
   <p class="cx-msg" id="cx-status"></p>
 </div>
-<div class="ph-card" id="cx-targets">
-  <h2>Цели</h2>
-  <p class="ph-sub">По ним дашборд пишет «в пределах цели / выше цели» и считает шкалы «Погоды в бизнесе». Пустое поле — общая цель консоли (подсказка в поле).</p>
-  <div class="cx-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr))">
-    <label class="cx-field"><span>Цена заявки из Директа, ₽</span><input id="tg-cpl" inputmode="numeric" autocomplete="off"></label>
-    <label class="cx-field"><span>Цена брони из Директа, ₽</span><input id="tg-cpb" inputmode="numeric" autocomplete="off"></label>
-    <label class="cx-field"><span>Конверсия из целевых заявок, %</span><input id="tg-conv" inputmode="decimal" autocomplete="off"></label>
-    <label class="cx-field"><span>Средний чек праздника, ₽</span><input id="tg-check" inputmode="numeric" autocomplete="off"></label>
-    <label class="cx-field"><span>Броней в день (черта на «Бронях по дням»)</span><input id="tg-day" inputmode="numeric" autocomplete="off"></label>
-  </div>
-  <div class="cx-actions"><button type="button" class="ph-act" data-act="approve" id="tg-save">Сохранить цели</button><span class="cx-msg" id="tg-msg"></span></div>
+<div id="cx-blocks"></div>
+<div class="ph-card" id="cx-offbox" hidden>
+  <h2>Выключено</h2>
+  <p class="ph-sub">Эти блоки не собирают данные и не показываются на дашборде. Ключи сохранены — после включения всё заработает как раньше.</p>
+  <div class="cx-off" id="cx-off"></div>
+  <p class="cx-msg" id="cx-off-msg"></p>
 </div>
-<div class="ph-card" id="cx-history">
-  <h2>История броней из таблицы «Брони»</h2>
-  <p class="ph-sub">Сколько броней продавали по дням до перехода на панель заявок — для тонких столбиков прошлых лет на «Бронях по дням». Файл CSV: «дата;брони» или праздники YCLIENTS «праздник;продано;кол-во». Новый файл заменяет прежний.</p>
-  <p class="ph-sub" id="hist-state"></p>
-  <div class="cx-actions"><input type="file" id="hist-file" accept=".csv,text/csv,text/plain"><button type="button" class="ph-act" data-act="approve" id="hist-save">Загрузить</button><span class="cx-msg" id="hist-msg"></span></div>
-</div>
-<div class="cx-grid" id="cx-blocks"></div>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -1701,16 +1702,98 @@ body { -webkit-font-smoothing: antialiased; }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   function say(node, text, tone) { node.textContent = text; if (tone) node.dataset.tone = tone; else delete node.dataset.tone; }
 
-  function hookCard(p) {
-    const card = el('div', 'ph-card cx-card');
-    card.append(el('h2', '', 'Формы сайта и Tilda'));
-    card.append(el('p', 'ph-sub', 'Свой адрес приёма заявок у каждого проекта. Сайт отправляет POST с полями phone, name и utm-метками.'));
-    card.append(el('span', 'cx-msg', 'Сайт:'), el('div', 'cx-hook', p.webhooks.form));
-    card.append(el('span', 'cx-msg', 'Tilda (Настройки сайта → Формы → Webhook):'), el('div', 'cx-hook', p.webhooks.tilda));
-    return card;
+  // Формы сайта: адрес, на который форма сайта или Tilda отправляет заявку. Токен в адресе — свой у проекта,
+  // по нему консоль понимает, в какой проект положить заявку. Сайт без такой формы — блок можно выключить.
+  function hookBox(card) {
+    card.append(el('p', 'ph-sub', 'Адрес, куда форма сайта отправляет заявку, — чтобы она сразу попала в консоль этого проекта. Вписать в форму на сайте: POST с полями phone, name и utm-метками. Если заявки идут через панель заявок или Booking — блок не нужен.'));
+    card.append(el('span', 'cx-msg', 'Сайт:'), el('div', 'cx-hook', PROJ.webhooks.form));
+    card.append(el('span', 'cx-msg', 'Tilda (Настройки сайта → Формы → Webhook):'), el('div', 'cx-hook', PROJ.webhooks.tilda));
+  }
+
+  async function toggle(id, on, msg) {
+    if (!on && !confirm('Выключить блок? Он перестанет собирать данные и пропадёт с дашборда. Ключи сохранятся.')) return;
+    if (msg) say(msg, on ? 'Включаю…' : 'Выключаю…');
+    try {
+      await api('api/project/modules', { method: 'POST', headers: H, body: JSON.stringify({ block: id, on }) });
+      await load();
+      if (window.dash && window.dash.refresh) window.dash.refresh();
+    } catch (e) { if (msg) say(msg, e.message, 'bad'); }
+  }
+
+  // цели проекта внизу карточки блока: своё значение в поле, общая цель — подсказкой
+  const fmtN = (v) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
+  function goalsBox(b) {
+    const box = el('div', 'cx-goals');
+    box.append(el('h3', '', 'Цели'), el('p', 'ph-sub', 'По ним дашборд пишет «в пределах цели / выше цели» и считает «Погоду в бизнесе». Пустое поле — общая цель (подсказка в поле).'));
+    const own = (PROJ.rules && PROJ.rules.economics) || {};
+    const eff = PROJ.economics || {};
+    const inputs = {};
+    for (const key of b.goals) {
+      const meta = PROJ.goal_fields[key];
+      const lab = el('label', 'cx-field');
+      const inp = el('input');
+      inp.inputMode = key === 'target_conversion' ? 'decimal' : 'numeric'; inp.autocomplete = 'off';
+      inp.value = own[key] != null ? fmtN(own[key] * meta.mul) : '';
+      inp.placeholder = eff[key] != null && own[key] == null ? 'общая: ' + fmtN(eff[key] * meta.mul) : '';
+      lab.append(el('span', '', meta.label), inp);
+      inputs[key] = [inp, meta.mul];
+      box.append(lab);
+    }
+    const act = el('div', 'cx-actions');
+    const save = el('button', 'dx-btn', 'Сохранить цели');
+    const msg = el('span', 'cx-msg');
+    save.type = 'button';
+    save.onclick = async () => {
+      const body = {};
+      for (const [key, [inp, mul]] of Object.entries(inputs)) {
+        const raw = inp.value.replace(/\s/g, '').replace(',', '.');
+        body[key] = raw === '' ? null : Number(raw) / mul;
+        if (raw !== '' && !isFinite(body[key])) { say(msg, `«${inp.value}» — не число`, 'bad'); return; }
+      }
+      save.disabled = true; say(msg, 'Сохраняю…');
+      try {
+        await api('api/project/targets', { method: 'POST', headers: H, body: JSON.stringify(body) });
+        say(msg, 'Цели сохранены. Дашборд пересчитан', 'good');
+        if (window.dash && window.dash.refresh) window.dash.refresh();
+        const p = await api('api/project'); PROJ.rules = p.rules; PROJ.economics = p.economics;
+      } catch (e) { say(msg, 'Не сохранилось: ' + e.message, 'bad'); }
+      finally { save.disabled = false; }
+    };
+    act.append(save, msg);
+    box.append(act);
+    return box;
+  }
+
+  // история броней до перехода на панель заявок (таблица «Брони», выгрузка YCLIENTS)
+  const histState = (h) => h.days ? `Загружено: ${h.bookings} броней за ${h.days} дн., с ${h.from.split('-').reverse().join('.')} по ${h.to.split('-').reverse().join('.')}.` : 'Истории пока нет.';
+  function historyBox() {
+    const box = el('div', 'cx-hist');
+    box.append(el('h3', '', 'История броней из таблицы'),
+      el('p', 'ph-sub', 'Сколько броней продавали по дням до консоли — для столбиков прошлых лет на «Бронях по дням» и «по месяцам». Файл CSV: «дата;брони» или «дата заезда/праздника;дата продажи;кол-во». Новый файл заменяет прежний.'));
+    const state = el('p', 'ph-sub');
+    const file = el('input'); file.type = 'file'; file.accept = '.csv,text/csv,text/plain';
+    const btn = el('button', 'dx-btn', 'Загрузить'); btn.type = 'button';
+    const msg = el('span', 'cx-msg');
+    api('api/project/bookings-history').then((h) => { state.textContent = histState(h); }).catch(() => {});
+    btn.onclick = async () => {
+      const f = file.files[0];
+      if (!f) { say(msg, 'Выберите файл', 'bad'); return; }
+      const fd = new FormData(); fd.append('file', f);
+      btn.disabled = true; say(msg, 'Загружаю…');
+      try {
+        const h = await api('api/project/bookings-history', { method: 'POST', headers: { 'X-Requested-With': 'partyhub' }, body: fd });
+        say(msg, 'Готово', 'good'); state.textContent = histState(h);
+        if (window.dash && window.dash.refresh) window.dash.refresh();
+      } catch (e) { say(msg, 'Не загрузилось: ' + e.message, 'bad'); }
+      finally { btn.disabled = false; }
+    };
+    const act = el('div', 'cx-actions'); act.append(file, btn, msg);
+    box.append(state, act);
+    return box;
   }
 
   let COLLECT = { blocks: {}, schedule: {} };
+  let PROJ = null;
   const STATUS_RU = { ok: 'собрано', error: 'ошибка', skipped: 'не настроено', running: 'идёт' };
   function lastLine(b) {
     const runs = COLLECT.blocks[b.id];
@@ -1725,16 +1808,30 @@ body { -webkit-font-smoothing: antialiased; }
   function blockCard(b) {
     const card = el('div', 'ph-card cx-card');
     const h = el('h2', '', b.title);
-    const st = el('span', 'cx-state', b.id === 'general' ? '' : (b.connected ? 'подключено' : 'не подключено'));
-    st.dataset.on = String(b.connected);
-    h.append(st);
+    const right = el('span', 'cx-head-r');
+    if (b.fields.length && !['general', 'weather'].includes(b.id)) {
+      const st = el('span', 'cx-state', b.connected ? 'подключено' : 'не подключено');
+      st.dataset.on = String(b.connected);
+      right.append(st);
+    }
+    if (b.toggle) {
+      const off = el('button', 'cx-switch', 'Выключить');
+      off.type = 'button'; off.title = 'Блок не нужен этому проекту';
+      off.onclick = () => toggle(b.id, false);
+      right.append(off);
+    }
+    h.append(right);
     card.append(h);
     const inputs = {};
     for (const f of b.fields) {
       const lab = el('label', 'cx-field');
       lab.append(el('span', '', f.label));
       let input;
-      if (f.key === 'direct_mode') {
+      if (f.key === 'business_kind') {
+        input = el('select');
+        for (const [v, t] of Object.entries(PROJ.kinds)) { const o = el('option', '', t); o.value = v; input.append(o); }
+        input.value = f.value || 'party';
+      } else if (f.key === 'direct_mode') {
         input = el('select');
         for (const [v, t] of MODES) { const o = el('option', '', t); o.value = v; input.append(o); }
         input.value = f.value || 'dry_run';
@@ -1768,7 +1865,7 @@ body { -webkit-font-smoothing: antialiased; }
       catch (e) { say(msg, e.message, 'bad'); }
       finally { save.disabled = false; }
     };
-    actions.append(save);
+    if (b.fields.length) actions.append(save);
     if (b.check) {
       const chk = el('button', 'dx-btn', 'Проверить');
       chk.type = 'button';
@@ -1813,7 +1910,10 @@ body { -webkit-font-smoothing: antialiased; }
     }
     if (b.id === 'yclients') actions.append(yclientsUpload(msg));
     actions.append(msg);
-    card.append(pick, actions);
+    if (b.id === 'forms') hookBox(card);
+    if (b.fields.length || actions.children.length > 1) card.append(pick, actions);
+    if (b.goals && b.goals.length) card.append(goalsBox(b));
+    if (b.id === 'bookings') card.append(historyBox());
     if (b.id === 'yclients') card.append(el('p', 'cx-msg', 'Без токенов брони можно загружать файлом: YCLIENTS → «Записи» → период → «Выгрузить в Excel». Повторная загрузка того же периода не создаёт дублей.'));
     if (b.id === 'zayavki') card.append(el('p', 'cx-msg', 'Адрес — https://zayavki.drozdgid.ru, токен — ZAYAVKI_EXPORT_TOKEN из файла .env панели на сервере. Консоль забирает заявки, теги «Как узнали» и статусы броней вместе с остальными заявками.'));
     if (b.id === 'topvisor' && b.connected) card.append(scheduleBox());
@@ -1995,60 +2095,28 @@ body { -webkit-font-smoothing: antialiased; }
       back.href = '../../';
       title.before(back);
     }
+    PROJ = p;
     try { COLLECT = await api('api/project/collect'); } catch (e) { /* строка «Последний сбор» не обязательна */ }
     const box = $('cx-blocks');
-    box.replaceChildren(...p.blocks.map(blockCard), hookCard(p));
-    fillTargets(p);
+    const parts = [];
+    for (const g of p.groups) {
+      const on = p.blocks.filter((b) => b.group === g.id && b.enabled);
+      if (!on.length) continue;
+      const grid = el('div', 'cx-grid');
+      grid.append(...on.map(blockCard));
+      parts.push(el('h2', 'cx-group', g.title), grid);
+    }
+    box.replaceChildren(...parts);
+    const off = p.blocks.filter((b) => !b.enabled);
+    $('cx-offbox').hidden = !off.length;
+    $('cx-off').replaceChildren(...off.map((b) => {
+      const btn = el('button', '', '+ ' + b.title);
+      btn.type = 'button'; btn.title = 'Включить';
+      btn.onclick = () => toggle(b.id, true, $('cx-off-msg'));
+      return btn;
+    }));
   }
 
-  // ---- цели проекта: своё значение в поле, общая цель — подсказкой
-  const TG = [['tg-cpl', 'target_cpl', 1], ['tg-cpb', 'target_cpb', 1], ['tg-conv', 'target_conversion', 100], ['tg-check', 'average_check', 1], ['tg-day', 'daily_bookings_target', 1]];
-  const fmtN = (v) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
-  function fillTargets(p) {
-    const own = (p.rules && p.rules.economics) || {};
-    const eff = p.economics || {};
-    for (const [id, key, mul] of TG) {
-      const inp = $(id);
-      inp.value = own[key] != null ? fmtN(own[key] * mul) : '';
-      inp.placeholder = eff[key] != null && own[key] == null ? 'общая: ' + fmtN(eff[key] * mul) : '';
-    }
-  }
-  $('tg-save').addEventListener('click', async () => {
-    const msg = $('tg-msg');
-    const body = {};
-    for (const [id, key, mul] of TG) {
-      const raw = $(id).value.replace(/\s/g, '').replace(',', '.');
-      body[key] = raw === '' ? null : Number(raw) / mul;
-      if (raw !== '' && !isFinite(body[key])) { say(msg, `«${$(id).value}» — не число`, 'bad'); return; }
-    }
-    say(msg, 'Сохраняю…');
-    try {
-      await api('api/project/targets', { method: 'POST', headers: H, body: JSON.stringify(body) });
-      say(msg, 'Цели сохранены. Дашборд пересчитан', 'good');
-      if (window.dash && window.dash.refresh) window.dash.refresh();
-      load();
-    } catch (e) { say(msg, 'Не сохранилось: ' + e.message, 'bad'); }
-  });
-  // ---- история броней из Google-таблицы «Брони»
-  const histState = (h) => h.days ? `Загружено: ${h.bookings} броней за ${h.days} дн., с ${h.from.split('-').reverse().join('.')} по ${h.to.split('-').reverse().join('.')}.` : 'Истории пока нет.';
-  async function loadHistory() {
-    if (document.documentElement.dataset.role === 'director') return;
-    try { $('hist-state').textContent = histState(await api('api/project/bookings-history')); } catch (e) { $('hist-state').textContent = ''; }
-  }
-  $('hist-save').addEventListener('click', async () => {
-    const msg = $('hist-msg');
-    const f = $('hist-file').files[0];
-    if (!f) { say(msg, 'Выберите файл', 'bad'); return; }
-    const fd = new FormData(); fd.append('file', f);
-    say(msg, 'Загружаю…');
-    try {
-      const h = await api('api/project/bookings-history', { method: 'POST', headers: { 'X-Requested-With': 'partyhub' }, body: fd });
-      say(msg, 'Готово. ' + histState(h), 'good');
-      $('hist-state').textContent = histState(h);
-      if (window.dash && window.dash.refresh) window.dash.refresh();
-    } catch (e) { say(msg, 'Не загрузилось: ' + e.message, 'bad'); }
-  });
-  loadHistory();
   load();
 })();
 </script>
@@ -2139,6 +2207,21 @@ dash.calc('journal_counts', {
   const nf1 = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
   const nfc = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
   // знак валюты — из настроек проекта (meta.currency), а не зашит в код
+  // тип бизнеса и выключенные блоки — из настроек проекта (meta.kind, meta.off)
+  const metaRow = () => { const d = dash.data('meta'); return d && d.status === 'ok' && Array.isArray(d.data) ? d.data[0] || {} : {}; };
+  const isHotel = () => metaRow().kind === 'hotel';
+  const UNITS = () => (isHotel() ? ['заезд', 'заезда', 'заездов'] : ['праздник', 'праздника', 'праздников']);
+  const modOn = (m) => !(metaRow().off || []).includes(m);
+  function applyModules() {
+    // блок прячется, если выключены все его источники (у вкладки SEO — и Топвизор, и Search Console)
+    document.querySelectorAll('[data-mod]').forEach((n) => {
+      if (n.dataset.mod.split(' ').some(modOn)) n.removeAttribute('data-mod-off'); else n.setAttribute('data-mod-off', '');
+    });
+    const t = document.getElementById('bmonth-title'); if (t) t.textContent = isHotel() ? 'Заезды по месяцам' : 'Праздники по месяцам';
+    const th = document.getElementById('th-party'); if (th) th.textContent = isHotel() ? 'Заезд' : 'Праздник';
+    const at = document.querySelector('.ph-tab[aria-selected="true"]');
+    if (at && at.hasAttribute('data-mod-off')) show('dashboard', true);
+  }
   const curSign = () => { const d = dash.data('meta'); const m = d.status === 'ok' && Array.isArray(d.data) ? d.data[0] : null; return ' ' + ((m && m.currency) || '֏'); };
   const isNum = (v) => typeof v === 'number' && isFinite(v);
   const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -3275,16 +3358,28 @@ dash.calc('journal_counts', {
       .on('pointerleave', () => { rule.attr('visibility', 'hidden'); dot.attr('visibility', 'hidden'); tip.hidden = true; });
   }
 
+  // Метрика сайта часто не узнаёт переход с Карт (пишет «yandex.ru» или поиск). Если у карточки Яндекс Бизнеса
+  // есть переходы на сайт (цель «site» её счётчика), карточка «с Яндекс Карт» показывает их (Андрей 13.12.2026).
+  function mapsFromCard(K) {
+    const s = rowsOf('ybiz_summary')[0];
+    const k = K.visits_maps;
+    if (!s || !(num(s.site) || num(s.prev_site)) || (k && num(k.value) >= num(s.site))) return null;
+    const prev = isNum(num(s.prev_site)) ? num(s.prev_site) : null;
+    return { k: { value: s.site, previous: prev, change: prev ? (num(s.site) - prev) / prev : null },
+      daily: rowsOf('ybiz_daily').map((r) => ({ date: r.date, maps: r.site })) };
+  }
+
   function dashHero(card, K, daily, pd) {
     const key = card.dataset.key;
+    const alt = key === 'maps' ? mapsFromCard(K) : null;
     const [name, ci] = DASH_SERIES[key];
     const color = dash.colors[ci];
-    const k = K['visits_' + key];
+    const k = alt ? alt.k : K['visits_' + key];
     card.replaceChildren();
     const top = el('div', 'ph-hero-top');
     const nm = el('div', 'ph-hero-name');
     const sw = el('i'); sw.style.background = color;
-    nm.append(sw, document.createTextNode(key === 'maps' ? 'Заходы на сайт с Яндекс Карт' : 'Заходы из ' + name.replace('Поиск', 'Поиска')));
+    nm.append(sw, document.createTextNode(key === 'maps' ? 'Переходы на сайт с Яндекс Карт' : 'Заходы из ' + name.replace('Поиск', 'Поиска')));
     top.append(nm, pill(k ? trend(k.change, 'up') : null, false, k ? 'не с чем сравнить' : 'нет данных'));
     card.append(top);
     card.append(el('div', 'ph-hero-value', k ? int(k.value) : '—'));
@@ -3293,7 +3388,15 @@ dash.calc('journal_counts', {
       const d = num(k.value) - num(k.previous);
       was.textContent = `Было ${int(k.previous)} за прошлые ${nf.format(pd)} ${plural(pd, ['день', 'дня', 'дней'])} — ${d >= 0 ? 'на ' + int(d) + ' больше' : 'на ' + int(-d) + ' меньше'}. В среднем ${one(num(k.value) / pd)} в день.`;
     } else if (k) was.textContent = `В среднем ${one(num(k.value) / pd)} в день. Прошлого периода в данных нет — сравнение появится позже.`;
-    else was.textContent = key === 'maps' ? 'Переходы с карточки на Картах на сайт появятся после сбора Метрики.' : 'Заходы из поиска появятся после сбора Метрики.';
+    if (alt) was.textContent += ' По карточке в Яндекс Бизнесе: нажатия «Сайт».';
+    if (alt) {
+      card.append(was);
+      const ch = el('div', 'ph-chart');
+      card.append(ch);
+      drawLines(ch, alt.daily, [{ key: 'maps', name: 'Переходы на сайт', color }], { fmt: int, tick: (t) => nf.format(t), label: 'Переходы на сайт с карточки по дням', height: 170, legend: 'below' });
+      return;
+    }
+    if (!k) was.textContent = key === 'maps' ? 'Переходы с карточки на Картах на сайт появятся после сбора Метрики.' : 'Заходы из поиска появятся после сбора Метрики.';
     card.append(was);
     const sg = siteGroups(key);
     if (k && sg.length > 1) {
@@ -3822,7 +3925,7 @@ dash.calc('journal_counts', {
     box.replaceChildren();
     const total = d3.sum(rows, (r) => num(r.bookings));
     document.getElementById('wd-sub').textContent = total
-      ? `${int(total)} ${plural(total, ['праздник', 'праздника', 'праздников'])} по дням недели. Яркие — самые загруженные дни`
+      ? `${int(total)} ${plural(total, UNITS())} по дням недели. Яркие — самые загруженные дни`
       : 'Броней на ближайшие 30 дней пока нет';
     if (!total) return;
     const max = d3.max(rows, (r) => num(r.bookings)) || 1;
@@ -4014,7 +4117,7 @@ dash.calc('journal_counts', {
     const today = new Date((curRow.as_of || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
     const stat = document.getElementById('bmonth-stat');
     stat.replaceChildren(el('div', 'ph-kpi-value', int(curRow.parties)),
-      el('div', 'ph-bday-cap', plural(curRow.parties, ['праздник', 'праздника', 'праздников']) + ' в ' + MIN[curRow.month - 1] + ' ' + cur));
+      el('div', 'ph-bday-cap', plural(curRow.parties, UNITS()) + ' в ' + MIN[curRow.month - 1] + ' ' + cur));
     if (prev) {
       const base = num(prev.sold_by_today);
       const ch = base ? (num(curRow.parties) - base) / base : null;
@@ -4023,7 +4126,7 @@ dash.calc('journal_counts', {
       p.title = `На ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} было записано ${int(base)}, всего прошло ${int(prev.parties)}`;
       stat.append(p);
     }
-    document.getElementById('bmonth-sub').textContent = 'Сколько праздников проходит в месяце — по дате праздника, вместе с уже записанными на оставшиеся дни.'
+    document.getElementById('bmonth-sub').textContent = (isHotel() ? 'Сколько заездов в месяце — по дате заезда, вместе с уже записанными на оставшиеся дни.' : 'Сколько праздников проходит в месяце — по дате праздника, вместе с уже записанными на оставшиеся дни.')
       + (prev ? ` Сравнение текущего месяца — с тем, сколько было записано на ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} (${int(prev.sold_by_today)}, а всего прошло ${int(prev.parties)}).` : '');
     // Андрей 13.12: ось — время: январь текущего года … декабрь следующего, листается вправо.
     // У каждого месяца жирный столбик — сам этот месяц, рядом тонкие — тот же месяц год и два года назад
@@ -4068,7 +4171,7 @@ dash.calc('journal_counts', {
         const v = b.v || 0;
         const h = Math.max(v > 0 ? 3 : 0, y(0) - y(v));
         if (h > 0) svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', b.w).attr('height', h).attr('rx', Math.min(6, b.w / 2)).attr('fill', b.color)
-          .append('title').text(`${b.label}: ${v} ${plural(v, ['праздник', 'праздника', 'праздников'])}`);
+          .append('title').text(`${b.label}: ${v} ${plural(v, UNITS())}`);
         if (b.main && v > 0) svg.append('text').attr('x', x + b.w / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bday-val').text(v);
         x += b.w + 3;
       }
@@ -4228,6 +4331,8 @@ dash.calc('journal_counts', {
     for (const [m, label, extra] of [['visits_total', 'Все заходы на сайт', 'total'], ['visits_search', 'Заходы из всех поисковиков', 'search'],
       ['leads_all', 'Заявки'], ['leads_qualified', 'Целевые заявки'], ['bookings_all', bookLabel], ['cpb', 'Цена брони из Директа'], ['cost', 'Расход на Директ, с НДС 22%']]) {
       if (!K[m]) continue;
+      if ((m === 'cpb' || m === 'cost') && !modOn('direct')) continue;
+      if (m.startsWith('visits_') && !modOn('metrika')) continue;
       const sg = extra ? siteGroups(extra) : [];
       const qNote = m === 'leads_qualified' && isNum(num(K[m].share))
         ? el('div', 'ph-kpi-goal', `${pct(K[m].share)} от заявок` + (isNum(num(K[m].previous_share)) ? `, было ${pct(K[m].previous_share)}` : '')) : null;
@@ -4289,6 +4394,7 @@ dash.calc('journal_counts', {
     }
   }
   function render() {
+    applyModules();
     fillMarks('kpi', 'metric');
     fillMarks('placement_counts', 'status');
     fillMarks('journal_counts', 'status_code');

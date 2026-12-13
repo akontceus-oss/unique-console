@@ -342,7 +342,33 @@ def api_project(request: Request, user: str = Depends(auth)) -> dict:
     hook = f"{base}/p/{view['slug']}/api/webhooks"
     view["webhooks"] = {"form": f"{hook}/form?token={view['webhook_token']}", "tilda": f"{hook}/tilda?token={view['webhook_token']}"}
     view["economics"] = {"daily_bookings_target": 4, **load_rules()["economics"]}  # действующие цели: проекта или общие из config/rules.yaml
+    cur = st.currency_symbol or ""
+    view["goal_fields"] = {k: {"label": lab.format(cur=cur, unit=_unit(view["business_kind"])), "mul": 100 if k == "target_conversion" else 1}
+                           for k, lab in GOAL_LABELS.items()}
     return view
+
+
+GOAL_LABELS = {"target_cpl": "Цена заявки из Директа, {cur}", "target_cpb": "Цена брони из Директа, {cur}",
+               "target_conversion": "Конверсия из целевых заявок, %", "average_check": "Средний чек {unit}, {cur}",
+               "daily_bookings_target": "Броней в день (черта на «Бронях по дням»)"}
+
+
+def _unit(kind: str) -> str:
+    return "брони" if kind == "hotel" else "праздника"
+
+
+@app.post("/api/project/modules")
+async def api_project_modules(request: Request, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    """{block, on}: включить или выключить блок «Подключений». Ключи выключенного блока не стираются."""
+    slug = _need_project()
+    body = await request.json()
+    block = str((body or {}).get("block") or "")
+    if block not in P.MODULES:
+        raise HTTPException(422, "Этот блок не выключается")
+    off = P.project_modules_off(get_project(slug))
+    off.discard(block) if (body or {}).get("on") else off.add(block)
+    await run_in_threadpool(P.update_settings, slug, {"modules_off": ",".join(m for m in P.MODULES if m in off)})
+    return {"ok": True, "modules_off": sorted(off)}
 
 
 TARGET_KEYS = {"target_cpl": (1, 10_000_000), "target_cpb": (1, 10_000_000), "average_check": (1, 100_000_000),
@@ -534,6 +560,8 @@ def api_project_collect(block: str, user: str = Depends(auth), _: None = Depends
     _need_project()
     if block not in COLLECT_BY_BLOCK:
         raise HTTPException(404, "Этот блок ничего не собирает")
+    if not get_settings().module_on(block):
+        raise HTTPException(409, "Блок выключен — сначала включите его")
     names, days = COLLECT_BY_BLOCK[block]
     today = now_local().date()
     res = collect(date_from=today - timedelta(days=days), date_to=today if block != "direct" else yesterday(), only=names)
@@ -673,6 +701,7 @@ def api_datasets(days: int = Query(30, ge=1, le=365), end: date | None = None, u
         data = datasets(s, d1, d2)
     st = get_settings()
     data["meta"] = [{"currency": st.currency_symbol, "business": st.business_name, "mode": st.direct_mode,
+                     "kind": st.business_kind or "party", "off": [m for m in st.modules_off.split(",") if m],
                      "from": d1.isoformat(), "to": d2.isoformat()}]
     return JSONResponse(data)
 
@@ -837,6 +866,8 @@ def _save_form(data: dict, system: str = "site") -> dict:
 
 
 def _check_hook_token(token: str) -> None:
+    if not get_settings().module_on("forms"):
+        raise HTTPException(404, "Приём заявок с сайта выключен в «Подключениях» проекта")
     if not secret_ok(get_settings().webhook_token):
         raise HTTPException(503, "Задайте WEBHOOK_TOKEN в .env")
     if not secrets.compare_digest(token, get_settings().webhook_token):

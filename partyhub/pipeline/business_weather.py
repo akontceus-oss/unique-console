@@ -22,7 +22,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..config import load_rules
+from ..config import get_settings, load_rules
 from ..models import Lead
 
 KINDS = [(75, "sun", "Солнечно"), (55, "part", "Переменная облачность"), (35, "cloud", "Облачно"), (0, "rain", "Дождь")]
@@ -157,7 +157,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     parties = _booked_count(session, m1, m2)
     exp_m = sum(daily_norm * (1.0 if d < today else share((d - today).days))
                 for d in (m1 + timedelta(days=i) for i in range((m2 - m1).days + 1)))
-    add("parties_month", f"Праздники в {MONTHS_IN[today.month - 1]}", parties,
+    add("parties_month", f"{'Заезды' if get_settings().business_kind == 'hotel' else 'Праздники'} в {MONTHS_IN[today.month - 1]}", parties,
         f"обычно к этому дню {exp_m:.0f}".replace(".", ",") if exp_m else "не с чем сравнить",
         _score(parties / exp_m) if exp_m else None)
     # 2. заявки за текущий месяц (Андрей 11.12.2026) — по вчерашний день против тех же дней трёх прошлых месяцев
@@ -177,10 +177,16 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
         f"в топ-10: {cur}" + (f", было {prev}" if has_prev else ""), _score(cur / prev) if has_prev and prev else None)
     # 5–6. Директ
     cpl, cpb = totals.get("cpl"), totals.get("cpb")
-    add("cpl", "Цена заявки Директ", cpl, f"цель {econ['target_cpl']:,.0f} ₽".replace(",", " "),
+    cur = get_settings().currency_symbol or "₽"
+    add("cpl", "Цена заявки Директ", cpl, f"цель {econ['target_cpl']:,.0f} {cur}".replace(",", " "),
         _score(econ["target_cpl"] / cpl) if cpl else None, True)
-    add("cpb", "Цена брони Директ", cpb, f"цель {econ['target_cpb']:,.0f} ₽".replace(",", " "),
+    add("cpb", "Цена брони Директ", cpb, f"цель {econ['target_cpb']:,.0f} {cur}".replace(",", " "),
         _score(econ["target_cpb"] / cpb) if cpb else None, True)
+    # шкалы выключенных блоков не показываем и не считаем в итог (Андрей 13.12.2026)
+    st = get_settings()
+    hide = ({"cpl", "cpb"} if not st.module_on("direct") else set()) | \
+           ({"seo"} if not st.module_on("topvisor") else set())
+    gauges[:] = [g for g in gauges if g["key"] not in hide]
 
     scored = [g["score"] for g in gauges if g["score"] is not None]
     score = int(round(sum(scored) / len(scored))) if scored else None

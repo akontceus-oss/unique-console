@@ -62,13 +62,21 @@ def _utcnow() -> datetime:
 # ------------------------------------------------------------ подключения ---
 # Что показывает экран «Подключения». key — поле Settings; secret — хранится зашифрованным
 # и не возвращается в интерфейс; check — функция из check.py для кнопки «Проверить».
+# group — раздел экрана; goals — цели проекта (economics), которые показываются внизу карточки блока.
+# Все блоки, кроме «Проект», выключаются (Андрей 13.12.2026): выключенный блок не собирает данные,
+# его ключи не действуют (в том числе общие из .env), карточки дашборда по нему не показываются.
 INTEGRATIONS: list[dict[str, Any]] = [
-    {"id": "general", "title": "Проект", "fields": [
-        ("business_name", "Название для отчётов", False), ("timezone", "Часовой пояс", False),
+    {"id": "general", "title": "Проект", "group": "base", "fields": [
+        ("business_name", "Название для отчётов", False), ("business_kind", "Тип бизнеса", False),
+        ("timezone", "Часовой пояс", False),
         ("currency", "Валюта (код)", False), ("currency_symbol", "Знак валюты", False),
-        ("phone_region", "Страна телефонов (RU, AM…)", False),
+        ("phone_region", "Страна телефонов (RU, AM…)", False)]},
+    {"id": "weather", "title": "Погода", "group": "base", "fields": [
         ("weather_city", "Город для погоды", False), ("weather_lat", "Широта города", False), ("weather_lon", "Долгота города", False)]},
-    {"id": "direct", "title": "Яндекс Директ", "check": "direct", "fields": [
+    {"id": "bookings", "title": "Брони: цели и история", "group": "sales",
+     "goals": ["target_conversion", "average_check", "daily_bookings_target"], "fields": []},
+    {"id": "forms", "title": "Формы сайта и Tilda", "group": "sales", "fields": []},
+    {"id": "direct", "title": "Яндекс Директ", "group": "ads", "goals": ["target_cpl", "target_cpb"], "check": "direct", "fields": [
         ("direct_token", "OAuth-токен", True), ("direct_client_login", "Логин клиента (для агентских аккаунтов)", False),
         ("direct_mode", "Режим правок", False)]},
     {"id": "metrika", "title": "Яндекс Метрика", "check": "metrika", "picker": "metrika", "fields": [
@@ -108,8 +116,43 @@ INTEGRATIONS: list[dict[str, Any]] = [
         ("openai_api_key", "Ключ OpenAI API", True), ("openai_base_url", "Адрес OpenAI-совместимого сервиса", False),
         ("yandexgpt_api_key", "Ключ YandexGPT", True), ("yandexgpt_folder_id", "Каталог YandexGPT", False)]},
 ]
+# разделы экрана «Подключения» по порядку
+GROUPS = [("base", "Проект"), ("ads", "Реклама и аналитика"), ("seo", "Поиск и репутация"), ("sales", "Заявки и брони"),
+          ("notify", "Уведомления и выгрузки"), ("ai", "Нейросети")]
+_GROUP_OF = {"metrika": "ads", "ybiz": "seo", "topvisor": "seo", "gsc": "seo", "mentions": "seo", "callibri": "sales", "bitrix": "sales",
+             "yclients": "sales", "zayavki": "sales", "telegram": "notify", "sheets": "notify", "ai": "ai"}
+for _b in INTEGRATIONS:
+    _b.setdefault("group", _GROUP_OF.get(_b["id"], "sales"))
+ALWAYS_ON = {"general"}
+MODULES = [b["id"] for b in INTEGRATIONS if b["id"] not in ALWAYS_ON]
+# новый проект: включено только это, остальное — по кнопке «Включить»
+NEW_PROJECT_ON = {"weather", "bookings", "forms", "direct", "metrika"}
+BUSINESS_KINDS = {"party": "Развлекательный центр (праздники)", "hotel": "Гостиница / гостевой дом (заезды)"}
+
 FIELDS = {key: (label, secret) for block in INTEGRATIONS for key, label, secret in block["fields"]}
+FIELDS["modules_off"] = ("Выключенные блоки через запятую", False)
 SECRET_FIELDS = {k for k, (_, s) in FIELDS.items() if s}
+BLOCK_FIELDS = {b["id"]: [k for k, _, _ in b["fields"]] for b in INTEGRATIONS}
+
+
+def modules_off(plain: dict) -> set[str]:
+    """Выключенные блоки проекта (поле modules_off). Нет поля — всё включено, как было до 13.12.2026."""
+    return {x.strip() for x in str(plain.get("modules_off") or "").split(",") if x.strip() in MODULES}
+
+
+def project_modules_off(p: Project) -> set[str]:
+    return modules_off(json.loads(p.settings_json or "{}"))
+
+
+def blanked_fields(off: set[str]) -> dict[str, str]:
+    """Поля выключенных блоков — пустыми: сборщики, проверки и отчёты видят «не настроено», даже если ключ есть в .env."""
+    keep = {"openai_base_url", "google_sheet_tab"}  # не ключи, пустыми только мешают
+    if "ybiz" not in off:
+        keep.add("metrika_token")  # карточка Яндекс Бизнеса читает свой счётчик тем же токеном Метрики
+    out = {k: "" for b in off for k in BLOCK_FIELDS.get(b, []) if k not in keep}
+    if "direct_mode" in out:
+        out["direct_mode"] = "dry_run"
+    return out
 
 
 # ------------------------------------------------------------ шифрование ---
@@ -269,7 +312,8 @@ def create_project(name: str, slug: str | None = None, values: dict | None = Non
         if s.scalar(select(Project.id).where(Project.slug == slug)):
             raise ValueError(f"Проект с адресом «{slug}» уже есть")
         p = Project(slug=slug, name=name, settings_json=json.dumps(
-            {"business_name": name, "webhook_token": pysecrets.token_urlsafe(18), "direct_mode": "dry_run"}))
+            {"business_name": name, "webhook_token": pysecrets.token_urlsafe(18), "direct_mode": "dry_run",
+             "modules_off": ",".join(m for m in MODULES if m not in NEW_PROJECT_ON)}, ensure_ascii=False))
         s.add(p)
     _prepare_database(slug)
     if values:
@@ -325,6 +369,12 @@ def update_settings(slug: str, values: dict[str, Any]) -> Project:
             ZoneInfo(str(values["timezone"]).strip())
         except Exception:
             raise ValueError(f"Неизвестный часовой пояс «{values['timezone']}»: нужен вид Europe/Moscow или Asia/Yerevan") from None
+    if values.get("business_kind") and values["business_kind"] not in BUSINESS_KINDS:
+        raise ValueError("Тип бизнеса: " + ", ".join(BUSINESS_KINDS))
+    if values.get("modules_off"):
+        bad = {x.strip() for x in str(values["modules_off"]).split(",") if x.strip()} - set(MODULES)
+        if bad:
+            raise ValueError(f"Нет таких блоков: {', '.join(sorted(bad))}")
     if values.get("phone_region") and not re.fullmatch(r"[A-Za-z]{2}", str(values["phone_region"]).strip()):
         raise ValueError("Страна телефонов — две латинские буквы: RU, AM…")
     with platform_session() as s:
@@ -351,8 +401,9 @@ def update_settings(slug: str, values: dict[str, Any]) -> Project:
 
 
 def overrides(p: Project) -> dict[str, Any]:
-    """Поля Settings, которые проект задаёт поверх общих (.env)."""
-    return {**json.loads(p.settings_json or "{}"), **_decrypt(p.secrets_enc), "database_url": project_database_url(p.slug)}
+    """Поля Settings, которые проект задаёт поверх общих (.env). Поля выключенных блоков — пустые."""
+    plain = json.loads(p.settings_json or "{}")
+    return {**plain, **_decrypt(p.secrets_enc), **blanked_fields(modules_off(plain)), "database_url": project_database_url(p.slug)}
 
 
 def project_rules(p: Project) -> dict:
@@ -368,13 +419,18 @@ def _connected(fields: list[dict]) -> bool:
 def public_view(p: Project) -> dict:
     """Для интерфейса: обычные поля — значения, секретные — только «задан или нет»."""
     plain, secret = json.loads(p.settings_json or "{}"), _decrypt(p.secrets_enc)
+    off = modules_off(plain)
     blocks = []
     for b in INTEGRATIONS:
         fields = [{"key": k, "label": label, "secret": sec, "value": "" if sec else plain.get(k, ""), "set": bool(secret.get(k) if sec else plain.get(k))}
                   for k, label, sec in b["fields"]]
-        blocks.append({"id": b["id"], "title": b["title"], "check": b.get("check"), "picker": b.get("picker"), "fields": fields,
-                       "connected": b["id"] != "general" and _connected(fields)})
+        blocks.append({"id": b["id"], "title": b["title"], "group": b["group"], "goals": b.get("goals", []),
+                       "check": b.get("check"), "picker": b.get("picker"), "fields": fields,
+                       "toggle": b["id"] not in ALWAYS_ON, "enabled": b["id"] not in off,
+                       "connected": bool(b["fields"]) and b["id"] not in ("general", "weather") and _connected(fields)})
     return {"slug": p.slug, "name": p.name, "webhook_token": plain.get("webhook_token", ""), "blocks": blocks,
+            "groups": [{"id": g, "title": t} for g, t in GROUPS], "kinds": BUSINESS_KINDS,
+            "business_kind": plain.get("business_kind") or "party", "modules_off": sorted(off),
             "rules": project_rules(p), "archived_at": _iso(p.archived_at), "purge_at": _iso(p.purge_at)}
 
 
