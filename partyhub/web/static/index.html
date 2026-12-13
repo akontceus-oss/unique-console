@@ -302,8 +302,9 @@ window.PH = {
 .ph-muted { color: var(--color-fg-muted); }
 .ph-tablebox-tall { max-height: 44rem; }
 /* ---------- Дашборд: рост и падение понятны с первого взгляда ---------- */
-.ph-news { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--cds-gap-sm); }
-.ph-news li { display: grid; grid-template-columns: 1.75rem 1fr; gap: var(--cds-gap-sm); align-items: start; font-size: var(--cds-font-size-body); line-height: 1.45; }
+.ph-news { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); column-gap: 40px; }
+.ph-news li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #efeee8; font-size: 13px; line-height: 1.4; }
+.ph-news li > .ph-trend { flex: none; font-size: 12px; padding: 3px 10px; }
 .ph-news li b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .ph-arrow { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; font-size: 13px; line-height: 1; background: color-mix(in srgb, var(--color-fg-muted) 14%, transparent); color: var(--color-fg-muted); }
 .ph-arrow[data-tone="good"] { background: color-mix(in srgb, var(--color-ok) 16%, transparent); color: var(--color-ok); }
@@ -379,10 +380,11 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-kpis .ph-card { border-radius: 22px; padding: 18px 20px; }
 .ph-mini > div { border: 0; background: var(--color-bg-subtle); border-radius: 18px; }
 .ph-trend { border-radius: 999px; }
-.ph-trend[data-tone="good"] { background: #ddf1e5; color: #1f7a4d; }
-.ph-trend[data-tone="bad"] { background: #fbe0e2; color: #b02a35; }
-.ph-trend[data-tone="neutral"] { background: #efeee8; color: #6a6a72; }
-.ph-arrow[data-tone="good"] { background: #ddf1e5; } .ph-arrow[data-tone="bad"] { background: #fbe0e2; }
+/* пометки «выросло / упало» (Андрей 13.12.2026): индиго и терракота вместо зелёного и красного */
+.ph-trend[data-tone="good"] { background: #ecebff; color: #3f35a8; }
+.ph-trend[data-tone="bad"] { background: #ffe7da; color: #a4461c; }
+.ph-trend[data-tone="neutral"] { background: #f1f0ec; color: #6a6a72; }
+#dashboard .ph-delta[data-tone="good"] { color: #3f35a8; } #dashboard .ph-delta[data-tone="bad"] { color: #a4461c; }
 .ph-tablebox { border-top: 0; border-radius: 16px; }
 .ph-table th { background: var(--color-panel); border-bottom: 1px solid var(--color-border-line); }
 .ph-table td { border-bottom: 1px solid #f2f1ec; }
@@ -397,21 +399,46 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-seo-dist { border-radius: 999px; }
 .ph-wx-day { border-radius: 18px; background: var(--color-bg-subtle); }
 .ph-wx-day.ph-alert { background: #fff; box-shadow: inset 0 0 0 2px #e9a23b; }
-/* --- Погода в бизнесе --- */
-.ph-biz { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-md); }
-.ph-biz-main { background: #fff6ec !important; display: flex; flex-direction: column; gap: 16px; }
-.ph-biz-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.ph-biz-score { font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: #fff; white-space: nowrap; }
-.ph-biz-now { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
-.ph-biz-now svg { flex: none; }
-.ph-biz-verdict { flex: 1; min-width: 14rem; display: flex; flex-direction: column; gap: 10px; }
-.ph-biz-verdict b { font-size: 32px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
-.ph-biz-verdict p { margin: 0; font-size: 14px; line-height: 1.5; color: #3d3d44; }
-.ph-biz-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.ph-biz-weeks { display: flex; flex-wrap: wrap; gap: 8px; }
-.ph-biz-week { flex: 1 1 96px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border-radius: 18px; background: #f7f6f1; font-size: 12px; color: #6a6a72; }
-.ph-biz-week:first-child { background: #fff; box-shadow: 0 2px 10px rgba(17, 17, 20, .06); }
-.ph-biz-week b { font-size: 18px; font-weight: 600; color: var(--color-fg); }
+/* --- Погода в бизнесе (Андрей 13.12.2026, вариант Б): светлая шапка, ползунки по уровню --- */
+.ph-biz { padding: 0 !important; overflow: hidden; display: flex; flex-direction: column; margin-bottom: var(--cds-gap-md); }
+.ph-biz-top { background: #eaf2fb; padding: 24px 32px; display: flex; align-items: center; gap: 24px; }
+.ph-biz-top #biz-icon svg { display: block; width: 104px; height: 104px; }
+.ph-biz-verdict { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ph-biz-cap { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5d6b80; }
+.ph-biz-verdict b { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+.ph-biz-verdict p { margin: 0; font-size: 13px; line-height: 1.45; color: #3d4658; }
+.ph-biz-verdict .ph-biz-sub { color: #5d6b80; font-size: 12px; }
+.ph-biz-score { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.ph-biz-score b { font-size: 92px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
+.ph-biz-score span { font-size: 18px; color: #5d6b80; }
+.ph-gauges { padding: 24px 32px 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 22px; }
+.ph-gauge { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ph-gauge > b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.01em; }
+.ph-gauge-bar { position: relative; height: 8px; border-radius: 4px; background: #edf0f2; }
+.ph-gauge-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.ph-gauge-bar s { position: absolute; left: 50%; top: -4px; width: 2px; height: 16px; background: #111114; opacity: .28; }
+.ph-gauge-bar.ph-off { background: none; box-shadow: inset 0 0 0 1.5px #d6d3ca; }
+.ph-gauge strong { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.ph-gauge small { font-size: 11px; color: #6a6a72; line-height: 1.3; }
+.ph-biz-foot { padding: 10px 32px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; font-size: 12px; color: #6a6a72; }
+.ph-gauge-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.ph-gauge-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ph-gauge-legend i { width: 10px; height: 10px; border-radius: 5px; }
+.ph-gauge-norm s { width: 2px; height: 12px; background: #111114; opacity: .28; }
+.ph-biz-weeks { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 32px 24px; }
+.ph-biz-week { flex: 1 1 96px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: 16px; background: #f5f7fa; font-size: 12px; color: #6a6a72; }
+.ph-biz-week b { font-size: 17px; font-weight: 600; color: var(--color-fg); }
+@media (max-width: 700px) {
+  .ph-biz-top { padding: 20px; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; }
+  .ph-biz-top #biz-icon svg { width: 80px; height: 80px; }
+  .ph-biz-score { justify-self: end; }
+  .ph-biz-score b { font-size: 72px; }
+  .ph-biz-verdict { grid-column: 1 / -1; grid-row: 2; }
+  .ph-biz-verdict b { font-size: 26px; }
+  .ph-gauges { padding: 20px 20px 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 18px; }
+  .ph-biz-foot { padding: 8px 20px 18px; }
+  .ph-biz-weeks { padding: 0 20px 20px; }
+}
 .ph-site-rows { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; }
 .ph-site-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; font-size: 13px; }
 .ph-site-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -420,18 +447,7 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-kpis .ph-site-row { grid-template-columns: 1fr auto; }
 .ph-kpis .ph-site-row .ph-trend { display: none; }
 #dash-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
-.ph-gauge { min-width: 56px; }
 .ph-kpi-goal { font-size: 13px; color: #6a6a72; margin-top: 4px; }
-.ph-gauges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; }
-.ph-gauge { flex: 1; min-width: 70px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-.ph-gauge > b { font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.ph-gauge-bar { position: relative; width: 28px; height: 150px; border-radius: 14px; background: #f1efe8; }
-.ph-gauge-bar i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 14px; }
-.ph-gauge-bar s { position: absolute; left: -5px; right: -5px; height: 8px; border-radius: 4px; background: #111114; }
-.ph-gauge-bar.ph-off { background: none; box-shadow: inset 0 0 0 2px #d6d3ca; }
-.ph-gauge strong { font-size: 12px; font-weight: 600; line-height: 1.25; }
-.ph-gauge small { font-size: 11px; color: #6a6a72; line-height: 1.3; }
-.ph-gauge-scale { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 11px; color: #6a6a72; border-top: 1px solid #efeee8; padding-top: 10px; }
 .ph-donut-legend { display: grid; gap: 8px; }
 .ph-donut-legend div { display: grid; grid-template-columns: 12px 1fr 3.5rem 3.5rem; gap: 8px; align-items: center; font-size: 13px; }
 .ph-donut-legend i { width: 10px; height: 10px; border-radius: 3px; }
@@ -506,25 +522,11 @@ body { -webkit-font-smoothing: antialiased; }
 [data-role=director] #grp-wx, [data-role=director] #card-quality, [data-role=director] #card-sites, [data-role=director] #card-weather,
 [data-role=director] #card-weeks, [data-role=director] #card-dash-ig, [data-role=director] #card-traffic,
 [data-role=director] #dash-mix > .ph-card:nth-child(2), [data-role=director] #dash-movers,
-[data-role=director] #biz-sub, [data-role=director] .ph-biz-verdict p, [data-role=director] #biz-tags,
-[data-role=director] #biz-weeks, [data-role=director] .ph-biz > .ph-card:nth-child(2) > div:first-child,
-[data-role=director] .ph-gauge-scale, [data-role=director] .ph-gauge small,
+[data-role=director] #biz-sub, [data-role=director] #biz-text,
+[data-role=director] #biz-weeks, [data-role=director] .ph-gauge-scale, [data-role=director] .ph-gauge small,
 [data-role=director] #src-sub, [data-role=director] #donut-sub, [data-role=director] .ph-src-live { display: none !important; }
 [data-role=director] .ph-title { font-size: 24px; }  /* на 20% меньше обычного */
 [data-role=director] .ph-title::after { content: "Director edition"; display: inline-block; margin-left: 10px; vertical-align: 3px; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #8a8a92; }
-[data-role=director] .ph-biz { grid-template-columns: 1fr; gap: 0; }
-[data-role=director] .ph-biz-main { border-radius: 24px 24px 0 0 !important; padding-bottom: 8px; gap: 8px; }
-[data-role=director] .ph-biz > .ph-card:nth-child(2) { border-radius: 0 0 24px 24px; background: #fff6ec; padding-top: 8px; }
-[data-role=director] .ph-biz-now { gap: 12px; flex-wrap: nowrap; }
-[data-role=director] #biz-icon svg { width: 64px; height: 64px; }
-[data-role=director] .ph-biz-verdict { min-width: 0; }
-[data-role=director] .ph-biz-verdict b { font-size: 26px; }
-[data-role=director] .ph-gauges { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 4px; }
-[data-role=director] .ph-gauge { min-width: 0; gap: 4px; }
-[data-role=director] .ph-gauge > b { font-size: 15px; }
-[data-role=director] .ph-gauge-bar { width: 18px; height: 70px; border-radius: 9px; }
-[data-role=director] .ph-gauge-bar i { border-radius: 9px; }
-[data-role=director] .ph-gauge strong { font-size: 11px; font-weight: 500; }
 [data-role=director] .ph-sub { font-size: 12px; }
 @media (max-width: 520px) {
   [data-role=director] .ph-card { padding: 16px; border-radius: 20px; }
@@ -540,6 +542,9 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-donut-legend [hidden] { display: none !important; }
 .ph-group { margin: 26px 2px 10px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8a8f98; }
 .ph-fc-num { font-size: 13px; font-weight: 700; fill: #4a3fb8; }
+.ph-bmonth-fc { stroke: #3d4658; stroke-width: 2; stroke-dasharray: 4 3; }
+.ph-bmonth-fc.is-in { stroke: #ffffff; }
+.ph-bmonth-fct { font-size: 11px; font-weight: 600; fill: #3d4658; }
 .ph-fc-ago { font-size: 10px; fill: #8a8f98; }
 .ph-fc-in { font-size: 11px; font-weight: 700; fill: #fff; }
 .ph-fold { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; padding: 0; box-sizing: border-box;
@@ -560,7 +565,6 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-seo-part .ph-sub { margin-top: 0; }
 .ph-ybiz-src { margin-top: 6px; font-size: 12px; color: #6a6a72; }
 .ph-ybiz-src span[title] { border-bottom: 1px dotted #b8bcc4; cursor: help; }
-@media (min-width: 900px) { .ph-gauges { flex-wrap: nowrap; } .ph-gauge { min-width: 0; } .ph-gauge small { font-size: 10.5px; } .ph-gauge > b { font-size: 17px; white-space: nowrap; letter-spacing: -0.02em; } }
 /* ---- Календарь ---- */
 .ph-cal-special { fill: #fff3e6; }
 .ph-cal-ago { stroke: #8a8f98; stroke-width: 2; stroke-dasharray: 3 2; }
@@ -584,8 +588,8 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-bday-cap { grid-row: 2; grid-column: 1 / span 2; font-size: 13px; color: var(--color-fg-muted); margin-top: 4px; }
 .ph-bday-rate { grid-row: 1; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
 .ph-bday-rate b { font-size: 16px; font-weight: 600; }
-.ph-bday-rate.is-good { background: #ddf1e5; color: #1f7a4d; }
-.ph-bday-rate.is-bad { background: #fbe0e2; color: #b02a35; }
+.ph-bday-rate.is-good { background: #ecebff; color: #3f35a8; }
+.ph-bday-rate.is-bad { background: #ffe7da; color: #a4461c; }
 .ph-bday-titles { flex: 1; min-width: 220px; }
 .ph-bday-titles h2 { margin: 0; }
 .ph-bday-titles .ph-sub { margin: 4px 0 0; }
@@ -669,17 +673,18 @@ body { -webkit-font-smoothing: antialiased; }
       <div class="ph-loader-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="ph-loader-text"><b>Собираем данные</b><span id="dash-loader-step">Спрашиваем Метрику…</span></div>
     </div>
-    <div class="ph-biz" id="dash-biz" hidden>
-      <div class="ph-card ph-biz-main">
-        <div class="ph-biz-head"><div><h2>Погода в бизнесе</h2><p class="ph-sub" id="biz-sub" style="margin:0">Сейчас и прогноз на ближайшие 30 дней</p></div><span class="ph-biz-score" id="biz-score">—</span></div>
-        <div class="ph-biz-now"><div id="biz-icon"></div><div class="ph-biz-verdict"><b id="biz-name">—</b><p id="biz-text"></p><div class="ph-biz-tags" id="biz-tags"></div></div></div>
-        <div class="ph-biz-weeks" id="biz-weeks"></div>
+    <div class="ph-card ph-biz" id="dash-biz" hidden>
+      <div class="ph-biz-top">
+        <div id="biz-icon"></div>
+        <div class="ph-biz-verdict"><span class="ph-biz-cap">Погода в бизнесе</span><b id="biz-name">—</b><p id="biz-text"></p><p class="ph-biz-sub" id="biz-sub"></p></div>
+        <div class="ph-biz-score" id="biz-score"></div>
       </div>
-      <div class="ph-card" style="display:flex;flex-direction:column;gap:16px">
-        <div><h2>Из чего складывается погода</h2><p class="ph-sub" style="margin:0">Каждая шкала — от «плохо» внизу до «отлично» вверху, середина — норма. Чёрная риска — где мы сейчас. Пунктир — показатель пока не считается</p></div>
-        <div class="ph-gauges" id="biz-gauges"></div>
-        <div class="ph-gauge-scale"><span>Солнце — 75+</span><span>Переменная облачность — 55–74</span><span>Облачно — 35–54</span><span>Дождь — ниже 35</span></div>
+      <div class="ph-gauges" id="biz-gauges"></div>
+      <div class="ph-biz-foot">
+        <div class="ph-gauge-legend"><span><i style="background:#1aa37a"></i>хорошо</span><span><i style="background:#f0a23a"></i>средне</span><span><i style="background:#e2574c"></i>плохо</span><span class="ph-gauge-norm"><s></s>норма</span></div>
+        <span class="ph-gauge-scale">Солнце — 75+ · переменная облачность — 55–74 · облачно — 35–54 · дождь — ниже 35</span>
       </div>
+      <div class="ph-biz-weeks" id="biz-weeks"></div>
     </div>
     <div class="ph-card ph-block" id="card-news">
       <h2>Главное за период</h2>
@@ -3663,13 +3668,14 @@ dash.calc('journal_counts', {
 
   // «Заходы из Яндекс Поиска выросли на 18%: 1 860 против 1 575»
   const VERBS = { pl: ['выросли', 'упали', 'почти не изменились'], f: ['выросла', 'снизилась', 'почти не изменилась'] };
-  function newsItem(list, t, parts) {
+  // Андрей 13.12.2026: без цветных кружков слева — текст, справа маленькая пометка изменения
+  function newsItem(list, t, parts, tag) {
     const li = el('li');
-    const a = el('span', 'ph-arrow', t ? t.arrow : '•');
-    a.dataset.tone = t ? t.tone : 'neutral';
     const txt = el('span');
     for (const p of parts) txt.append(typeof p === 'string' ? document.createTextNode(p) : p);
-    li.append(a, txt);
+    const pl = el('span', 'ph-trend', t ? (tag || `${t.arrow} ${t.short}`) : (tag || 'не с чем сравнить'));
+    pl.dataset.tone = t ? t.tone : 'neutral';
+    li.append(txt, pl);
     list.append(li);
   }
   function dashNews(K, regs, pd) {
@@ -3684,7 +3690,7 @@ dash.calc('journal_counts', {
       const a = new Date(pf + 'T12:00:00'), b = new Date(pt + 'T12:00:00');
       const pb = new Date(a); pb.setDate(pb.getDate() - 1);
       const pa = new Date(pb); pa.setDate(pa.getDate() - (pd - 1));
-      document.getElementById('news-sub').textContent = `${span(a, b)} против ${span(pa, pb)}. Зелёное — хорошо, красное — стоит присмотреться`;
+      document.getElementById('news-sub').textContent = `${span(a, b)} против ${span(pa, pb)}. Фиолетовое — хорошо, оранжевое — стоит присмотреться`;
     } else document.getElementById('news-sub').textContent = 'Сравниваем с таким же периодом до этого';
     const items = [
       ['visits_search_yandex', 'Заходы из Яндекс Поиска', 'pl'],
@@ -3699,18 +3705,18 @@ dash.calc('journal_counts', {
       const k = K[m];
       if (!k || !isNum(num(k.value))) continue;
       const t = trend(k.change, k.good);
-      if (!t) { newsItem(list, null, [el('b', '', label), `: ${dashFmt(m, k.value)} — сравнить пока не с чем.`]); continue; }
+      if (!t) { newsItem(list, null, [el('b', '', label), ` — ${dashFmt(m, k.value)}`]); continue; }
       const verb = t.flat ? VERBS[g][2] : VERBS[g][t.up ? 0 : 1];
-      newsItem(list, t, [el('b', '', label), ` ${verb}${t.flat ? '' : ' на ' + t.p}: `, el('b', '', dashFmt(m, k.value)), ` против ${dashFmt(m, k.previous)}.`]);
+      newsItem(list, t, [el('b', '', label), ` ${verb}: `, el('b', '', dashFmt(m, k.value)), ` против ${dashFmt(m, k.previous)}`]);
     }
     if (!K.visits_total) newsItem(list, null, ['Заходы на сайт по источникам появятся после ближайшего сбора Метрики.']);
     for (const r of regs) {
       const name = shortRegion(r.name, regs);
-      if (!isNum(num(r.prev_top10))) { newsItem(list, null, [el('b', '', name), `: в топ-10 ${r.top10} из ${r.total} запросов. Динамика появится после следующей проверки Топвизора.`]); continue; }
+      if (!isNum(num(r.prev_top10))) { newsItem(list, null, [el('b', '', name), `: в топ-10 ${r.top10} из ${r.total} запросов`], 'первая проверка'); continue; }
       const d = r.top10 - r.prev_top10;
       const t = { tone: d > 0 ? 'good' : d < 0 ? 'bad' : 'neutral', arrow: d > 0 ? '▲' : d < 0 ? '▼' : '→' };
-      newsItem(list, t, [el('b', '', name), ': на первой странице (топ-10) ', el('b', '', `${r.top10} из ${r.total}`), ' запросов — ',
-        d === 0 ? 'столько же, сколько на прошлой проверке.' : `на ${Math.abs(d)} ${d > 0 ? 'больше' : 'меньше'}, чем на прошлой проверке.`]);
+      newsItem(list, t, [el('b', '', name), ': в топ-10 ', el('b', '', `${r.top10} из ${r.total}`), ' запросов'],
+        d === 0 ? '→ как на прошлой проверке' : `${t.arrow} ${d > 0 ? '+' : '−'}${Math.abs(d)} к прошлой проверке`);
     }
   }
 
@@ -3958,18 +3964,20 @@ dash.calc('journal_counts', {
   // цены в шкалах — коротко: «12,9 тыс ₽», чтобы семь шкал помещались в ряд
   function moneyK(v) { v = num(v); if (!isNum(v)) return '—'; return v >= 1000 ? nf1.format(Math.round(v / 100) / 10) + 'к' + curSign() : money(v); }
   const lc = (t) => t.replace('Директ', '\u0000').toLowerCase().replace('\u0000', 'Директ');  // «цена брони Директ»
-  const gaugeColor = (sc) => (sc >= 60 ? '#2E9E6A' : sc >= 40 ? '#E9A23B' : '#D9464F');
+  // Андрей 13.12.2026: хорошо — зелёный, средне — оранжевый, плохо — красный; границы — как у самой погоды
+  const gaugeColor = (sc) => (sc >= 55 ? '#1aa37a' : sc >= 35 ? '#f0a23a' : '#e2574c');
   function dashBiz() {
     const box = document.getElementById('dash-biz');
     const sm = rowsOf('biz_summary')[0];
     box.hidden = !sm;
     if (!sm) return;
     const gs = rowsOf('biz_gauges');
-    document.getElementById('biz-sub').textContent = `Сейчас и прогноз на 30 дней: ${dateRu(sm.from)} — ${dateRu(sm.to)}`;
-    document.getElementById('biz-score').textContent = isNum(num(sm.score)) ? `${sm.score} из 100` : 'мало данных';
+    document.getElementById('biz-sub').textContent = `Сейчас и прогноз на 30 дней: ${dateRu(sm.from)} — ${dateRu(sm.to)}. Полоска — от «плохо» слева до «отлично» справа, риска — норма`;
+    const sc = document.getElementById('biz-score'); sc.replaceChildren();
+    if (isNum(num(sm.score))) sc.append(el('b', '', String(sm.score)), el('span', '', 'из 100')); else sc.append(el('span', '', 'мало данных'));
     document.getElementById('biz-name').textContent = sm.name;
     const ic = document.getElementById('biz-icon');
-    ic.replaceChildren(svgIcon(BIZ_ICON[sm.kind] || BIZ_ICON.cloud, 168, '0 0 200 200'));
+    ic.replaceChildren(svgIcon(BIZ_ICON[sm.kind] || BIZ_ICON.cloud, 104, '0 0 200 200'));
     ic.firstChild.setAttribute('role', 'img'); ic.firstChild.setAttribute('aria-label', sm.name); ic.firstChild.removeAttribute('aria-hidden');
     const on = gs.filter((g) => isNum(num(g.score)));
     const good = [...on].sort((a, b) => b.score - a.score).filter((g) => g.score >= 55);
@@ -3983,13 +3991,6 @@ dash.calc('journal_counts', {
     const off = gs.filter((g) => !isNum(num(g.score)));
     if (off.length) parts.push('Пока не считаются: ' + off.map((g) => lc(g.label)).join(', ') + '.');
     document.getElementById('biz-text').textContent = parts.join(' ');
-    const tags = document.getElementById('biz-tags');
-    tags.replaceChildren();
-    for (const g of on) {
-      const t = el('span', 'ph-trend ph-trend-sm', `${g.score >= 55 ? '▲' : g.score < 45 ? '▼' : '→'} ${lc(g.label)}`);
-      t.dataset.tone = g.score >= 55 ? 'good' : g.score < 45 ? 'bad' : 'neutral';
-      tags.append(t);
-    }
     const wb = document.getElementById('biz-weeks');
     wb.replaceChildren();
     for (const w of weeks) {
@@ -4007,9 +4008,8 @@ dash.calc('journal_counts', {
       bar.setAttribute('role', 'img');
       bar.setAttribute('aria-label', has ? `${g.label}: ${g.score} из 100` : `${g.label}: нет данных`);
       if (has) {
-        const f = el('i'); f.style.height = g.score + '%'; f.style.background = gaugeColor(g.score);
-        const m = el('s'); m.style.bottom = `calc(${g.score}% - 4px)`;
-        bar.append(f, m);
+        const f = el('i'); f.style.width = Math.max(4, g.score) + '%'; f.style.background = gaugeColor(g.score);
+        bar.append(f, el('s'));
       }
       c.append(bar, el('strong', '', g.label), el('small', '', has ? g.note : 'нет данных'));
       gb.append(c);
@@ -4332,8 +4332,10 @@ dash.calc('journal_counts', {
     const prev = rows.filter((r) => r.month === curRow.month && r.year < cur).sort((a, b) => b.year - a.year)[0];
     const today = new Date((curRow.as_of || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
     const stat = document.getElementById('bmonth-stat');
+    const passedCur = num(curRow.passed), aheadCur = num(curRow.parties) - (num(curRow.passed) || 0);
     stat.replaceChildren(el('div', 'ph-kpi-value', int(curRow.parties)),
-      el('div', 'ph-bday-cap', plural(curRow.parties, UNITS()) + ' в ' + MIN[curRow.month - 1] + ' ' + cur));
+      el('div', 'ph-bday-cap', plural(curRow.parties, UNITS()) + ' в ' + MIN[curRow.month - 1] + ' ' + cur
+        + (isNum(passedCur) && !isHotel() ? `: прошло ${int(passedCur)}, броней впереди ${int(aheadCur)}` : '')));
     if (prev) {
       const base = num(prev.sold_by_today);
       const ch = base ? (num(curRow.parties) - base) / base : null;
@@ -4342,23 +4344,27 @@ dash.calc('journal_counts', {
       p.title = `На ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} было записано ${int(base)}, всего прошло ${int(prev.parties)}`;
       stat.append(p);
     }
-    document.getElementById('bmonth-sub').textContent = (isHotel() ? 'Сколько заездов в месяце — по дате заезда, вместе с уже записанными на оставшиеся дни.' : 'Сколько праздников проходит в месяце — по дате праздника, вместе с уже записанными на оставшиеся дни.')
+    document.getElementById('bmonth-sub').textContent = (isHotel() ? 'Сколько заездов в месяце — по дате заезда: прошедшие и брони на оставшиеся дни.' : 'Сколько праздников в месяце — по дате праздника: прошедшие (праздники) и брони на оставшиеся дни. Пунктир — прогноз на месяц.')
       + (prev ? ` Сравнение текущего месяца — с тем, сколько было записано на ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} (${int(prev.sold_by_today)}, а всего прошло ${int(prev.parties)}).` : '');
     // Андрей 13.12: ось — время: январь текущего года … декабрь следующего, листается вправо.
     // У каждого месяца жирный столбик — сам этот месяц, рядом тонкие — тот же месяц год и два года назад
-    const val = {};
-    for (const r of rows) val[r.year + '-' + r.month] = num(r.parties);
+    const val = {}, pas = {};
+    for (const r of rows) { val[r.year + '-' + r.month] = num(r.parties); pas[r.year + '-' + r.month] = num(r.passed); }
     const AGO = [{ k: 2, color: '#b8bcc4', name: 'два года назад' }, { k: 1, color: '#8f9cf0', name: 'год назад' }];
     const lg = document.getElementById('bmonth-legend');
     lg.replaceChildren();
     const lgItem = (color, text) => { const a = el('span'); const i = el('i'); i.style.background = color; a.append(i, document.createTextNode(text)); lg.append(a); };
-    lgItem('#2e9e5b', 'этот месяц');
-    lgItem('#9fd6b4', 'впереди — уже записано');
+    // Андрей 13.12.2026: праздник — уже прошёл, бронь — праздник впереди; пунктир — прогноз на месяц
+    const GREEN = '#1aa37a', LIGHT = '#a6e1cd';
+    lgItem(GREEN, isHotel() ? 'заезды (прошли)' : 'праздники (прошли)');
+    lgItem(LIGHT, isHotel() ? 'брони — заезды впереди' : 'брони — праздники впереди');
+    const fcBy = {}; for (const r of rowsOf('season_months')) fcBy[r.year + '-' + r.month] = num(r.forecast);
+    if (Object.keys(fcBy).length) { const a = el('span'); const i = el('i', 'ph-bday-line'); i.style.borderTopColor = '#3d4658'; a.append(i, document.createTextNode('прогноз на месяц (на столбце — белый)')); lg.append(a); }
     for (const a of AGO.slice().reverse()) lgItem(a.color, 'тот же месяц ' + a.name);
     const months = [];
     for (let yy = cur; yy <= cur + 1; yy++) for (let m = 1; m <= 12; m++) months.push({ y: yy, m });
-    const maxV = Math.max(10, d3.max(rows, (r) => num(r.parties)) || 0);
-    const H = 240, top = 16, bottom = 36;
+    const maxV = Math.max(10, d3.max(rows, (r) => num(r.parties)) || 0, d3.max(Object.values(fcBy)) || 0);
+    const H = 240, top = 22, bottom = 36;
     const y = d3.scaleLinear().domain([0, maxV]).nice().range([H - bottom, top]);
     const ax = d3.select('#bmonth-axis').attr('width', 34).attr('height', H);
     ax.selectAll('*').remove();
@@ -4379,17 +4385,34 @@ dash.calc('journal_counts', {
       if (m === 1 && i > 0) svg.append('line').attr('x1', x0).attr('x2', x0).attr('y1', top - 6).attr('y2', H - 4).attr('class', 'ph-bmonth-year');
       const thinW = Math.min(15, gW * 0.19), mainW = Math.min(24, gW * 0.3);  // Андрей 13.12: прошлые годы шире и с числами
       const bars = [...AGO.map((a) => ({ v: val[(yy - a.k) + '-' + m], w: thinW, color: a.color, label: `${MS[m - 1]} ${yy - a.k}` })),
-        { v: val[yy + '-' + m], w: mainW, color: future ? '#9fd6b4' : '#2e9e5b', label: `${MS[m - 1]} ${yy}` + (future ? ' (уже записано)' : isCur ? ' (прошло и записано)' : ''), main: true }]
+        { v: val[yy + '-' + m], w: mainW, color: future ? LIGHT : GREEN, label: `${MS[m - 1]} ${yy}` + (future ? ' (брони)' : isCur ? ' (прошло и брони)' : ''), main: true,
+          passed: isCur ? pas[yy + '-' + m] : null }]
         .filter((b) => b.main || b.v > 0);
       const groupW = bars.reduce((a, b) => a + b.w + 3, -3);
-      let x = x0 + (gW - groupW) / 2;
+      let x = x0 + (gW - groupW) / 2, mainX = null, mainV = 0;
       for (const b of bars) {
+        if (b.main) { mainX = x; mainV = b.v || 0; }
         const v = b.v || 0;
         const h = Math.max(v > 0 ? 3 : 0, y(0) - y(v));
-        if (h > 0) svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', b.w).attr('height', h).attr('rx', Math.min(6, b.w / 2)).attr('fill', b.color)
+        if (h > 0 && b.main && isCur && isNum(b.passed) && b.passed < v) {
+          // текущий месяц: снизу — прошедшие праздники, сверху светлым — брони на оставшиеся дни
+          svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', b.w).attr('height', h).attr('rx', Math.min(6, b.w / 2)).attr('fill', LIGHT)
+            .append('title').text(`${b.label}: ${v} — прошло ${b.passed}, броней впереди ${v - b.passed}`);
+          const hp = Math.max(b.passed > 0 ? 3 : 0, y(0) - y(b.passed));
+          if (hp > 0) svg.append('rect').attr('x', x).attr('y', y(0) - hp).attr('width', b.w).attr('height', hp).attr('rx', Math.min(6, b.w / 2)).attr('fill', GREEN)
+            .append('title').text(`${b.label}: прошло ${b.passed}`);
+        } else if (h > 0) svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', b.w).attr('height', h).attr('rx', Math.min(6, b.w / 2)).attr('fill', b.color)
           .append('title').text(`${b.label}: ${v} ${plural(v, UNITS())}`);
         if (v > 0) svg.append('text').attr('x', x + b.w / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', b.main ? 'ph-bday-val' : 'ph-bmonth-past').text(v);
         x += b.w + 3;
+      }
+      const fc = (isCur || future) ? fcBy[yy + '-' + m] : null;
+      if (isNum(fc) && fc > 0 && mainX != null) {
+        // Андрей 13.12.2026: пунктир прогноза — по зелёному столбцу; на столбце — белый, над ним — тёмный с числом
+        const inside = fc <= mainV;
+        svg.append('line').attr('x1', mainX - 3).attr('x2', mainX + mainW + 3).attr('y1', y(fc)).attr('y2', y(fc))
+          .attr('class', 'ph-bmonth-fc' + (inside ? ' is-in' : '')).append('title').text(`${MS[m - 1]} ${yy}: прогноз ~${int(fc)}`);
+        svg.append('text').attr('x', mainX + mainW + 5).attr('y', y(fc) + 4).attr('class', 'ph-bmonth-fct').text('~' + int(fc));
       }
       svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 20).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (isCur ? ' is-today' : '')).text(MS[m - 1]);
       svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 6).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd').text(yy);
@@ -4419,7 +4442,7 @@ dash.calc('journal_counts', {
     const MF = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
     const lg = document.getElementById(id + '-legend'); lg.replaceChildren();
     const item = (color, text, line) => { const a = el('span'); const i = el('i', line ? 'ph-bday-line' : ''); if (!line) i.style.background = color; else i.style.borderTopColor = color; a.append(i, document.createTextNode(text)); lg.append(a); };
-    item('#d7d2f7', 'прогноз'); item('#2e9e5b', 'уже записано'); item('#8a8f98', 'было в этом месяце год назад', true);
+    item('#d7d2f7', 'прогноз'); item('#1aa37a', 'уже записано (брони и прошедшие)'); item('#8a8f98', 'было в этом месяце год назад', true);
     const scroll = document.getElementById(id + '-scroll'); scroll.replaceChildren();
     const ax = d3.select('#' + id + '-axis'); ax.selectAll('*').remove();
     if (!M_.length) return;
@@ -4438,7 +4461,7 @@ dash.calc('journal_counts', {
       const sp = (r.special || []).length ? ' · ' + r.special.join(', ') : '';
       svg.append('rect').attr('x', cx - bw / 2).attr('y', y(f)).attr('width', bw).attr('height', y(0) - y(f)).attr('rx', 8).attr('fill', '#d7d2f7')
         .append('title').text(`${MF[r.month - 1]} ${r.year}: прогноз ~${int(f)}, уже записано ${int(b)}` + (ago != null ? `, год назад ${int(ago)}` : '') + sp);
-      if (b > 0) svg.append('rect').attr('x', cx - bw / 2 + 6).attr('y', y(b)).attr('width', bw - 12).attr('height', y(0) - y(b)).attr('rx', 5).attr('fill', '#2e9e5b');
+      if (b > 0) svg.append('rect').attr('x', cx - bw / 2 + 6).attr('y', y(b)).attr('width', bw - 12).attr('height', y(0) - y(b)).attr('rx', 5).attr('fill', '#1aa37a');
       const ny = (ago != null && Math.abs(y(ago) - y(f)) < 18 ? Math.min(y(f), y(ago)) : y(f)) - 7;
       svg.append('text').attr('x', cx).attr('y', ny).attr('text-anchor', 'middle').attr('class', 'ph-fc-num').text('~' + int(f));
       if (b > 0 && y(b) - y(f) > 16) svg.append('text').attr('x', cx).attr('y', y(b) + 14).attr('text-anchor', 'middle').attr('class', 'ph-fc-in').text(int(b));
