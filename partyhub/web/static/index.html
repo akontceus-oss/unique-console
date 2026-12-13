@@ -2417,7 +2417,7 @@ dash.calc('journal_counts', {
   // тип бизнеса и выключенные блоки — из настроек проекта (meta.kind, meta.off)
   const metaRow = () => { const d = dash.data('meta'); return d && d.status === 'ok' && Array.isArray(d.data) ? d.data[0] || {} : {}; };
   const isHotel = () => metaRow().kind === 'hotel';
-  const UNITS = () => (isHotel() ? ['заезд', 'заезда', 'заездов'] : ['праздник', 'праздника', 'праздников']);
+  const UNITS = () => (isHotel() ? ['заезд', 'заезда', 'заездов'] : metaRow().kind === 'seo' ? ['заявка', 'заявки', 'заявок'] : ['праздник', 'праздника', 'праздников']);
   const modOn = (m) => !(metaRow().off || []).includes(m);
   function applyModules() {
     // блок прячется, если выключены все его источники (у вкладки SEO — и Топвизор, и Search Console)

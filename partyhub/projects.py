@@ -127,7 +127,9 @@ ALWAYS_ON = {"general"}
 MODULES = [b["id"] for b in INTEGRATIONS if b["id"] not in ALWAYS_ON]
 # новый проект: включено только это, остальное — по кнопке «Включить»
 NEW_PROJECT_ON = {"weather", "bookings", "forms", "direct", "metrika"}
-BUSINESS_KINDS = {"party": "Развлекательный центр (праздники)", "hotel": "Гостиница / гостевой дом (заезды)"}
+# Андрей 13.12.2026: SEO-проект — только сайт и поиск, без броней
+BUSINESS_KINDS = {"party": "Развлекательный центр (праздники)", "hotel": "Гостиница / гостевой дом (заезды)",
+                  "seo": "SEO-проект (сайт и поиск)"}
 
 FIELDS = {key: (label, secret) for block in INTEGRATIONS for key, label, secret in block["fields"]}
 FIELDS["modules_off"] = ("Выключенные блоки через запятую", False)

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     currency_symbol: str = "֏"
     phone_region: str = "AM"  # регион по умолчанию для разбора телефонов
     business_name: str = "Детский развлекательный центр"
-    business_kind: str = "party"  # party — праздники, hotel — заезды (Андрей 13.12.2026: консоль и для гостиниц)
+    business_kind: str = "party"  # party — праздники, hotel — заезды, seo — только сайт и поиск (Андрей 13.12.2026: консоль и для гостиниц)
     modules_off: str = ""  # выключенные блоки «Подключений» через запятую (projects.MODULES)
     rules_file: str = str(ROOT / "config" / "rules.yaml")
 

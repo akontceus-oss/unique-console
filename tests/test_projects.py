@@ -434,6 +434,11 @@ def test_modules_on_off(client, monkeypatch):
     assert client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"business_kind": "hotel"}).status_code == 200
     assert client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"business_kind": "x"}).status_code == 422
     assert client.get("/p/daravand/api/project", auth=AUTH).json()["goal_fields"]["average_check"]["label"].startswith("Средний чек брони")
+    # тип бизнеса — SEO-проект
+    assert client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"business_kind": "seo"}).status_code == 200
+    v = client.get("/p/daravand/api/project", auth=AUTH).json()
+    assert v["business_kind"] == "seo" and "seo" in v["kinds"]
+    assert client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"business_kind": "hotel"}).status_code == 200
     # ключ Callibri есть, но блок выключен — в настройках проекта его нет, сбор пропускается
     client.post("/p/daravand/api/project/modules", auth=AUTH, headers=H, json={"block": "callibri", "on": True})
     client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"callibri_token": "t", "callibri_email": "a@b"})
