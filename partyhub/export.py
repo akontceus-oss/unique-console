@@ -58,6 +58,7 @@ def dashboard_kpi(session: Session, d1: date, d2: date, sm: dict, tr: dict, sour
         add("visits_search_google", "Из Google Поиска", *visits("search_google"))
         add("visits_search", "Из всех поисковиков", *visits("search_yandex", "search_google", "search_other"))
         add("visits_instagram", "Из Instagram", *visits("instagram"))
+        add("visits_maps", "С Яндекс Карт", tr["maps"], tr["previous_maps"])
     t, pt = sm["totals"], sm["previous_totals"]
     # Андрей 12.12.2026: заявки, брони и Директ собираются полностью только с 1 декабря 2026 — с более ранним
     # периодом не сравниваем (в январе будет сравнение с декабрём). Заходы Метрики сравниваем как раньше.
@@ -155,6 +156,13 @@ def _business_weather_sets(session: Session, d2: date, sm: dict, sq: dict) -> di
     return {"biz_summary": [b["summary"]], "biz_gauges": b["gauges"], "biz_weeks": b["weeks"], "biz_weekdays": b["weekdays"]}
 
 
+def _ybiz_sets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
+    """Карточка в Яндекс Бизнесе: переходы в профиль, маршруты, звонки, сайт."""
+    from .pipeline.ybiz import report
+
+    return report(session, d1, d2)
+
+
 def _search_console_sets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
     """Google Search Console (итоги, бренд, языки, страны, запросы) и упоминания бренда в сети."""
     from .pipeline.search_console import gsc, mentions
@@ -245,6 +253,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "seo_dates": [{"date": d} for d in sq["dates"]],
         "seo_meta": [{"date": sq["date"], "has_volume": sq["has_volume"], "visibility": sq["visibility"]}],
         **_search_console_sets(session, d1, d2),
+        **_ybiz_sets(session, d1, d2),
         "journal": journal,
         "booking_sources": M.booking_reconciliation(session, d1, d2),
         "metrika_check": mc["rows"],

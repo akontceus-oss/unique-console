@@ -491,6 +491,8 @@ body { -webkit-font-smoothing: antialiased; }
     <div class="ph-hero" id="dash-hero">
       <div class="ph-card" id="hero-yandex" data-key="search_yandex"></div>
       <div class="ph-card" id="hero-google" data-key="search_google"></div>
+      <div class="ph-card" id="hero-maps" data-key="maps"></div>
+      <div class="ph-card" id="hero-ybiz" hidden></div>
     </div>
 
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
@@ -2205,7 +2207,7 @@ dash.calc('journal_counts', {
 
   // ----------------------------------------------------------- дашборд ---
   // Всё на этой вкладке говорит одно: что выросло, что упало и насколько — стрелкой, цветом и словами.
-  const DASH_SERIES = { search_yandex: ['Яндекс Поиск', 0], search_google: ['Google Поиск', 1], instagram: ['Instagram', 4] };
+  const DASH_SERIES = { search_yandex: ['Яндекс Поиск', 0], search_google: ['Google Поиск', 1], instagram: ['Instagram', 4], maps: ['Яндекс Карт', 5] };
   const dashFmt = (metric, v) => (metric === 'cost' || metric === 'cpb' ? money(v) : int(v));
   // change — доля (0.18 = +18%); good: 'up' — рост хорошо, 'down' — хорошо, когда падает, 'none' — без оценки
   function trend(change, good) {
@@ -2295,7 +2297,7 @@ dash.calc('journal_counts', {
     const top = el('div', 'ph-hero-top');
     const nm = el('div', 'ph-hero-name');
     const sw = el('i'); sw.style.background = color;
-    nm.append(sw, document.createTextNode('Заходы из ' + name.replace('Поиск', 'Поиска')));
+    nm.append(sw, document.createTextNode(key === 'maps' ? 'Заходы на сайт с Яндекс Карт' : 'Заходы из ' + name.replace('Поиск', 'Поиска')));
     top.append(nm, pill(k ? trend(k.change, 'up') : null, false, k ? 'не с чем сравнить' : 'нет данных'));
     card.append(top);
     card.append(el('div', 'ph-hero-value', k ? int(k.value) : '—'));
@@ -2304,7 +2306,7 @@ dash.calc('journal_counts', {
       const d = num(k.value) - num(k.previous);
       was.textContent = `Было ${int(k.previous)} за прошлые ${nf.format(pd)} ${plural(pd, ['день', 'дня', 'дней'])} — ${d >= 0 ? 'на ' + int(d) + ' больше' : 'на ' + int(-d) + ' меньше'}. В среднем ${one(num(k.value) / pd)} в день.`;
     } else if (k) was.textContent = `В среднем ${one(num(k.value) / pd)} в день. Прошлого периода в данных нет — сравнение появится позже.`;
-    else was.textContent = 'Заходы из поиска появятся после сбора Метрики.';
+    else was.textContent = key === 'maps' ? 'Переходы с карточки на Картах на сайт появятся после сбора Метрики.' : 'Заходы из поиска появятся после сбора Метрики.';
     card.append(was);
     const sg = siteGroups(key);
     if (k && sg.length > 1) {
@@ -2324,6 +2326,36 @@ dash.calc('journal_counts', {
       lg.append(a, b);
       card.append(lg);
     }
+  }
+
+  // карточка организации в Яндекс Бизнесе (Андрей 13.12.2026): переходы в профиль, маршруты, звонки, сайт
+  function dashYbiz(pd) {
+    const card = document.getElementById('hero-ybiz');
+    const s = rowsOf('ybiz_summary')[0];
+    card.hidden = !s;
+    if (!s) return;
+    card.replaceChildren();
+    const ch = (cur, prev) => (isNum(num(prev)) && num(prev) ? (num(cur) - num(prev)) / num(prev) : null);
+    const top = el('div', 'ph-hero-top');
+    const nm = el('div', 'ph-hero-name');
+    const sw = el('i'); sw.style.background = dash.colors[5];
+    nm.append(sw, document.createTextNode('Карточка в Яндекс Бизнесе: переходы в профиль'));
+    top.append(nm, pill(trend(ch(s.audience, s.prev_audience), 'up'), false, 'не с чем сравнить'));
+    card.append(top, el('div', 'ph-hero-value', int(s.audience)));
+    const was = el('div', 'ph-hero-was');
+    was.textContent = (isNum(num(s.prev_audience)) ? `Было ${int(s.prev_audience)} за прошлые ${nf.format(pd)} ${plural(pd, ['день', 'дня', 'дней'])}. ` : '')
+      + `Маршрутов ${int(s.route)}, нажатий «Позвонить» ${int(s.call)}, переходов на сайт ${int(s.site)}`
+      + (isNum(num(s.prev_route)) ? ` (было ${int(s.prev_route)} / ${int(s.prev_call)} / ${int(s.prev_site)})` : '') + `. Данные по ${dateRu(s.last_date)}.`;
+    card.append(was);
+    const daily = rowsOf('ybiz_daily');
+    const svc = rowsOf('ybiz_services');
+    const series = svc.length
+      ? svc.map((r, i) => ({ key: 'audience_' + r.key, name: r.service, color: dash.colors[(i + 5) % dash.colors.length] }))
+      : [{ key: 'audience', name: 'Переходы в профиль', color: dash.colors[5] }];
+    const box = el('div', 'ph-chart');
+    card.append(box);
+    drawLines(box, daily, series, { fmt: int, tick: (t) => nf.format(t), label: 'Переходы в профиль по дням', height: 170,
+      legend: svc.length ? svc.map((r, i) => ({ color: dash.colors[(i + 5) % dash.colors.length], value: int(r.audience), name: r.service })) : 'below' });
   }
 
   // заходы по двум сайтам (Андрей 11.12): строки «сайт — число, стрелка»
@@ -3181,7 +3213,8 @@ dash.calc('journal_counts', {
     dashBiz();
     dashNews(K, regs, pd);
     const daily = rowsOf('traffic_daily');
-    document.querySelectorAll('#dash-hero > .ph-card').forEach((c) => dashHero(c, K, daily, pd));
+    document.querySelectorAll('#dash-hero > .ph-card[data-key]').forEach((c) => dashHero(c, K, daily, pd));
+    dashYbiz(pd);
     const kp = document.getElementById('dash-kpis');
     kp.replaceChildren();
     const pl = (rowsOf('kpi').find((r) => r.metric === 'period_days') || {}).label || '';

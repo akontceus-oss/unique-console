@@ -551,6 +551,28 @@ def _history_summary(session) -> dict:
     return {"days": n or 0, "bookings": int(total or 0), "from": d1.isoformat() if d1 else None, "to": d2.isoformat() if d2 else None}
 
 
+@app.post("/api/project/ybiz/import")
+async def api_ybiz_import(request: Request, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    """Статистика карточки Яндекс Бизнеса: ответ кабинета get-vacuum-statistic (group=Day) как есть."""
+    from ..pipeline import ybiz
+
+    _need_project()
+    raw = await request.body()
+    if len(raw) > 5_000_000:
+        raise HTTPException(413, "Больше 5 МБ")
+    try:
+        import json as _json
+
+        payload = _json.loads(raw)
+    except ValueError:
+        raise HTTPException(422, "Ожидается JSON из кабинета Яндекс Бизнеса")
+    rows = ybiz.parse_vacuum(payload)
+    if not rows:
+        raise HTTPException(422, "В ответе нет статистики по дням (нужен group=Day)")
+    with session_scope() as s:
+        return ybiz.save(s, rows)
+
+
 @app.get("/api/project/bookings-history")
 def api_bookings_history(user: str = Depends(auth)) -> dict:
     _need_project()
