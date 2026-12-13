@@ -120,7 +120,9 @@ def parties_by_month(session: Session, today: date) -> list[dict]:
         k = cycle_year - y
         cut = today if k <= 0 else _shift_years(today, -k)
         sold_by = sum(n for p, s_, n in pairs if (p.year, p.month) == (y, m) and s_ <= cut)
-        out.append({"year": y, "month": m, "parties": total.get((y, m), 0), "sold_by_today": sold_by,
+        # Андрей 13.12.2026: праздник — тот, что уже прошёл; бронь — праздник впереди
+        passed = sum(n for p, s_, n in pairs if (p.year, p.month) == (y, m) and p < today and s_ <= today)
+        out.append({"year": y, "month": m, "parties": total.get((y, m), 0), "sold_by_today": sold_by, "passed": passed,
                     "current": (y, m) == (today.year, today.month), "future": (y, m) > (today.year, today.month),
                     "as_of": today.isoformat()})
         y, m = (y, m + 1) if m < 12 else (y + 1, 1)
