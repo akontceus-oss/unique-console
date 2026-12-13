@@ -1873,7 +1873,7 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 @media (max-width: 760px) {
   /* комнаты листаются по одной: чуть потянул — пружинит обратно, дальше — перелистывает по инерции;
      вертикальной «резинки» у поля нет */
-  .j-grid { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scroll-padding-left: 0; }
+  .j-grid { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scroll-padding-left: 0; max-height: none; padding-bottom: 10px; }   /* весь день на странице: листается страница, а не поле — иначе после 18:00 обрезалось */
   .j-col, .j-head > div { scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-left: 0; }
   /* шкала времени — внутри комнаты, справа, мелко; комната на 20% уже */
   .j-times, .j-head > div:first-child { display: none !important; }
