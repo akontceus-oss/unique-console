@@ -155,6 +155,15 @@ def _business_weather_sets(session: Session, d2: date, sm: dict, sq: dict) -> di
     return {"biz_summary": [b["summary"]], "biz_gauges": b["gauges"], "biz_weeks": b["weeks"], "biz_weekdays": b["weekdays"]}
 
 
+def _search_console_sets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
+    """Google Search Console (итоги, бренд, языки, страны, запросы) и упоминания бренда в сети."""
+    from .pipeline.search_console import gsc, mentions
+
+    g = gsc(session, d1, d2)
+    return {"gsc_summary": g["summary"], "gsc_daily": g["daily"], "gsc_queries": g["queries"], "gsc_countries": g["countries"],
+            "gsc_langs": g["langs"], "gsc_pages": g["pages"], "gsc_devices": g["devices"], **mentions(session, d1, d2)}
+
+
 def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
     from .pipeline.journey import report as journey_report
 
@@ -235,6 +244,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "seo_groups": sq["groups"],
         "seo_dates": [{"date": d} for d in sq["dates"]],
         "seo_meta": [{"date": sq["date"], "has_volume": sq["has_volume"], "visibility": sq["visibility"]}],
+        **_search_console_sets(session, d1, d2),
         "journal": journal,
         "booking_sources": M.booking_reconciliation(session, d1, d2),
         "metrika_check": mc["rows"],

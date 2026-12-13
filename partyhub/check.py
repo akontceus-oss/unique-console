@@ -160,13 +160,56 @@ def _direct() -> str:
     return f"ok:{where}: кампаний {len(campaigns)}; режим правок {s.direct_mode}"
 
 
+def _gsc() -> str:
+    from . import google_auth
+    from .collectors.gsc import GscClient
+
+    s = get_settings()
+    if not google_auth.has_service_account():
+        return "skip:нет ключа сервисного аккаунта Google"
+    email = google_auth.service_account_email()
+    if not s.gsc_site_url:
+        return f"skip:не задан ресурс Search Console; почта аккаунта для доступа — {email}"
+    c = GscClient(s.gsc_site_url)
+    sites = {x.get("siteUrl"): x.get("permissionLevel") for x in c.sites()}
+    if s.gsc_site_url.strip() not in sites:
+        have = ", ".join(sites) or "ни одного"
+        return f"error:у {email} нет доступа к {s.gsc_site_url} (доступны: {have}). Добавьте почту в «Пользователи и разрешения»"
+    d = yesterday() - timedelta(days=2)  # Google отдаёт данные с задержкой 2–3 дня
+    rows = c.query(d - timedelta(days=6), d, ["date"])
+    return f"ok:доступ есть; за 7 дней до {d:%d.%m} показов {sum(int(r.get('impressions') or 0) for r in rows)}, кликов {sum(int(r.get('clicks') or 0) for r in rows)}"
+
+
+def _mentions() -> str:
+    import httpx
+
+    from .collectors.mentions import domain, feed_urls, parse_feed
+
+    urls = feed_urls()
+    if not urls:
+        return "skip:нет ни одной ленты"
+    ok, bad = [], []
+    with httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0 (UniqueConsole)"}) as http:
+        for u in urls:
+            try:
+                r = http.get(u)
+                r.raise_for_status()
+                title, items = parse_feed(r.text)
+                ok.append(f"«{title or domain(u)}» — {len(items)}")
+            except Exception as e:
+                bad.append(f"{domain(u)}: {type(e).__name__}")
+    if not ok:
+        return "error:ленты не открылись: " + "; ".join(bad)
+    return "ok:" + "; ".join(ok) + (f"; не открылись: {'; '.join(bad)}" if bad else "")
+
+
 CHECKS = {"Метрика": _metrika, "Метрика · статусы заявок": _metrika_crm, "Callibri": _callibri, "Битрикс24": _bitrix, "Чат Битрикс24": _bitrix_chat,
           "Telegram": _telegram, "Google-таблица": _sheets, "Топвизор": _topvisor,
-          "YCLIENTS": _yclients, "Панель заявок": _zayavki}
+          "YCLIENTS": _yclients, "Панель заявок": _zayavki, "Search Console": _gsc, "Упоминания": _mentions}
 # для кнопок «Проверить» на экране «Подключения»
 CHECK_BY_ID = {"direct": _direct, "metrika": _metrika, "callibri": _callibri, "bitrix": _bitrix, "telegram": _telegram,
                "sheets": _sheets, "topvisor": _topvisor, "yclients": _yclients,
-               "zayavki": _zayavki}
+               "zayavki": _zayavki, "gsc": _gsc, "mentions": _mentions}
 
 
 def run_checks() -> list[tuple[str, str, str]]:
