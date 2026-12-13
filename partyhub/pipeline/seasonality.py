@@ -3,10 +3,10 @@
 Почему не просто «100 в месяц»: в новогодние и школьные каникулы одноклассники разъезжаются, собрать
 день рождения трудно — праздников заметно меньше, и это не провал. Поэтому норма дня берётся из истории:
 
-    норма(день) = среднее по прошлым годам праздников в окне ±3 дня вокруг того же дня год назад
-                  (сдвиг на 364 дня — тот же день недели) × тренд,
+    норма(день) = праздники в окне ±3 дня вокруг того же дня год назад (сдвиг на 364 дня — тот же день недели)
+                  × тренд; прошлый год — вес 0,7, позапрошлый — 0,3 (со своим трендом), старше не берём,
 
-    тренд = праздники за последние 91 день / за те же 91 день год назад (от 0,7 до 1,5).
+    тренд = праздники за последние 91 день / за те же 91 день год (два) назад (от 0,7 до 1,5).
 
 Так каникулы, майские, 8 Марта, лето и выходные учитываются сами — они повторяются из года в год. Если года
 назад данных нет, норма — средний день за последние 4 недели того же дня недели.
@@ -94,7 +94,8 @@ class Season:
         recent = [t for t in leads[-2000:]]
         self._lead = sorted(recent)
         self._n = len(recent)
-        self.trend = self._trend()
+        self._trends = {n: self._trend(n) for n in self.YEAR_WEIGHTS}
+        self.trend = self._trends[1]
 
     # --- доля праздников, которые к сегодня уже записаны у дня через k дней
     def share(self, k: int) -> float:
@@ -108,27 +109,35 @@ class Season:
     def _sum(self, d1: date, d2: date) -> int:
         return sum(v for d, v in self.actual.items() if d1 <= d <= d2)
 
-    def _trend(self) -> float:
+    def _trend(self, years: int = 1) -> float:
+        """Во сколько раз последние 91 день больше тех же дней `years` лет назад (наша тенденция)."""
         end = self.today - timedelta(days=1)
         start = end - timedelta(days=90)
-        if not self.first or start - timedelta(days=364) < self.first:
+        back = timedelta(days=364 * years)
+        if not self.first or start - back < self.first:
             return 1.0
-        cur, prev = self._sum(start, end), self._sum(start - timedelta(days=364), end - timedelta(days=364))
+        cur, prev = self._sum(start, end), self._sum(start - back, end - back)
         return max(0.7, min(1.5, cur / prev)) if prev else 1.0
 
     def _covered(self, d: date) -> bool:
         return bool(self.first) and self.first <= d < self.today
 
+    # Прошлый год важнее позапрошлого; третий год назад не берём (Андрей 13.12.2026: прогноз на лето выходил
+    # заниженным — в среднее попадало лето 2024, когда парк только открылся и праздников почти не было).
+    YEAR_WEIGHTS = {1: 0.7, 2: 0.3}
+
     def norm(self, d: date) -> float:
-        """Сколько праздников обычно в этот день (с поправкой на тренд)."""
-        vals = []
-        for years in (1, 2, 3):
+        """Сколько праздников ждём в этот день: сезон прошлых лет (те же дни, тот же день недели) × наша тенденция.
+        Каждый год приводится к сегодняшнему уровню своим коэффициентом роста."""
+        total = wsum = 0.0
+        for years, w in self.YEAR_WEIGHTS.items():
             back = d - timedelta(days=364 * years)
             a, b = back - timedelta(days=3), back + timedelta(days=3)
             if self._covered(a) and self._covered(b):
-                vals.append(self._sum(a, b) / 7)
-        if vals:
-            return sum(vals) / len(vals) * self.trend
+                total += w * self._sum(a, b) / 7 * self._trends[years]
+                wsum += w
+        if wsum:
+            return total / wsum
         # нет прошлого года — средний такой же день недели за последние 4 недели
         same = [self.today - timedelta(days=i) for i in range(1, 29) if (self.today - timedelta(days=i)).weekday() == d.weekday()]
         return sum(self.actual.get(x, 0) for x in same) / len(same) if same else 0.0
