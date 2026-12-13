@@ -78,3 +78,26 @@ def test_month_forecast_pickup_and_pace(session):
     assert m["factor_kind"] == "pace" and m["factor"] < 1
     assert m["pickup_ly"] is not None and m["pickup"] < m["pickup_ly"]
     assert m["forecast"] >= m["booked"]
+
+
+def test_month_forecast_caps_full_weekends(session):
+    """Андрей 14.12.2026: выходные бронируются быстрее — если выходной уже записан до максимума, на него ничего не добавляем."""
+    from partyhub.models import PartyHistory
+    from partyhub.pipeline.seasonality import month_forecast
+
+    today = date(2026, 12, 14)  # понедельник
+    for i in range(420):  # прошлые годы: в субботу 6 праздников, 3 из них куплены за 2 дня
+        d = date(2025, 10, 1) + timedelta(days=i)
+        if d >= today:
+            break
+        n = 6 if d.weekday() == 5 else 1
+        session.add(PartyHistory(party_date=d, sold_date=d - timedelta(days=30), parties=n - (3 if n == 6 else 0)))
+        if n == 6:
+            session.add(PartyHistory(party_date=d, sold_date=d - timedelta(days=2), parties=3))
+    sat = date(2026, 12, 19)
+    session.add(PartyHistory(party_date=sat, sold_date=today - timedelta(days=10), parties=6))  # суббота уже полная
+    session.commit()
+    m = month_forecast(session, today, n_months=1)[0]
+    w = {x["date"]: x for x in m["weekends"]}
+    assert w["2026-12-19"]["booked"] == 6 and w["2026-12-19"]["cap"] == 6
+    assert m["capped"] >= 3  # на полную субботу 3 «обычных поздних» не добавились
