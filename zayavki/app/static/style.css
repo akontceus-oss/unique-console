@@ -1979,3 +1979,7 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #l-title .lt-emp { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--muted, #86868b); }
   #l-title .lt-sub.has-mgr .lt-dot { display: none; }
 }
+
+/* сводка: подписи двух частей карточки менеджера — заявки месяца и оплаты месяца (Андрей, 14.12.2026) */
+.t-card .t-cap { margin: 12px 0 4px; font-size: 12px; color: #86868b; font-weight: 500; }
+.t-funnel.t-funnel-1 { grid-template-columns: minmax(0, 1fr) !important; }

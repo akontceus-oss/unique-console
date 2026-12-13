@@ -120,7 +120,8 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
                                         Lead.status != BOOKED_STATUS, Lead.booking_room != "")).all()
 
     def money(items: list[Lead]) -> dict:
-        return {"sold": len(items), "sold_sum": sum(l.prepaid_amount or 0 for l in items)}
+        return {"sold": len(items), "sold_sum": sum(l.prepaid_amount or 0 for l in items),
+                "sold_old": sum(1 for l in items if l.created_at < start)}   # оплатили сейчас, а заявка пришла раньше периода
 
     def per(items: list[Lead]) -> dict[int | None, list[Lead]]:
         out: dict[int | None, list[Lead]] = {}

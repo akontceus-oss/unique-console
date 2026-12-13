@@ -2613,8 +2613,10 @@ async function renderTeam() {
       return `<article class="t-card">
         <header><i style="background:${esc(m.color)}"></i><h3>${esc(m.name)}</h3><span class="muted small">${m.leads} заяв.</span></header>
         <div class="t-hero"><b>${pctTxt(m.conversion)}</b><span>конверсия в бронь · ${prevName}: ${pctTxt(p.conversion)}</span></div>
+        <p class="t-cap">Заявки ${team.mode === "month" ? monIn : "за эти дни"}</p>
         <div class="t-funnel"><div><b>${m.leads}</b><span>заявок</span></div><div><b>${m.qualified}</b><span>квалиф.</span></div><div><b>${m.booked}</b><span>стали бронью</span></div></div>
-        <div class="t-funnel t-funnel-b"><div><b>${m.sold}</b><span>оформил броней</span>${pkgLine(m.packages)}</div><div><b>${m.party}${m.hold ? `<i> +${m.hold}</i>` : ""}</b><span>праздников ${monIn}</span></div></div>
+        <p class="t-cap">Оплачено ${team.mode === "month" ? monIn : "за эти дни"} — для зарплаты</p>
+        <div class="t-funnel t-funnel-b t-funnel-1"><div><b>${m.sold}</b><span>${m.sold === 1 ? "бронь" : m.sold > 1 && m.sold < 5 ? "брони" : "броней"}${m.sold_old ? ` · ${m.sold_old} по заявкам прошлых месяцев` : ""}</span>${pkgLine(m.packages)}</div></div>
         <dl>
           <dt>Скорость обработки</dt><dd>${minTxt(m.speed_median_min)} <span class="t-prev-i">${prevName}: ${minTxt(p.speed_median_min)}</span></dd>
           <dd class="t-sub">${m.processed} из ${m.leads} обработаны · ${pctTxt(m.fast_share)} за первый час</dd>
@@ -2630,7 +2632,7 @@ async function renderTeam() {
     </div>
     ${alarm}
     <details class="t-rules"><summary>Как считается</summary>
-      <p><b>Оформлено броней</b> — брони, предоплату по которым внесли в этом месяце, на праздник в любом месяце. <b>Праздников в месяце</b> — оплаченные брони с датой праздника в этом месяце, когда бы их ни оформили; «+N» — ещё держат время без предоплаты.</p>
+      <p><b>У менеджера две части.</b> «Заявки» — заявки, пришедшие в этом месяце, и сколько из них уже стали бронью: если оплатят в следующем месяце, бронь засчитается этому месяцу задним числом (так честнее считать конверсию). «Оплачено» — брони, предоплату по которым внесли в этом месяце, по заявкам любого месяца; по ним считается зарплата.</p><p><b>Оформлено броней</b> — брони, предоплату по которым внесли в этом месяце, на праздник в любом месяце. <b>Праздников в месяце</b> — оплаченные брони с датой праздника в этом месяце, когда бы их ни оформили; «+N» — ещё держат время без предоплаты.</p>
       <p><b>Квалифицированная заявка</b> — все, кроме статусов: ${cur.rules.unqualified.map(esc).join(", ")}.</p>
       <p><b>Конверсия</b> — брони (статус «бронь оплачена») ÷ квалифицированные заявки. Заявки берутся по дате поступления и относятся к менеджеру, который ведёт их сейчас.</p>
       <p><b>Обработанная заявка</b> — заполнены ${cur.rules.processed.map(esc).join(", ")}. Скорость — сколько прошло от поступления до этого момента (медиана: половина заявок быстрее, половина медленнее).</p>
