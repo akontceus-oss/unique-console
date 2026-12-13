@@ -123,6 +123,16 @@ def _season_sets(session) -> dict:
             "season_meta": [{"trend": f["trend"], "avg_week": f["avg_week"], "history_from": f["history_from"]}]}
 
 
+def _weather_notes(session, d1, d2) -> list[dict]:
+    """Погода и заявки в «Главном за период»: дни с заметной погодой, когда заявки или поиск заметно отличались."""
+    from .pipeline.weather import weather_notes
+
+    try:
+        return weather_notes(session, d1, d2)
+    except Exception:  # погода — дополнение, без неё дашборд работает
+        return []
+
+
 def _activities(session) -> list[dict]:
     """Календарь активностей: блогеры, статьи, розыгрыши — полосы на графиках и жёлтое в «Главном за период»."""
     from .pipeline.activities import activities
@@ -259,6 +269,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         **_bookings_by_day_sets(session, d2),
         **_season_sets(session),
         "activities": _activities(session),
+        "weather_notes": _weather_notes(session, d1, d2),
         "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),

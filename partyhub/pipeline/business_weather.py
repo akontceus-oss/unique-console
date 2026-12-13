@@ -195,9 +195,9 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     m2 = today.replace(day=calendar.monthrange(today.year, today.month)[1])
     parties = _booked_count(session, m1, m2)
     exp_m = season.expected_on_books(m1, m2)
-    fc_m = sum(season.actual.get(m1 + timedelta(days=i), 0) for i in range((m2 - m1).days + 1)) + \
-        sum(season.norm(d) * (1 - season.share((d - today).days)) for d in
-            (m1 + timedelta(days=i) for i in range((m2 - m1).days + 1)) if d >= today)
+    from .seasonality import month_forecast
+
+    fc_m = float(month_forecast(session, today - timedelta(days=1), n_months=1)[0]["forecast"])  # как в блоке «Прогноз»
     cap = float(econ.get("month_capacity") or 135)
     add("parties_month", f"{unit} в {MONTHS_IN[today.month - 1]}", parties,
         (f"прогноз ~{r0(max(fc_m, parties))}, максимум {r0(cap)}" + (f", обычно к этому дню {r0(exp_m)}" if exp_m else "")),

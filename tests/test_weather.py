@@ -110,3 +110,24 @@ def test_random_event_difference_is_not_shown_as_effect(session):
     snow = ev["Снегопад (от 2 см)"]
     assert snow["p"] >= 0.05 and snow["effect"] is None
     assert "меньше обычного" not in snow["text"] or "случайностью" in snow["text"]
+
+
+def test_weather_notes_for_main_news(session):
+    """Андрей 13.12.2026: в «Главном за период» — дни с заметной погодой, когда заявки заметно отличались от обычного."""
+    from datetime import date, datetime, timedelta
+
+    from partyhub.models import Lead, WeatherDay
+    from partyhub.pipeline.weather import weather_notes
+
+    d0 = date(2026, 11, 1)
+    for i in range(40):
+        d = d0 + timedelta(days=i)
+        snow = d == date(2026, 12, 6)
+        session.add(WeatherDay(date=d, temp_mean=-3, snowfall=8 if snow else 0, precipitation=8 if snow else 0))
+        for k in range(18 if snow else 8):
+            at = datetime(d.year, d.month, d.day, 10, k)
+            session.add(Lead(first_touch_at=at, last_touch_at=at, channel="form", source_label="x", status="new"))
+    session.flush()
+    notes = weather_notes(session, date(2026, 12, 1), date(2026, 12, 9))
+    n = [x for x in notes if x["target"] == "leads"]
+    assert len(n) == 1 and n[0]["date"] == "2026-12-06" and n[0]["value"] == 18 and n[0]["usual"] == 8 and "снег" in n[0]["weather"]

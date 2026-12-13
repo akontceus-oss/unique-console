@@ -276,7 +276,7 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-biz-score { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
 .ph-biz-score b { font-size: 92px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
 .ph-biz-score span { font-size: 18px; color: #5d6b80; }
-.ph-gauges { padding: 24px 32px 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 22px; }
+.ph-gauges { padding: 24px 32px 26px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 22px; }
 .ph-gauge { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ph-gauge > b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.01em; }
 .ph-gauge-bar { position: relative; height: 8px; border-radius: 4px; background: #edf0f2; }
@@ -291,6 +291,7 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-gauge-legend i { width: 10px; height: 10px; border-radius: 5px; }
 .ph-gauge-norm s { width: 2px; height: 12px; background: #111114; opacity: .28; }
 .ph-biz-weeks { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 32px 24px; }
+.ph-biz-weeks[hidden] { display: none; }
 .ph-biz-week { flex: 1 1 96px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: 16px; background: #f5f7fa; font-size: 12px; color: #6a6a72; }
 .ph-biz-week b { font-size: 17px; font-weight: 600; color: var(--color-fg); }
 @media (max-width: 700px) {
@@ -300,7 +301,7 @@ body { -webkit-font-smoothing: antialiased; }
   .ph-biz-score b { font-size: 72px; }
   .ph-biz-verdict { grid-column: 1 / -1; grid-row: 2; }
   .ph-biz-verdict b { font-size: 26px; }
-  .ph-gauges { padding: 20px 20px 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 18px; }
+  .ph-gauges { padding: 20px 20px 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 18px; }
   .ph-biz-foot { padding: 8px 20px 18px; }
   .ph-biz-weeks { padding: 0 20px 20px; }
 }
@@ -324,8 +325,13 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-news li .ph-news-tags { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: none; }
 .ph-src > div.ph-src-acts { background: #fffbe6; box-shadow: inset 0 0 0 1.5px #f5c518; align-content: start; }
 .ph-src-acts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; line-height: 1.35; }
-.ph-src-acts li { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
-.ph-src-acts li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #f5c518; }
+.ph-src-acts li { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
+.ph-src-acts .ph-act-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ph-src-acts .ph-act-n { flex: none; font-size: 11px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.ph-src-acts .ph-act-l { font-size: 13px; font-weight: 500; color: #55585f; }
+.ph-src-acts .ph-act-b { font-size: 15px; font-weight: 700; color: #1f7a4d; }
+.ph-src-acts .ph-act-note { flex: none; font-size: 11px; color: var(--color-fg-muted); }
+.ph-src-acts li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #f5c518; align-self: center; }
 .ph-src-acts li > span { overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 900px) { .ph-src > div.ph-src-acts { grid-column: span 2; } }
 /* Андрей 13.12.2026: на компьютере заходы из поиска и с Карт — во всю ширину, ниже по высоте: слева числа, справа график */
@@ -346,6 +352,9 @@ body { -webkit-font-smoothing: antialiased; }
 #acts-save { background: #111114; color: #fff; }
 .ph-acts-del, .ph-acts-edit { padding: 4px 10px; background: #f1f0ec; color: #3d3d44; }
 .ph-acts-msg { font-size: 13px; min-height: 1.2em; }
+/* Андрей 13.12.2026: строка «Директ дал…» и «Режим…» на дашборде не нужны; «На экран Домой» — только на телефоне */
+body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { display: none !important; }
+@media (min-width: 900px) and (hover: hover) { .ph-install { display: none !important; } }
 .ph-acts-dates { position: relative; display: grid; gap: 4px; font-size: 12px; color: #6a6a72; }
 .ph-acts-dbtn { font: inherit; font-size: 14px; text-align: left; padding: 8px 10px; border: 1px solid #dcdad2; border-radius: 10px; background: #fff; color: var(--color-fg); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ph-acts-dbtn.empty { color: #8a8f98; }
@@ -585,10 +594,7 @@ body { -webkit-font-smoothing: antialiased; }
         <div class="ph-biz-score" id="biz-score"></div>
       </div>
       <div class="ph-gauges" id="biz-gauges"></div>
-      <div class="ph-biz-foot">
-        <span class="ph-gauge-scale">Солнце — 75+ · переменная облачность — 55–74 · облачно — 35–54 · дождь — ниже 35</span>
-      </div>
-      <div class="ph-biz-weeks" id="biz-weeks"></div>
+      <div class="ph-biz-weeks" id="biz-weeks" hidden></div>
     </div>
     <div class="ph-card ph-block" id="card-news">
       <h2>Главное за период</h2>
@@ -1502,11 +1508,11 @@ dash.calc('journal_counts', {
   function actLine(a) {
     if (a.status === 'ahead') return 'ещё впереди';
     const p = [];
-    if (isNum(num(a.channel_leads))) p.push(`${int(a.channel_leads)} ${plural(num(a.channel_leads), ['заявка', 'заявки', 'заявок'])}, ${int(a.channel_bookings)} ${plural(num(a.channel_bookings), ['бронь', 'брони', 'броней'])}`);
-    if (isNum(num(a.channel_visits))) p.push(`${int(a.channel_visits)} ${plural(num(a.channel_visits), ['переход', 'перехода', 'переходов'])}`);
-    if (num(a.followers)) p.push(`+${int(a.followers)} подписчиков`);
-    if ((a.spikes || []).length) p.push('всплеск: ' + a.spikes.map((x) => x.name).join(', '));
-    return p.length ? p.join(', ') : a.verdict;
+    if (isNum(num(a.channel_leads))) p.push(`${int(a.channel_leads)} ${plural(num(a.channel_leads), ['заявка', 'заявки', 'заявок'])}`, `${int(a.channel_bookings)} ${plural(num(a.channel_bookings), ['бронь', 'брони', 'броней'])}`);
+    else p.push('канал не выбран');
+    if (isNum(num(a.channel_visits))) p.push(`${int(a.channel_visits)} перех.`);
+    if (num(a.followers)) p.push(`+${int(a.followers)} подп.`);
+    return p.join(' · ');
   }
   function actsBetween(fromIso, toIso) { return ACTS().filter((a) => a.date_from <= toIso && a.date_to >= fromIso); }
   // Андрей 13.12.2026: вертикаль из точек, жёлтая точка внизу (на нуле), подпись — вдоль вертикали, серым и тонко;
@@ -2694,10 +2700,8 @@ dash.calc('journal_counts', {
     for (const a of actsBetween(fromIso, toIso)) {
       const li = el('li', 'is-act');
       const txt = el('span');
-      txt.append(el('b', '', a.title), document.createTextNode(` (${[a.kind_name.toLowerCase(), actWhere(a), actShort(a)].filter(Boolean).join(', ')}): ${a.verdict}`));
-      const tags = el('span', 'ph-news-tags');
-      tags.append(el('span', 'ph-chip-act', a.kind_name));
-      li.append(txt, tags);
+      txt.append(el('b', '', a.title), document.createTextNode(` · ${[actWhere(a), actShort(a)].filter(Boolean).join(', ')} — ${a.verdict}`));
+      li.append(txt);
       list.append(li);
     }
   }
@@ -2717,7 +2721,7 @@ dash.calc('journal_counts', {
     } else document.getElementById('news-sub').textContent = 'Сравниваем с таким же периодом до этого';
     const pFrom = pf || '0000-00-00', pTo = pt || '9999-12-31';
     newsActs(list, pFrom, pTo);
-    const ACT_KEY = { visits_search_yandex: 'search_yandex', visits_search_google: 'search_google', leads_all: 'leads', visits_maps: 'maps', visits_instagram: 'visits_instagram' };
+    const ACT_KEY = { visits_search_yandex: 'search_yandex', visits_search_google: 'search_google', visits_maps: 'maps', visits_instagram: 'visits_instagram' };
     const actsFor = (m) => actsBetween(pFrom, pTo).filter((a) => ACT_KEY[m] && (a.effect_keys || []).includes(ACT_KEY[m]));
     const items = [
       ['visits_search_yandex', 'Заходы из Яндекс Поиска', 'pl'],
@@ -2732,14 +2736,21 @@ dash.calc('journal_counts', {
       const k = K[m];
       if (!k || !isNum(num(k.value))) continue;
       const t = trend(k.change, k.good);
-      if (!t) { newsItem(list, null, [el('b', '', label), ` — ${dashFmt(m, k.value)}`], null, actsFor(m)); continue; }
+      if (!t) continue;  // Андрей 13.12: «не с чем сравнить» — не главное
       const verb = t.flat ? VERBS[g][2] : VERBS[g][t.up ? 0 : 1];
       newsItem(list, t, [el('b', '', label), ` ${verb}: `, el('b', '', dashFmt(m, k.value)), ` против ${dashFmt(m, k.previous)}`], null, actsFor(m));
     }
-    if (!K.visits_total) newsItem(list, null, ['Заходы на сайт по источникам появятся после ближайшего сбора Метрики.']);
+    if (!K.visits_total) newsItem(list, null, ['Заходы на сайт по источникам появятся после ближайшего сбора Метрики.'], 'нет данных');
+    // Андрей 13.12.2026: погода — только если в этот день заявки или поиск заметно отличались от обычного
+    for (const w of rowsOf('weather_notes')) {
+      const up = num(w.change) > 0;
+      newsItem(list, { tone: 'neutral', arrow: up ? '▲' : '▼', short: '' },
+        [el('b', '', `${dateRu(w.date)}, ${w.weather}`), `: ${w.name} ${int(w.value)} при обычных для этого дня недели ~${int(w.usual)}`],
+        `${up ? '▲ +' : '▼ −'}${Math.abs(Math.round(num(w.change) * 100))}%`);
+    }
     for (const r of regs) {
       const name = shortRegion(r.name, regs);
-      if (!isNum(num(r.prev_top10))) { newsItem(list, null, [el('b', '', name), `: в топ-10 ${r.top10} из ${r.total} запросов`], 'первая проверка'); continue; }
+      if (!isNum(num(r.prev_top10))) continue;
       const d = r.top10 - r.prev_top10;
       const t = { tone: d > 0 ? 'good' : d < 0 ? 'bad' : 'neutral', arrow: d > 0 ? '▲' : d < 0 ? '▼' : '→' };
       newsItem(list, t, [el('b', '', name), ': в топ-10 ', el('b', '', `${r.top10} из ${r.total}`), ' запросов'],
@@ -3471,9 +3482,10 @@ dash.calc('journal_counts', {
     const meta = rowsOf('season_meta')[0] || {};
     const c = M_[0], MP = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
     document.getElementById('fc-sub').textContent = `В ${MP[c.month - 1]} ждём ~${int(c.forecast)} ${isHotel() ? 'заездов' : 'праздников'}, уже записано ${int(c.booked)}. `
-      + 'Прогноз = уже записано + сколько ещё допишут: сезон прошлых лет (каникулы, праздники, лето — те же дни)'
-      + (isNum(num(meta.trend)) ? `, умноженный на нашу тенденцию — сейчас ${meta.trend >= 1 ? '+' : '−'}${Math.abs(Math.round((meta.trend - 1) * 100))}% к прошлому году` : '')
-      + '. Пунктир с числом — сколько праздников было в этом же месяце год назад.';
+      + 'Прогноз = уже записано + сколько в прошлые годы дозаписали на оставшиеся дни после этого же числа'
+      + (c.factor_kind === 'pace' ? `, с поправкой на нынешний темп продаж: за 7 дней продали ${int(c.pace_now)} ${plural(num(c.pace_now), ['праздник', 'праздника', 'праздников'])} на ближайшие 45 дней, год назад — ~${int(c.pace_ly)} (×${String(c.factor).replace('.', ',')})`
+        : isNum(num(meta.trend)) ? `, с поправкой на рост к прошлому году (${meta.trend >= 1 ? '+' : '−'}${Math.abs(Math.round((meta.trend - 1) * 100))}%)` : '')
+      + '. Дальние месяцы — с поправкой на рост к прошлому году. Пунктир с числом — сколько праздников было в этом же месяце год назад.';
     drawSeasonChart('fc', M_);
   }
 
@@ -3601,7 +3613,9 @@ dash.calc('journal_counts', {
       const acts = el('td');
       const ed = el('button', 'ph-acts-edit', 'Изменить'); ed.type = 'button';
       ed.onclick = () => { for (const k of ['id', 'kind', 'title', 'link', 'note', 'channel', 'format', 'followers', 'reach', 'cost']) form.elements[k].value = a[k] ?? '';
-        form.elements.link_site.checked = !!a.link_site; form.elements.link_profile.checked = !!a.link_profile; actsDates(a.date_from, a.date_to); document.getElementById('acts-save').textContent = 'Сохранить'; form.scrollIntoView({ behavior: 'smooth' }); };
+        form.elements.link_site.checked = !!a.link_site; form.elements.link_profile.checked = !!a.link_profile;
+        if (!a.channel) form.elements.channel.selectedIndex = 0;
+        if (!a.format) form.elements.format.selectedIndex = 0; actsDates(a.date_from, a.date_to); document.getElementById('acts-save').textContent = 'Сохранить'; form.scrollIntoView({ behavior: 'smooth' }); };
       const del = el('button', 'ph-acts-del', 'Удалить'); del.type = 'button';
       del.onclick = async () => {
         if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Точно удалить?'; return; }
@@ -3752,9 +3766,17 @@ dash.calc('journal_counts', {
         for (const a of acts) {
           const li = el('li');
           li.title = `${a.kind_name}: ${a.verdict}`;
-          const sp = el('span');
-          sp.append(el('b', '', a.title), document.createTextNode(` · ${[actShort(a), actWhere(a)].filter(Boolean).join(', ')} — ${actLine(a)}`));
+          // Андрей 13.12.2026: заявки и брони — числами, вдвое мельче, чем в соседних плитках; подписчики — коротко
+          const sp = el('span', 'ph-act-name');
+          sp.append(el('b', '', a.title), document.createTextNode(` · ${actShort(a)}`));
           li.append(sp);
+          if (a.status === 'ahead') li.append(el('span', 'ph-act-note', 'ещё впереди'));
+          else if (isNum(num(a.channel_leads))) {
+            const nl = el('span', 'ph-act-n'); nl.append(el('b', 'ph-act-l', int(a.channel_leads)), document.createTextNode(' ' + plural(num(a.channel_leads), ['заявка', 'заявки', 'заявок'])));
+            const nb = el('span', 'ph-act-n'); nb.append(el('b', 'ph-act-b', int(a.channel_bookings)), document.createTextNode(' ' + plural(num(a.channel_bookings), ['бронь', 'брони', 'броней'])));
+            li.append(nl, nb);
+          } else li.append(el('span', 'ph-act-note', 'канал не выбран'));
+          if (num(a.followers)) li.append(el('span', 'ph-act-note', `+${int(a.followers)} подп.`));
           ul.append(li);
         }
         t.append(ul);
@@ -3898,6 +3920,7 @@ dash.calc('journal_counts', {
   let active = 'dashboard';
   const tabs = [...document.querySelectorAll('.ph-tab')];
   function drawPage() {
+    document.body.dataset.page = active;
     if (active === 'dashboard') {
       drawDashboard();
     } else if (active === 'calendar') {
