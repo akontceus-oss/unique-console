@@ -539,3 +539,45 @@ class PartyHistory(Base):
     party_date: Mapped[date] = mapped_column(Date, index=True)
     sold_date: Mapped[date] = mapped_column(Date, index=True)
     parties: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# ------------------------------------------------- Google Search Console ---
+class GscStat(Base):
+    """Search Console по дням (Андрей 13.12.2026, Дараванд).
+
+    kind="q" — строки с запросом (Google скрывает редкие запросы, поэтому их сумма меньше настоящей);
+    kind="p" — те же дни без запроса, по страницам: из них считаются честные итоги показов и кликов.
+    position — средняя позиция строки; общую среднюю считаем с весом показов.
+    """
+
+    __tablename__ = "gsc_stats"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    kind: Mapped[str] = mapped_column(String(1), default="q")
+    query: Mapped[str] = mapped_column(String(500), default="")
+    page: Mapped[str] = mapped_column(String(1000), default="")
+    country: Mapped[str] = mapped_column(String(8), default="")  # ISO 3166-1 alpha-3, как отдаёт Google: arm, rus
+    device: Mapped[str] = mapped_column(String(16), default="")  # DESKTOP, MOBILE, TABLET
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    impressions: Mapped[int] = mapped_column(Integer, default=0)
+    position: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+# ----------------------------------------------------- Упоминания в сети ---
+class Mention(Base):
+    """Упоминание бренда в сети: запись из ленты Google Оповещений (или любой RSS/Atom-ленты).
+
+    Ленты отдают только последние записи, поэтому старые упоминания не стираются — копятся с первого сбора.
+    """
+
+    __tablename__ = "mentions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(String(1000), unique=True)
+    title: Mapped[str] = mapped_column(String(500), default="")
+    snippet: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(200), default="")  # домен: booking.com, tripadvisor.ru
+    feed: Mapped[str] = mapped_column(String(200), default="")  # название ленты: «Google Оповещения — "Daravand"»
+    published: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    found_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

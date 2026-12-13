@@ -111,14 +111,25 @@ def set_schedule(client: "TopvisorClient", project_id: str, days: list[str], hou
     return [rule]
 
 
+# Язык выдачи: подписываем, только если в проекте регионы на разных языках (Армения: hy, ru, en).
+LANGS = {"ru": "рус.", "hy": "арм.", "en": "англ.", "uk": "укр.", "kk": "каз.", "be": "бел.", "ka": "груз.", "tr": "тур.",
+         "de": "нем.", "fr": "фр.", "es": "исп.", "it": "ит.", "fa": "перс.", "ar": "араб.", "zh": "кит."}
+
+
+def _lang(r: dict) -> str:
+    return str(r.get("lang") or "").strip().lower()
+
+
 def region_names(projects: list[dict]) -> dict[tuple[str, str], tuple[str, str]]:
-    """(id проекта, индекс региона) → (название проекта, «Регион · Поисковик»)."""
+    """(id проекта, индекс региона) → (название проекта, «Регион · Поисковик[ · язык][ · устройство]»)."""
     out = {}
     for p in projects or []:
         pname = p.get("name") or p.get("site") or str(p.get("id"))
+        langs = {_lang(r) for se in p.get("searchers") or [] for r in se.get("regions") or [] if _lang(r)}
         for se in p.get("searchers") or []:
             for r in se.get("regions") or []:
-                label = " · ".join(x for x in (r.get("name"), se.get("name"), DEVICES.get(_int(r.get("device")))) if x)
+                lang = LANGS.get(_lang(r), _lang(r)) if len(langs) > 1 else ""
+                label = " · ".join(x for x in (r.get("name"), se.get("name"), lang, DEVICES.get(_int(r.get("device")))) if x)
                 out[(str(p.get("id")), str(r.get("index")))] = (pname, label or str(r.get("index")))
     return out
 

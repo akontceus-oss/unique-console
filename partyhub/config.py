@@ -92,6 +92,14 @@ class Settings(BaseSettings):
     google_sheet_id: str = ""  # из ссылки: docs.google.com/spreadsheets/d/<ID>/edit
     google_sheet_tab: str = "Заявки"
 
+    # --- Google Search Console --- сервисный аккаунт добавляется пользователем ресурса (права «Ограниченные» хватит)
+    gsc_site_url: str = ""  # sc-domain:daravand.am (доменный ресурс) или https://daravand.am/
+    gsc_service_account_json: str = ""  # JSON-ключ целиком; пусто — GOOGLE_SERVICE_ACCOUNT_FILE
+    brand_terms: str = ""  # слова бренда через запятую: daravand, дараванд, դարավանդ — брендовые запросы и упоминания
+
+    # --- Упоминания в сети --- ленты Google Оповещений (доставка «Лента RSS»), по одной на строку или через запятую
+    mentions_feeds: str = ""
+
     # --- ИИ-модуль (необязательно) ---
     ai_provider: str = "template"  # для отчёта: template | openai | gemini | anthropic | yandexgpt
     direct_ai_provider: str = ""  # для вкладки «Директ»; пусто — как AI_PROVIDER

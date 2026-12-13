@@ -66,7 +66,8 @@ INTEGRATIONS: list[dict[str, Any]] = [
     {"id": "general", "title": "Проект", "fields": [
         ("business_name", "Название для отчётов", False), ("timezone", "Часовой пояс", False),
         ("currency", "Валюта (код)", False), ("currency_symbol", "Знак валюты", False),
-        ("phone_region", "Страна телефонов (RU, AM…)", False)]},
+        ("phone_region", "Страна телефонов (RU, AM…)", False),
+        ("weather_city", "Город для погоды", False), ("weather_lat", "Широта города", False), ("weather_lon", "Долгота города", False)]},
     {"id": "direct", "title": "Яндекс Директ", "check": "direct", "fields": [
         ("direct_token", "OAuth-токен", True), ("direct_client_login", "Логин клиента (для агентских аккаунтов)", False),
         ("direct_mode", "Режим правок", False)]},
@@ -78,6 +79,12 @@ INTEGRATIONS: list[dict[str, Any]] = [
     {"id": "topvisor", "title": "Топвизор", "check": "topvisor", "picker": "topvisor", "fields": [
         ("topvisor_user_id", "User ID", False), ("topvisor_api_key", "Ключ API", True),
         ("topvisor_project_id", "ID проектов через запятую", False), ("topvisor_region_index", "Индексы регионов (пусто — все)", False)]},
+    {"id": "gsc", "title": "Google Search Console", "check": "gsc", "fields": [
+        ("gsc_site_url", "Ресурс: sc-domain:сайт.am или https://сайт.am/", False),
+        ("gsc_service_account_json", "Ключ сервисного аккаунта Google (JSON целиком)", True),
+        ("brand_terms", "Слова бренда через запятую (все языки и написания)", False)]},
+    {"id": "mentions", "title": "Упоминания в сети (Google Оповещения)", "check": "mentions", "fields": [
+        ("mentions_feeds", "Адреса RSS-лент через запятую", False)]},
     {"id": "callibri", "title": "Callibri", "check": "callibri", "fields": [
         ("callibri_email", "Почта", False), ("callibri_token", "Токен API", True), ("callibri_site_id", "ID сайта", False)]},
     {"id": "bitrix", "title": "Битрикс24", "check": "bitrix", "fields": [

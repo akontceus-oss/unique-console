@@ -285,6 +285,18 @@ window.PH = {
 .ph-seo-url { color: var(--color-fg-muted); word-break: break-all; }
 .ph-seo-rcol { white-space: nowrap; }
 .ph-seo-cur { font-variant-numeric: tabular-nums; }
+.ph-h3 { margin: 12px 0 4px; font-size: 15px; font-weight: 600; }
+.ph-mentions { display: grid; gap: 10px; margin-top: 12px; }
+.ph-mention { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--color-border-line); }
+.ph-mention a { color: var(--color-fg); font-weight: 600; text-decoration: none; }
+.ph-mention a:hover { text-decoration: underline; }
+.ph-mention-meta { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ph-mention-text { color: var(--color-fg-muted); font-size: 13px; line-height: 1.45; }
+#gsc-kpis .ph-card, #mentions-kpis .ph-card { padding: 12px 4px; }
+@media (max-width: 600px) {
+  #gsc-kpis, #mentions-kpis { grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  #gsc-kpis .ph-kpi-value, #mentions-kpis .ph-kpi-value { font-size: 28px; }
+}
 .ph-muted { color: var(--color-fg-muted); }
 .ph-tablebox-tall { max-height: 44rem; }
 /* ---------- Дашборд: рост и падение понятны с первого взгляда ---------- */
@@ -1069,6 +1081,69 @@ body { -webkit-font-smoothing: antialiased; }
         <p class="ph-sub">Сколько запросов на первой странице выдачи, где их и видят клиенты</p>
         <div class="ph-chart" id="ch-seo-top"></div>
       </div>
+    </div>
+
+    <!-- Google Search Console и упоминания бренда (13.12.2026). Без данных блоки скрыты. -->
+    <div class="ph-card ph-block" id="card-gsc" hidden>
+      <h2>Google: показы и клики по Search Console</h2>
+      <p class="ph-sub" id="gsc-sub">Все запросы, по которым Google показывал сайт. Сравнение — с прошлым таким же периодом.</p>
+      <div class="ph-kpis" id="gsc-kpis"></div>
+      <div class="ph-grid">
+        <div><h3 class="ph-h3">Показы и клики по дням</h3><div class="ph-chart" id="ch-gsc"></div></div>
+        <div><h3 class="ph-h3">Бренд: сколько раз искали по названию</h3><p class="ph-sub" id="gsc-brand-sub"></p><div class="ph-chart" id="ch-gsc-brand"></div></div>
+      </div>
+    </div>
+
+    <div class="ph-grid" id="grid-gsc-split" hidden>
+      <div class="ph-card">
+        <h2>По языкам</h2>
+        <p class="ph-sub">Язык запроса — по алфавиту (армянский, кириллица, латиница). Версия сайта — по адресу страницы: /hy/, /ru/, /en/.</p>
+        <div class="ph-tablebox">
+          <table class="ph-table" id="t-gsc-langs" data-row-key="lang">
+            <thead><tr><th data-field="kind">Что</th><th data-field="lang">Язык</th><th data-field="impressions">Показы</th><th data-field="prev_impressions">Были</th><th data-field="clicks">Клики</th><th data-field="position">Позиция</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ph-card">
+        <h2>По странам</h2>
+        <p class="ph-sub">Откуда ищут. Позиция — средняя по всем показам.</p>
+        <div class="ph-tablebox">
+          <table class="ph-table" id="t-gsc-countries" data-row-key="country">
+            <thead><tr><th data-field="country">Страна</th><th data-field="impressions">Показы</th><th data-field="prev_impressions">Были</th><th data-field="clicks">Клики</th><th data-field="ctr">CTR</th><th data-field="position">Позиция</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="ph-card ph-block" id="card-gsc-queries" hidden>
+      <h2>Запросы в Google</h2>
+      <p class="ph-sub">Позиция — средняя за период; «±» — насколько поднялись (+) или опустились (−) против прошлого периода. Редкие запросы Google не показывает.</p>
+      <div class="ph-toolbar">
+        <div class="ph-seg" id="seg-gsc" role="group" aria-label="Отбор запросов">
+          <button type="button" data-value="all" aria-pressed="true">Все</button>
+          <button type="button" data-value="brand" aria-pressed="false">Бренд</button>
+          <button type="button" data-value="nonbrand" aria-pressed="false">Без бренда</button>
+          <button type="button" data-value="top10" aria-pressed="false">Топ-10</button>
+        </div>
+        <select class="ph-select" id="f-gsc-lang" aria-label="Язык"></select>
+        <input class="ph-search" id="q-gsc" type="search" placeholder="Найти запрос" aria-label="Найти запрос">
+      </div>
+      <div class="ph-tablebox">
+        <table class="ph-table" id="t-gsc-queries" data-row-key="query">
+          <thead><tr><th data-field="query">Запрос</th><th data-field="lang">Язык</th><th data-field="impressions">Показы</th><th data-field="clicks">Клики</th><th data-field="ctr">CTR</th><th data-field="position">Позиция</th><th data-field="change">±</th><th data-field="page">Страница</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="ph-empty" id="e-gsc-queries" hidden>Ничего не нашлось</p>
+    </div>
+
+    <div class="ph-card ph-block" id="card-mentions" hidden>
+      <h2>Упоминания в сети</h2>
+      <p class="ph-sub" id="mentions-sub">Новые страницы, где Google нашёл название, — из Google Оповещений. Копятся с первого сбора.</p>
+      <div class="ph-kpis" id="mentions-kpis"></div>
+      <div class="ph-mentions" id="mentions-list"></div>
     </div>
 
     <div class="ph-card ph-block" id="card-seo-growth">
@@ -2981,7 +3056,108 @@ dash.calc('journal_counts', {
     drawLines(document.getElementById(topId), pts, series.map((s) => ({ ...s, key: s.key + ':top10' })), { fmt: int, tick: (t) => nf.format(t), label: 'Запросов в топ-10 по проверкам', dots: true, checks: true, legend: 'below' });
   }
 
+  // ---- Google Search Console и упоминания (13.12.2026) ----
+  const GSC = { seg: 'all', lang: '', q: '' };
+  const pathOf = (u) => String(u || '').replace(/^https?:\/\/[^/]+/, '') || '/';
+  setupTable('t-gsc-langs', {
+    impressions: { num: true, fmt: int, bar: true }, prev_impressions: { num: true, fmt: int }, clicks: { num: true, fmt: int },
+    position: { num: true, fmt: one },
+  }, { sort: null });
+  setupTable('t-gsc-countries', {
+    impressions: { num: true, fmt: int, bar: true }, prev_impressions: { num: true, fmt: int }, clicks: { num: true, fmt: int },
+    ctr: { num: true, fmt: pct }, position: { num: true, fmt: one },
+  }, { sort: 'impressions', dir: -1 });
+  setupTable('t-gsc-queries', {
+    query: { wide: true }, lang: { nowrap: true },
+    impressions: { num: true, fmt: int, bar: true }, clicks: { num: true, fmt: int }, ctr: { num: true, fmt: pct },
+    position: { num: true, fmt: one },
+    change: { num: true, fmt: (v) => { v = num(v); return isNum(v) ? (v > 0 ? '▲ +' : v < 0 ? '▼ −' : '') + nf1.format(Math.abs(v)) : '—'; } },
+    page: { fmt: (v) => (v ? pathOf(v) : '—'), long: true },
+  }, { sort: 'impressions', dir: -1 });
+  TBL['t-gsc-queries'].match = (r) => (GSC.seg === 'all' || (GSC.seg === 'brand' ? !!r.brand : GSC.seg === 'nonbrand' ? !r.brand : num(r.position) <= 10))
+    && (!GSC.lang || r.lang === GSC.lang);
+  bindSearch('q-gsc', 't-gsc-queries');
+  document.getElementById('seg-gsc').addEventListener('click', (event) => {
+    const b = event.target.closest('button[data-value]');
+    if (!b) return;
+    document.querySelectorAll('#seg-gsc button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    GSC.seg = b.dataset.value;
+    drawTable('t-gsc-queries');
+  });
+  document.getElementById('f-gsc-lang').addEventListener('change', (e) => { GSC.lang = e.target.value; drawTable('t-gsc-queries'); });
+
+  function gscKpi(box, label, cur, prev, fmt, lowerBetter, foot) {
+    const card = el('div', 'ph-card');
+    card.append(el('div', 'ph-kpi-label', label));
+    const v = el('div', 'ph-kpi-value', fmt(cur));
+    card.append(v);
+    if (lowerBetter === null) { /* без сравнения */ }
+    else if (lowerBetter) card.append(stepPill(cur, prev, null, true, one));
+    else card.append(pill(trend(isNum(num(prev)) && num(prev) ? (num(cur) - num(prev)) / num(prev) : null, 'up'), true, 'не с чем сравнить'));
+    if (foot) card.append(el('div', 'ph-kpi-foot', foot));
+    box.append(card);
+  }
+  function drawGsc() {
+    const s = rowsOf('gsc_summary')[0];
+    const show = !!s;
+    for (const id of ['card-gsc', 'grid-gsc-split', 'card-gsc-queries']) document.getElementById(id).hidden = !show;
+    if (!show) return;
+    document.getElementById('gsc-sub').textContent = `Ресурс ${s.site || '—'}: все запросы, по которым Google показывал сайт. `
+      + `Данные Google приходят с задержкой 2–3 дня: последний день — ${dateRu(s.last_date)}. Сравнение — с прошлым таким же периодом.`;
+    const box = document.getElementById('gsc-kpis');
+    box.replaceChildren();
+    gscKpi(box, 'Показы в Google', s.impressions, s.prev_impressions, int, false, `было ${int(s.prev_impressions)}`);
+    gscKpi(box, 'Клики из Google', s.clicks, s.prev_clicks, int, false, `было ${int(s.prev_clicks)}`);
+    gscKpi(box, 'CTR', s.ctr, s.prev_ctr, pct, false, 'доля кликов от показов');
+    gscKpi(box, 'Средняя позиция', s.position, s.prev_position, one, true, 'с весом показов');
+    gscKpi(box, 'Ищут по названию', s.brand_impressions, s.prev_brand_impressions, int, false,
+      `показы по брендовым запросам; кликов ${int(s.brand_clicks)}`);
+    gscKpi(box, 'Без бренда', s.nonbrand_impressions, s.prev_nonbrand_impressions, int, false,
+      `показы по остальным запросам — рост SEO; кликов ${int(s.nonbrand_clicks)}`);
+    const daily = rowsOf('gsc_daily');
+    drawLines(document.getElementById('ch-gsc'), daily, [
+      { key: 'impressions', name: 'Показы', color: dash.colors[0] }, { key: 'clicks', name: 'Клики', color: dash.colors[1] },
+    ], { fmt: int, tick: (t) => nf.format(t), label: 'Показы и клики Google по дням', legend: 'below' });
+    document.getElementById('gsc-brand-sub').textContent = s.brand_terms
+      ? `Запросы со словами: ${s.brand_terms}` : 'Слова бренда не заданы — впишите их во вкладке «Подключения» → Google Search Console';
+    drawLines(document.getElementById('ch-gsc-brand'), daily, [
+      { key: 'brand_impressions', name: 'Показы по бренду', color: dash.colors[2] }, { key: 'brand_clicks', name: 'Клики', color: dash.colors[3] },
+    ], { fmt: int, tick: (t) => nf.format(t), label: 'Брендовые запросы по дням', legend: 'below' });
+    tableFrom('t-gsc-langs', 'gsc_langs');
+    tableFrom('t-gsc-countries', 'gsc_countries');
+    const rows = rowsOf('gsc_queries');
+    const sel = document.getElementById('f-gsc-lang');
+    fillSelect(sel, 'Все языки', [...new Set(rows.map((r) => r.lang).filter(Boolean))].sort());
+    GSC.lang = sel.value;
+    tableFrom('t-gsc-queries', 'gsc_queries');
+  }
+  function drawMentions() {
+    const meta = rowsOf('mentions_meta')[0];
+    const card = document.getElementById('card-mentions');
+    card.hidden = !(meta && (meta.total || meta.feeds));
+    if (card.hidden) return;
+    const box = document.getElementById('mentions-kpis');
+    box.replaceChildren();
+    gscKpi(box, 'Упоминаний за период', meta.period, meta.prev_period, int, false, `было ${int(meta.prev_period)}`);
+    gscKpi(box, 'Всего найдено', meta.total, null, int, null, meta.first ? `с ${dateRu(meta.first)}` : 'ещё нет');
+    gscKpi(box, 'Сайтов', meta.sources, null, int, null, rowsOf('mentions_sources').slice(0, 3).map((x) => x.source).join(', '));
+    const list = document.getElementById('mentions-list');
+    list.replaceChildren();
+    const rows = rowsOf('mentions').slice(0, 60);
+    if (!rows.length) { list.append(el('p', 'ph-empty', 'Пока нет: Google Оповещения присылают новые страницы по мере появления')); return; }
+    for (const m of rows) {
+      const item = el('div', 'ph-mention');
+      const a = el('a', '', m.title || m.url);
+      if (/^https?:\/\//.test(m.url)) { a.href = m.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      item.append(a, el('div', 'ph-mention-meta', [m.source, m.date ? dateRu(m.date) : '', m.feed].filter(Boolean).join(' · ')));
+      if (m.snippet) item.append(el('div', 'ph-mention-text', m.snippet));
+      list.append(item);
+    }
+  }
+
   function drawSeo() {
+    drawGsc();
+    drawMentions();
     const regs = rowsOf('seo_regions');
     const hist = rowsOf('seo_history');
     const meta = rowsOf('seo_meta')[0];
