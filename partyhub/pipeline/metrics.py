@@ -379,6 +379,19 @@ def processing(session: Session, d1: date, d2: date) -> dict:
 
 
 # ------------------------------------------------------------ источники заявок ---
+def _other_ads_details(g: pd.DataFrame) -> str:
+    """«Другая реклама» расшифровкой (Андрей 13.12.2026): «Комсомольская правда 1, biglion 2» —
+    по известной площадке, иначе по utm_source, иначе как назвал источник менеджер."""
+    from .channels import TILE_NAMES
+
+    names: dict[str, int] = {}
+    for _, r in g.iterrows():
+        det = r.get("source_detail") or ""
+        name = TILE_NAMES.get(det) or (r.get("utm_source") or "").strip() or (r.get("source_label") or "").strip() or "без названия"
+        names[name] = names.get(name, 0) + 1
+    return ", ".join(f"{k} {v}" for k, v in sorted(names.items(), key=lambda kv: -kv[1]))
+
+
 def channels(session: Session, d1: date, d2: date) -> list[dict]:
     """Заявки и брони по источникам: «Яндекс Директ — 56 заявок / 12 броней».
 
@@ -386,7 +399,7 @@ def channels(session: Session, d1: date, d2: date) -> list[dict]:
     by_utm / by_call / by_tag — сколько заявок источника опознано каждым способом.
     Спам не считается. Порядок: по числу заявок, «Без источника» — последним.
     """
-    from .channels import CHANNELS, METHOD_CALL, METHOD_TAG, METHOD_UTM, NONE
+    from .channels import CHANNELS, METHOD_CALL, METHOD_TAG, METHOD_UTM, NONE, OTHER_ADS
 
     leads = _leads(session, d1, d2)
     if leads.empty:
@@ -422,6 +435,7 @@ def channels(session: Session, d1: date, d2: date) -> list[dict]:
             "bookings_by_utm": int((booked["source_method"] == METHOD_UTM).sum()),
             "bookings_by_call": int((booked["source_method"] == METHOD_CALL).sum()),
             "bookings_by_tag": int((booked["source_method"] == METHOD_TAG).sum()),
+            "details": _other_ads_details(g) if name == OTHER_ADS else None,
         })
     order = {c: i for i, c in enumerate(CHANNELS)}
     rows.sort(key=lambda r: (r["source"] == NONE, -r["leads"], -r["bookings"], order.get(r["source"], 99)))
