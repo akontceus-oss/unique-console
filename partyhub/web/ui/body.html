@@ -329,10 +329,14 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-acts-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 10px; align-items: end; margin: 8px 0 16px; }
 .ph-acts-form label { display: grid; gap: 4px; font-size: 12px; color: #6a6a72; }
 .ph-acts-form input, .ph-acts-form select { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #dcdad2; border-radius: 10px; background: #fff; color: var(--color-fg); min-width: 0; }
-.ph-acts-form button, .ph-acts-del, .ph-acts-edit { font: inherit; font-size: 13px; font-weight: 600; padding: 9px 16px; border-radius: 999px; border: 0; cursor: pointer; }
-.ph-acts-form button { background: #111114; color: #fff; }
+#acts-save, .ph-acts-del, .ph-acts-edit { font: inherit; font-size: 13px; font-weight: 600; padding: 9px 16px; border-radius: 999px; border: 0; cursor: pointer; }
+#acts-save { background: #111114; color: #fff; }
 .ph-acts-del, .ph-acts-edit { padding: 4px 10px; background: #f1f0ec; color: #3d3d44; }
 .ph-acts-msg { font-size: 13px; min-height: 1.2em; }
+.ph-acts-dates { position: relative; display: grid; gap: 4px; font-size: 12px; color: #6a6a72; }
+.ph-acts-dbtn { font: inherit; font-size: 14px; text-align: left; padding: 8px 10px; border: 1px solid #dcdad2; border-radius: 10px; background: #fff; color: var(--color-fg); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-acts-dbtn.empty { color: #8a8f98; }
+#acts-pop { position: absolute; top: calc(100% + 6px); left: 0; right: auto; width: 286px; max-width: calc(100vw - 40px); margin: 0; }
 .ph-donut-legend div { display: grid; grid-template-columns: 12px 1fr 3.5rem 3.5rem; gap: 8px; align-items: center; font-size: 13px; }
 .ph-donut-legend i { width: 10px; height: 10px; border-radius: 3px; }
 /* заявки и брони — в одну линию по центру своих колонок; брони зелёные и жирнее заявок (Андрей, 07.12.2026) */
@@ -731,8 +735,11 @@ body { -webkit-font-smoothing: antialiased; }
       <p class="ph-sub">Разовая реклама не из Директа: блогеры, статьи, телеграм-каналы, розыгрыши. На графиках заходов они отмечаются жёлтой точкой с подписью, в «Главном за период» — жёлтым с выводом: что дали. Эффект — среднее в день за дни активности (не меньше трёх) против 14 дней до неё.</p>
       <form class="ph-acts-form" id="acts-form">
         <input type="hidden" name="id">
-        <label>С<input type="date" name="date_from" required></label>
-        <label>По (необязательно)<input type="date" name="date_to"></label>
+        <input type="hidden" name="date_from"><input type="hidden" name="date_to">
+        <div class="ph-acts-dates"><span class="ph-acts-lbl">Даты</span>
+          <button type="button" class="ph-acts-dbtn" id="acts-dbtn" aria-haspopup="dialog">Выберите день или период</button>
+          <div class="ph-range-pop" id="acts-pop" role="dialog" aria-label="Даты активности" hidden></div>
+        </div>
         <label>Что это<select name="kind"><option value="blogger">Блогер</option><option value="article">Статья</option><option value="telegram">Телеграм-канал</option><option value="giveaway">Розыгрыш</option><option value="site">Сайт / каталог</option><option value="offline">Офлайн</option><option value="other">Другое</option></select></label>
         <label>Название<input name="title" maxlength="200" placeholder="Блогер @masha, розыгрыш к Новому году" required></label>
         <label>Ссылка<input name="link" maxlength="500" placeholder="https://"></label>
@@ -3476,8 +3483,80 @@ dash.calc('journal_counts', {
     });
   }
 
+  // Даты активности — одним календарём, как период на дашборде (Андрей 13.12.2026): первое нажатие — начало,
+  // второе — конец; то же число ещё раз — один день. После второго нажатия календарь закрывается.
+  const actsCal = { month: null, start: null };
+  function actsDates(from, to) {
+    const form = document.getElementById('acts-form');
+    form.elements.date_from.value = from || ''; form.elements.date_to.value = to && to !== from ? to : '';
+    const b = document.getElementById('acts-dbtn');
+    const f = (k) => dateRu(k);
+    b.textContent = !from ? 'Выберите день или период' : (!to || to === from) ? f(from) : `${f(from)} – ${f(to)}`;
+    b.classList.toggle('empty', !from);
+  }
+  function actsCalRender() {
+    const pop = document.getElementById('acts-pop');
+    const MN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const m = actsCal.month, today = iso(new Date());
+    const first = new Date(m); first.setDate(1 - ((m.getDay() + 6) % 7));
+    const form = document.getElementById('acts-form');
+    const a = actsCal.start, f0 = form.elements.date_from.value, t0 = form.elements.date_to.value || f0;
+    const cells = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((d) => `<span class="dow">${d}</span>`);
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(first); d.setDate(first.getDate() + i);
+      if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+      const k = iso(d);
+      const edge = a ? k === a : (f0 && (k === f0 || k === t0));
+      const inn = !a && f0 && k >= f0 && k <= t0;
+      const cls = [d.getMonth() !== m.getMonth() ? 'out' : '', k === today ? 'today' : '', edge ? 'edge' : '', inn ? 'in' : ''].filter(Boolean).join(' ');
+      cells.push(`<button type="button" data-d="${k}" class="${cls}">${d.getDate()}</button>`);
+    }
+    pop.innerHTML = `<div class="ph-rp-head"><button type="button" data-m="-1" aria-label="Предыдущий месяц">‹</button>
+      <b>${MN[m.getMonth()]} ${m.getFullYear()}</b><button type="button" data-m="1" aria-label="Следующий месяц">›</button></div>
+      <div class="ph-rp-grid">${cells.join('')}</div>
+      <p class="ph-rp-hint">${a ? 'Нажмите последний день — или этот же день ещё раз, если активность в один день' : 'Нажмите первый день'}</p>`;
+  }
+  function actsCalBind() {
+    const btn = document.getElementById('acts-dbtn'), pop = document.getElementById('acts-pop');
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!pop.hidden) return close();
+      const f0 = document.getElementById('acts-form').elements.date_from.value;
+      actsCal.month = f0 ? new Date(f0 + 'T12:00:00') : new Date(); actsCal.month.setDate(1);
+      actsCal.start = null;
+      actsCalRender();
+      pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    });
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const mb = e.target.closest('button[data-m]');
+      if (mb) { actsCal.month.setMonth(actsCal.month.getMonth() + Number(mb.dataset.m)); return actsCalRender(); }
+      const d = e.target.closest('button[data-d]');
+      if (!d) return;
+      if (!actsCal.start) { actsCal.start = d.dataset.d; return actsCalRender(); }
+      const [from, to] = [actsCal.start, d.dataset.d].sort();
+      actsCal.start = null;
+      actsDates(from, to);
+      close();
+    });
+    pop.addEventListener('pointerover', (e) => {
+      const d = e.pointerType === 'mouse' && e.target.closest('button[data-d]');
+      if (!d || !actsCal.start) return;
+      const [x, y] = [actsCal.start, d.dataset.d].sort();
+      pop.querySelectorAll('button[data-d]').forEach((b) => b.classList.toggle('in', b.dataset.d >= x && b.dataset.d <= y));
+    });
+    document.addEventListener('click', (e) => { if (!pop.hidden && !e.target.closest('.ph-acts-dates')) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) close(); });
+  }
+
   // ---- Календарь активностей: добавить, поправить, удалить
   function drawActivities() {
+    actsCalBind();
     const tb = document.querySelector('#t-acts tbody');
     tb.replaceChildren();
     const form = document.getElementById('acts-form');
@@ -3488,7 +3567,7 @@ dash.calc('journal_counts', {
       if (a.note) link.append(el('div', 'ph-muted', a.note));
       const acts = el('td');
       const ed = el('button', 'ph-acts-edit', 'Изменить'); ed.type = 'button';
-      ed.onclick = () => { for (const k of ['id', 'date_from', 'date_to', 'kind', 'title', 'link', 'note']) form.elements[k].value = a[k] || ''; document.getElementById('acts-save').textContent = 'Сохранить'; form.scrollIntoView({ behavior: 'smooth' }); };
+      ed.onclick = () => { for (const k of ['id', 'kind', 'title', 'link', 'note']) form.elements[k].value = a[k] || ''; actsDates(a.date_from, a.date_to); document.getElementById('acts-save').textContent = 'Сохранить'; form.scrollIntoView({ behavior: 'smooth' }); };
       const del = el('button', 'ph-acts-del', 'Удалить'); del.type = 'button';
       del.onclick = async () => {
         if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Точно удалить?'; return; }
@@ -3508,12 +3587,13 @@ dash.calc('journal_counts', {
         ev.preventDefault();
         const body = Object.fromEntries(new FormData(form).entries());
         const msg = document.getElementById('acts-msg');
+        if (!body.date_from) { msg.textContent = 'Выберите дату: нажмите «Даты»'; return; }
         const r = await fetch('api/project/activities', { method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'partyhub' }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) { msg.textContent = j.detail || 'Не удалось сохранить'; return; }
         msg.textContent = 'Сохранено';
-        form.reset(); form.elements.id.value = ''; document.getElementById('acts-save').textContent = 'Добавить';
+        form.reset(); form.elements.id.value = ''; actsDates('', ''); document.getElementById('acts-save').textContent = 'Добавить';
         dash.setParams({});
       });
     }
