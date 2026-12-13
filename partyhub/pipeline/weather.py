@@ -195,3 +195,43 @@ def weather(session: Session, d2: date, today: date | None = None) -> dict:
             "leads": _analyse(df, "leads") if has_weather else None,
             "visits": _analyse(df, "visits") if has_weather else None,
             "daily": daily, "forecast": forecast}
+
+
+def weather_notes(session: Session, d1: date, d2: date) -> list[dict]:
+    """Для «Главного за период» (Андрей 13.12.2026): дни периода с заметной погодой (снег, дождь от 3 мм, мороз,
+    жара), когда заявки или заходы из поиска заметно (от 25%) отличались от обычного для этого дня недели —
+    медианы того же дня недели за 4 недели до него."""
+    df = _series(session, d1 - timedelta(days=28), d2)
+    if not df["temp_mean"].notna().any():
+        return []
+    out = []
+    for ts in pd.date_range(d1, d2, freq="D"):
+        r = df.loc[ts]
+        what = []
+        if (r.get("snowfall") or 0) >= 2:
+            what.append(f"снег {r['snowfall']:.0f} см".replace(".", ","))
+        elif (r.get("precipitation") or 0) >= 3:
+            what.append(f"дождь {r['precipitation']:.0f} мм")
+        if pd.notna(r.get("temp_mean")) and r["temp_mean"] <= -15:
+            what.append(f"мороз {r['temp_mean']:.0f}°")
+        if pd.notna(r.get("temp_mean")) and r["temp_mean"] >= 27:
+            what.append(f"жара {r['temp_mean']:.0f}°")
+        if not what:
+            continue
+        for target, name in (("leads", "заявок"), ("visits", "заходов из поиска")):
+            v = r.get(target)
+            if pd.isna(v):
+                continue
+            same = [df.loc[ts - pd.Timedelta(days=7 * k), target] for k in range(1, 5)
+                    if ts - pd.Timedelta(days=7 * k) in df.index]
+            same = [x for x in same if pd.notna(x)]
+            if len(same) < 2:
+                continue
+            usual = float(np.median(same))
+            if usual < 3:
+                continue
+            ch = (float(v) - usual) / usual
+            if abs(ch) >= 0.25:
+                out.append({"date": ts.date().isoformat(), "weather": ", ".join(what), "target": target, "name": name,
+                            "value": int(v), "usual": round(usual, 1), "change": round(ch, 3)})
+    return out

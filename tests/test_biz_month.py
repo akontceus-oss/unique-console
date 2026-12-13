@@ -55,3 +55,26 @@ def test_forecast_months_match_parties_chart(session):
         assert m["booked"] == chart[(m["year"], m["month"])]
         assert m["forecast"] >= m["booked"]
     assert f[0]["year_ago"] == 93 and "Новогодние каникулы" in f[0]["special"]
+
+
+def test_month_forecast_pickup_and_pace(session):
+    """Андрей 13.12.2026: 13-го к декабрю прибавляем только то, что в прошлом году докупили на его оставшиеся дни после
+    13-го, и меньше, если брони сейчас идут медленнее, чем год назад."""
+    from partyhub.models import PartyHistory
+    from partyhub.pipeline.seasonality import month_forecast
+
+    today = date(2026, 12, 13)
+    for i in range(400):  # прошлый год: на каждый день 2 праздника, один куплен за 20 дней, второй — за 3 дня
+        d = date(2025, 11, 1) + timedelta(days=i)
+        if d >= today:
+            break
+        session.add(PartyHistory(party_date=d, sold_date=d - timedelta(days=20), parties=1))
+        session.add(PartyHistory(party_date=d, sold_date=d - timedelta(days=3), parties=1))
+    for i in range(18):  # этот год: на оставшиеся дни декабря уже по одной брони, но продают вдвое медленнее
+        d = today + timedelta(days=1 + i)
+        session.add(PartyHistory(party_date=d, sold_date=d - timedelta(days=20), parties=1))
+    session.commit()
+    m = month_forecast(session, today, n_months=2)[0]
+    assert m["factor_kind"] == "pace" and m["factor"] < 1
+    assert m["pickup_ly"] is not None and m["pickup"] < m["pickup_ly"]
+    assert m["forecast"] >= m["booked"]

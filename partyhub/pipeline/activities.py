@@ -85,6 +85,11 @@ def _channel_leads(session: Session, tile: str, d1: date, d2: date) -> tuple[int
     return len(rows), sum(1 for (st,) in rows if st in booked)
 
 
+def _pl(n: int, one: str, few: str, many: str) -> str:
+    n = abs(int(n))
+    return one if n % 10 == 1 and n % 100 != 11 else few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many
+
+
 def _days(d1: date, d2: date) -> list[date]:
     return [d1 + timedelta(days=i) for i in range((d2 - d1).days + 1)]
 
@@ -112,13 +117,14 @@ def effect(session: Session, a: MarketingActivity, today: date) -> dict:
         cur = [vis.get(d, 0) for d in _days(w1, last)]
         base = [vis[d] for d in _days(b1, b2) if d in vis]
         name = CHANNELS[a.channel]
+        parts.append(f"из {name}: {cl} {_pl(cl, 'заявка', 'заявки', 'заявок')}, {cb} {_pl(cb, 'бронь', 'брони', 'броней')}"
+                     + (f" (обычно ~{usual:.0f} заявок)" if bl else ""))
         if any(d in vis for d in _days(w1, last)):
             v_now, v_usual = sum(cur), (mean(base) * n if base else None)
             res.update(channel_visits=v_now, channel_visits_usual=round(v_usual, 1) if v_usual is not None else None)
-            parts.append(f"переходы на сайт из {name} {v_now}" + (f" (обычно ~{v_usual:.0f})" if v_usual is not None else ""))
-        parts.append(f"заявок из {name} {cl}" + (f" (обычно ~{usual:.0f})" if bl else "") + f", броней {cb}")
-    if a.followers:
-        parts.append(f"подписчиков +{a.followers}")
+            parts.append(f"{v_now} {_pl(v_now, 'переход', 'перехода', 'переходов')} на сайт" + (f" (обычно ~{v_usual:.0f})" if v_usual is not None else ""))
+    else:
+        parts.append("канал не выбран — заявки из него не посчитать")
 
     # 2. изменения и всплески по остальным метрикам
     changes, spikes = [], []
@@ -135,7 +141,8 @@ def effect(session: Session, a: MarketingActivity, today: date) -> dict:
         changes.append({"key": key, "name": nm, "during": round(cavg, 1), "before": round(bavg, 1),
                         "change": round(ch, 3) if ch is not None else None})
         hist = [ser.get(d, 0) for d in _days(s1, b2) if d in ser]
-        if len(hist) >= 10:
+        # всплеск всех заявок не показываем: их двигает и Директ (Андрей 13.12.2026)
+        if len(hist) >= 10 and key != "leads":
             mu, sd = mean(hist), pstdev(hist)
             top = max(_days(w1, last), key=lambda d: ser.get(d, 0))
             peak = ser.get(top, 0)
@@ -151,13 +158,10 @@ def effect(session: Session, a: MarketingActivity, today: date) -> dict:
     if spikes:
         parts.append("всплески: " + "; ".join(f"{s['name']} {s['date'][8:10]}.{s['date'][5:7]} — {s['value']} при обычных ~{s['usual']:.0f}"
                                                for s in spikes))
-    elif not tile:
-        up = [c for c in changes if c["change"] is not None and abs(c["change"]) >= NOTICE and max(c["during"], c["before"]) >= 2
-              and c["key"] != "leads"]
-        parts.append(", ".join(f"{c['name']} {'+' if c['change'] > 0 else '−'}{abs(c['change']) * 100:.0f}%" for c in up)
-                     if up else "заметных всплесков нет")
     else:
-        parts.append("всплесков в поиске, на Картах и в заявках нет")
+        parts.append("всплесков в поиске и на Картах нет")
+    if a.followers:
+        parts.append(f"+{a.followers} подп.")
     res["verdict"] = ("идёт, пока: " if res["status"] == "running" else "") + "; ".join(p for p in parts if p)
     return res
 

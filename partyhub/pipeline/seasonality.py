@@ -27,6 +27,10 @@ from sqlalchemy.orm import Session
 
 from .bookings_by_day import party_pairs
 
+PACE_DAYS = 7      # темп продаж — за последние 7 дней
+PACE_HORIZON = 45  # на праздники в ближайшие 45 дней
+PICKUP_WEIGHTS = {1: 0.7, 2: 0.3}
+
 # Каникулы московских школ (модульная система ДОНМ — большинство школ Москвы) и праздники.
 # 2026/27 сверено 13.12.2026: Минпросвещения — зимние 31.12.2026–10.01.2027 (модульные школы Москвы — с 30.12);
 # модули: 5–11.10, 16–22.11, 15–21.02.2027, 5–11.04.2027, лето с 26.05. Школа вправе сдвинуть на 1–2 дня.
@@ -177,23 +181,70 @@ def forecast(session: Session, today: date, weeks: int = 26) -> dict:
     avg = sum(vals) / len(vals) if vals else 0
     for r in rows:
         r["mark"] = "peak" if avg and r["forecast"] >= avg * 1.2 else "dip" if avg and r["forecast"] <= avg * 0.75 else ""
-    # месяцы (Андрей 13.12.2026: прогноз нужен по месяцам): текущий и 11 следующих.
-    # прогноз = что уже прошло + по каждому будущему дню: уже записано + ещё допишут (норма дня × доля, которая
-    # обычно записывается позже, чем за столько дней). Поэтому прогноз не бывает меньше записанного.
-    months = []
-    for k in range(12):
-        y, m = today.year + (today.month - 1 + k) // 12, (today.month - 1 + k) % 12 + 1
-        m1, m2 = date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
-        f, d = 0.0, m1
-        while d <= m2:
-            f += s.actual.get(d, 0)
-            if d >= today:
-                f += s.norm(d) * (1 - s.share((d - today).days))
-            d += timedelta(days=1)
-        ya1, ya2 = date(y - 1, m, 1), date(y - 1, m, calendar.monthrange(y - 1, m)[1])
-        months.append({"year": y, "month": m, "current": k == 0,
-                       "forecast": round(f), "booked": s._sum(m1, m2), "norm": round(s.norm_sum(m1, m2)),
-                       "year_ago": s._sum(ya1, ya2) if s.first and s.first <= ya1 else None,
-                       "special": [p["name"] for p in special_periods() if p["from"] <= m2.isoformat() and p["to"] >= m1.isoformat()]})
+    months = month_forecast(session, today, s)
     return {"weeks": rows, "months": months, "trend": round(s.trend, 2), "avg_week": round(avg, 1),
             "special": special_periods(), "history_from": s.first.isoformat() if s.first else None}
+
+
+def _pace(pairs, today: date, first: date | None) -> tuple[float | None, int, float]:
+    """Темп продаж сейчас против прошлых лет (Андрей 13.12.2026: «брони сейчас идут неактивно»):
+    сколько праздников на ближайшие 45 дней продали за последние 7 дней — против того же в прошлые годы."""
+    h2 = today + timedelta(days=PACE_HORIZON - 1)
+    now = sum(n for p, s_, n in pairs if today <= p <= h2 and today - timedelta(days=PACE_DAYS) < s_ <= today)
+    ly = wsum = 0.0
+    for k, w in PICKUP_WEIGHTS.items():
+        sh = timedelta(days=364 * k)
+        if not first or today - sh - timedelta(days=PACE_DAYS) < first:
+            continue
+        ly += w * sum(n for p, s_, n in pairs if today - sh <= p <= h2 - sh and today - sh - timedelta(days=PACE_DAYS) < s_ <= today - sh)
+        wsum += w
+    if not wsum or ly / wsum < 3:
+        return None, now, ly / wsum if wsum else 0.0
+    return max(0.5, min(1.5, now / (ly / wsum))), now, round(ly / wsum, 1)
+
+
+def month_forecast(session: Session, today: date, season: "Season | None" = None, n_months: int = 12) -> list[dict]:
+    """Прогноз праздников по месяцам — «досчёт от записанного» (Андрей 13.12.2026).
+
+    прогноз месяца = уже записано (прошедшие + брони на оставшиеся дни)
+                   + сколько в прошлые годы дозаписали на эти же оставшиеся дни ПОСЛЕ этого же числа
+                     (прошлый год — вес 0,7, позапрошлый — 0,3; тот же день недели, сдвиг 364 дня)
+                   × поправка: на ближайшие 45 дней — нынешний темп продаж против прошлых лет (за 7 дней),
+                     дальше — рост к прошлому году (тренд).
+    Так 13-го числа к декабрю прибавляется не «обычный декабрь», а только то, что обычно докупают в его
+    последние две недели, — и меньше, если брони сейчас идут медленнее, чем год назад.
+    """
+    s = season or Season(session, today)
+    pairs = party_pairs(session)
+    pairs = [(p, s_, n) for p, s_, n in pairs if s_ <= today or p < today]
+    first = s.first
+    pace, pace_now, pace_ly = _pace(pairs, today, first)
+    out = []
+    for k in range(n_months):
+        y, m = today.year + (today.month - 1 + k) // 12, (today.month - 1 + k) % 12 + 1
+        m1, m2 = date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
+        booked = sum(n for p, s_, n in pairs if m1 <= p <= m2 and s_ <= today)
+        r1 = max(m1, today)
+        pick = wsum = 0.0
+        for yrs, w in PICKUP_WEIGHTS.items():
+            sh = timedelta(days=364 * yrs)
+            if not first or r1 - sh < first:
+                continue
+            pick += w * sum(n for p, s_, n in pairs if r1 - sh <= p <= m2 - sh and s_ > today - sh)
+            wsum += w
+        near = r1 < today + timedelta(days=PACE_HORIZON)
+        factor = (pace if pace is not None else s.trend) if near else s.trend
+        if wsum:
+            add = pick / wsum * factor
+        else:  # нет прошлых лет — по норме дня и сроку записи
+            add = sum(s.norm(d) * (1 - s.share((d - today).days)) for d in (r1 + timedelta(days=i) for i in range((m2 - r1).days + 1)))
+        ya1, ya2 = date(y - 1, m, 1), date(y - 1, m, calendar.monthrange(y - 1, m)[1])
+        out.append({"year": y, "month": m, "current": k == 0, "forecast": round(booked + add), "booked": booked,
+                    "pickup": round(add, 1), "pickup_ly": round(pick / wsum, 1) if wsum else None,
+                    "factor": round(factor, 2), "factor_kind": "pace" if near and pace is not None else "trend",
+                    "norm": round(s.norm_sum(m1, m2)),
+                    "year_ago": s._sum(ya1, ya2) if first and first <= ya1 else None,
+                    "special": [p["name"] for p in special_periods() if p["from"] <= m2.isoformat() and p["to"] >= m1.isoformat()]})
+    if out:
+        out[0]["pace_now"], out[0]["pace_ly"] = pace_now, pace_ly
+    return out
