@@ -438,9 +438,28 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-bday-wd.is-we { fill: #b02a35; }
 /* блок выключен в «Подключениях» проекта (Андрей 13.12.2026) */
 [data-mod-off] { display: none !important; }
+/* ---- загрузка дашборда (Андрей 13.12.2026): не пустой экран, а «идёт сбор данных» ---- */
+.ph-loader { display: flex; align-items: center; gap: 18px; background: #fff; border-radius: 24px; padding: 22px 24px; margin-bottom: 16px; }
+.ph-loader[hidden] { display: none; }
+.ph-loader-bars { display: flex; align-items: flex-end; gap: 5px; height: 40px; }
+.ph-loader-bars i { width: 8px; border-radius: 4px; background: #5b4be8; animation: ph-eq 1.1s ease-in-out infinite; }
+.ph-loader-bars i:nth-child(2) { background: #ee7a3b; animation-delay: .15s; }
+.ph-loader-bars i:nth-child(3) { background: #2e9e5b; animation-delay: .3s; }
+.ph-loader-bars i:nth-child(4) { background: #e9b949; animation-delay: .45s; }
+.ph-loader-bars i:nth-child(5) { background: #4f8ef7; animation-delay: .6s; }
+@keyframes ph-eq { 0%, 100% { height: 10px; } 50% { height: 40px; } }
+.ph-loader-text { display: flex; flex-direction: column; gap: 3px; }
+.ph-loader-text b { font-size: 17px; font-weight: 600; }
+.ph-loader-text span { font-size: 13px; color: #6a6a72; transition: opacity .25s; }
+.ph-loading-hide #dashboard > :not(.ph-loader) { opacity: 0; }
+.ph-topline { position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 50; background: linear-gradient(90deg, transparent, #5b4be8, #ee7a3b, transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: ph-run 1.1s linear infinite; }
+.ph-topline[hidden] { display: none; }
+@keyframes ph-run { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+@media (prefers-reduced-motion: reduce) { .ph-loader-bars i, .ph-topline { animation: none; } .ph-loader-bars i { height: 24px; } }
 </style>
 
 <div class="ph">
+  <div class="ph-topline" id="dash-topline" hidden></div>
   <header class="ph-head" id="top">
     <h1 class="ph-title">Unique console</h1>
     <p class="ph-takeaway" id="takeaway" data-mod="direct">За последние <b data-source="kpi" data-field="value" data-where="metric=period_days" class="dash-skeleton">—</b> <span data-plural="period_days" data-forms="день|дня|дней"></span> Директ дал <b data-source="kpi" data-field="value" data-where="metric=leads_direct" class="dash-skeleton">—</b> <span data-plural="leads_direct" data-forms="заявку|заявки|заявок"></span> и <b data-source="kpi" data-field="value" data-where="metric=bookings_direct" class="dash-skeleton">—</b> <span data-plural="bookings_direct" data-forms="бронь|брони|броней"></span>. Бронь обошлась в <b data-source="kpi" data-field="value" data-where="metric=cpb" class="dash-skeleton">—</b> — <span id="cpb-verdict"></span> <span data-source="kpi" data-field="value" data-where="metric=target_cpb" class="dash-skeleton">—</span>.</p>
@@ -474,6 +493,10 @@ body { -webkit-font-smoothing: antialiased; }
 
   <!-- ============================ Дашборд ============================ -->
   <section class="ph-page" id="dashboard" role="tabpanel" aria-label="Дашборд">
+    <div class="ph-loader" id="dash-loader" role="status" aria-live="polite">
+      <div class="ph-loader-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="ph-loader-text"><b>Собираем данные</b><span id="dash-loader-step">Спрашиваем Метрику…</span></div>
+    </div>
     <div class="ph-biz" id="dash-biz" hidden>
       <div class="ph-card ph-biz-main">
         <div class="ph-biz-head"><div><h2>Погода в бизнесе</h2><p class="ph-sub" id="biz-sub" style="margin:0">Сейчас и прогноз на ближайшие 30 дней</p></div><span class="ph-biz-score" id="biz-score">—</span></div>
@@ -3475,6 +3498,36 @@ dash.calc('journal_counts', {
     rangeBtn.innerHTML = CAL;
     seg.hidden = false;
   }
+
+  // ---- «Собираем данные»: при первой загрузке — карточка с эквалайзером и шагами, при смене периода — полоска сверху
+  (function dashLoader() {
+    const box = document.getElementById('dash-loader');
+    const step = document.getElementById('dash-loader-step');
+    const line = document.getElementById('dash-topline');
+    const root = document.querySelector('.ph');
+    const STEPS = ['Спрашиваем Метрику…', 'Считаем заявки и брони…', 'Сверяем праздники с журналом…', 'Смотрим позиции в Топвизоре…',
+      'Проверяем расходы Директа…', 'Узнаём погоду в бизнесе…', 'Рисуем графики…'];
+    let first = true, i = 0, timer = null;
+    const tick = () => { i = (i + 1) % STEPS.length; step.style.opacity = 0; setTimeout(() => { step.textContent = STEPS[i]; step.style.opacity = 1; }, 220); };
+    document.addEventListener('dash:loading', () => {
+      if (first) { box.hidden = false; root.classList.add('ph-loading-hide'); if (!timer) timer = setInterval(tick, 1100); }
+      else line.hidden = false;
+    });
+    document.addEventListener('dash:loaded', (e) => {
+      line.hidden = true;
+      if (!first) return;
+      first = false;
+      clearInterval(timer); timer = null;
+      root.classList.remove('ph-loading-hide');
+      if (e.detail && e.detail.status === 'error') { step.textContent = 'Не удалось загрузить данные — обновите страницу'; return; }
+      box.hidden = true;
+    });
+    // данные могли прийти раньше, чем этот скрипт подписался на событие
+    const st = window.dash && window.dash.data('kpi').status;
+    if (st && st !== 'loading') { first = false; box.hidden = true; return; }
+    root.classList.add('ph-loading-hide');
+    timer = setInterval(tick, 1100);
+  })();
   dash.onData(render);
   if (window.PH && window.PH.onReady) window.PH.onReady();
 })();
