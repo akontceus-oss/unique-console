@@ -503,7 +503,7 @@ body { -webkit-font-smoothing: antialiased; }
 }
 /* ---------- страница директора (Андрей 11.12.2026): только смотреть, с телефона, коротко ---------- */
 [data-role=director] .ph-tabs, [data-role=director] #ph-note, [data-role=director] #takeaway,
-[data-role=director] #card-quality, [data-role=director] #card-sites, [data-role=director] #card-weather,
+[data-role=director] #card-quality, [data-role=director] #card-forecast, [data-role=director] #card-sites, [data-role=director] #card-weather,
 [data-role=director] #card-weeks, [data-role=director] #card-dash-ig, [data-role=director] #card-traffic,
 [data-role=director] #dash-mix > .ph-card:nth-child(2), [data-role=director] #dash-movers,
 [data-role=director] #biz-sub, [data-role=director] .ph-biz-verdict p, [data-role=director] #biz-tags,
@@ -537,8 +537,13 @@ body { -webkit-font-smoothing: antialiased; }
 }
 .ph-bmonth-past { font-size: 9.5px; fill: #6a6a72; font-variant-numeric: tabular-nums; }
 .ph-bmonth-year { stroke: #d9d6cc; stroke-width: 1; stroke-dasharray: 3 3; }
-.ph-fold { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 6px; padding: 0;
-  border: 1px solid #d9d6cc; border-radius: 6px; background: #fff; color: #4a4a52; font: 600 13px/1 inherit; cursor: pointer; vertical-align: 1px; }
+.ph-donut-legend [hidden] { display: none !important; }
+.ph-fold { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; padding: 0; box-sizing: border-box;
+  border: 1px solid #d9d6cc; border-radius: 6px; background: #fff; color: #4a4a52; cursor: pointer; vertical-align: middle; position: relative; }
+.ph-fold::before, .ph-fold::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 1.5px; background: currentColor;
+  border-radius: 1px; transform: translate(-50%, -50%); }
+.ph-fold::after { transform: translate(-50%, -50%) rotate(90deg); }
+.ph-fold[aria-expanded="true"]::after { display: none; }
 .ph-fold:hover { border-color: #5b4be8; color: #5b4be8; }
 .ph-fold[aria-expanded="true"] { background: #f1efff; border-color: #5b4be8; color: #5b4be8; }
 .ph-src-sites { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: 11px; color: #8a8a92; }
@@ -693,6 +698,12 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
       <div class="ph-bday-legend" id="bmonth-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
+    </div>
+    <div class="ph-card ph-block" id="card-forecast">
+      <h2 id="fc-title">Прогноз праздников</h2>
+      <p class="ph-sub" id="fc-sub"></p>
+      <div class="ph-bday-legend" id="fc-legend"></div>
+      <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="fc-axis"></svg><div class="ph-bday-scroll" id="fc-scroll"></div></div>
     </div>
     <div class="ph-card ph-block" id="card-bday">
       <div class="ph-bday-head">
@@ -3998,7 +4009,8 @@ dash.calc('journal_counts', {
       // Андрей 13.12: расшифровки свёрнуты, раскрываются плюсиком
       const fold = (headRow, subRows) => {
         if (!subRows.length) return;
-        const btn = el('button', 'ph-fold', '+');
+        const btn = el('button', 'ph-fold');
+        btn.setAttribute('aria-label', 'Показать расшифровку');
         btn.type = 'button';
         btn.setAttribute('aria-expanded', 'false');
         btn.title = 'Показать расшифровку';
@@ -4008,7 +4020,7 @@ dash.calc('journal_counts', {
           e.stopPropagation();
           const open = btn.getAttribute('aria-expanded') !== 'true';
           btn.setAttribute('aria-expanded', String(open));
-          btn.textContent = open ? '−' : '+';
+          btn.setAttribute('aria-label', open ? 'Скрыть расшифровку' : 'Показать расшифровку');
           for (const x of subRows) x.hidden = !open;
         });
       };
@@ -4320,21 +4332,30 @@ dash.calc('journal_counts', {
   }
 
 
-  // ---- Календарь сезона (Андрей 13.12.2026): прогноз праздников по неделям с учётом каникул и прошлых лет
-  function drawCalendar() {
-    const W_ = rowsOf('season_weeks');
+  // ---- Прогноз на дашборде (Андрей 13.12.2026): ближайшие 12 недель — норма с учётом сезона, уже записано, год назад
+  function dashForecast() {
+    const card = document.getElementById('card-forecast');
+    const W_ = rowsOf('season_weeks').slice(0, 12);
+    card.hidden = !W_.length;
+    if (!W_.length) return;
     const meta = rowsOf('season_meta')[0] || {};
-    const U = UNITS();
+    const sum = (k) => W_.reduce((a, r) => a + (num(r[k]) || 0), 0);
+    document.getElementById('fc-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' на 12 недель';
+    const dips = W_.filter((r) => r.mark === 'dip').map((r) => r.special[0]).filter(Boolean);
+    document.getElementById('fc-sub').textContent = `Ожидаем ~${int(sum('forecast'))}, уже записано ${int(sum('booked'))}. `
+      + 'Норма недели — как в эти же недели прошлых лет, с поправкой на тренд'
+      + (isNum(num(meta.trend)) ? ` (${meta.trend >= 1 ? '+' : '−'}${Math.abs(Math.round((meta.trend - 1) * 100))}% к прошлому году)` : '')
+      + (dips.length ? `. Просадка: ${[...new Set(dips)].join(', ')}` : '') + '. Подробнее — вкладка «Календарь».';
+    drawSeasonChart('fc', W_);
+  }
+
+  function drawSeasonChart(id, W_) {
     const short = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${RU_MONTHS[d.getMonth()]}`; };
-    document.getElementById('cal-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' по неделям';
-    document.getElementById('cal-sub').textContent = W_.length
-      ? `Норма недели — сколько было в эти же недели прошлых лет (тот же день недели), с поправкой на тренд: сейчас ${meta.trend >= 1 ? '+' : ''}${Math.round((meta.trend - 1) * 100)}% к прошлому году. История — с ${dateRu(meta.history_from)}. Средняя неделя прогноза — ${one(meta.avg_week)}.`
-      : 'Нет истории праздников — загрузите её во вкладке «Подключения»';
-    const lg = document.getElementById('cal-legend'); lg.replaceChildren();
+    const lg = document.getElementById(id + '-legend'); lg.replaceChildren();
     const item = (color, text, line) => { const a = el('span'); const i = el('i', line ? 'ph-bday-line' : ''); if (!line) i.style.background = color; else i.style.borderTopColor = color; a.append(i, document.createTextNode(text)); lg.append(a); };
     item('#d7d2f7', 'прогноз (норма недели)'); item('#2e9e5b', 'уже записано'); item('#8a8f98', 'год назад', true);
-    const scroll = document.getElementById('cal-scroll'); scroll.replaceChildren();
-    const ax = d3.select('#cal-axis'); ax.selectAll('*').remove();
+    const scroll = document.getElementById(id + '-scroll'); scroll.replaceChildren();
+    const ax = d3.select('#' + id + '-axis'); ax.selectAll('*').remove();
     if (!W_.length) return;
     const H = 260, top = 30, bottom = 44;
     const maxV = Math.max(10, d3.max(W_, (r) => Math.max(num(r.forecast) || 0, num(r.booked) || 0, num(r.year_ago) || 0)));
@@ -4361,6 +4382,19 @@ dash.calc('journal_counts', {
       svg.append('text').attr('x', cx).attr('y', H - 24).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (i === 0 ? ' is-today' : '')).text(d.getDate());
       if (i === 0 || d.getDate() <= 7) svg.append('text').attr('x', cx).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd').text(RU_MONTHS[d.getMonth()]);
     });
+  }
+
+  // ---- Календарь сезона (Андрей 13.12.2026): прогноз праздников по неделям с учётом каникул и прошлых лет
+  function drawCalendar() {
+    const W_ = rowsOf('season_weeks');
+    const meta = rowsOf('season_meta')[0] || {};
+    const U = UNITS();
+    const short = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${RU_MONTHS[d.getMonth()]}`; };
+    document.getElementById('cal-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' по неделям';
+    document.getElementById('cal-sub').textContent = W_.length
+      ? `Норма недели — сколько было в эти же недели прошлых лет (тот же день недели), с поправкой на тренд: сейчас ${meta.trend >= 1 ? '+' : ''}${Math.round((meta.trend - 1) * 100)}% к прошлому году. История — с ${dateRu(meta.history_from)}. Средняя неделя прогноза — ${one(meta.avg_week)}.`
+      : 'Нет истории праздников — загрузите её во вкладке «Подключения»';
+    drawSeasonChart('cal', W_);
     // каникулы и праздники впереди: насколько обычно меньше
     const list = document.getElementById('cal-special'); list.replaceChildren();
     const todayIso = new Date().toISOString().slice(0, 10);
@@ -4569,6 +4603,7 @@ dash.calc('journal_counts', {
     }
     dashBookingsByDay();
     dashBookingsByMonth();
+    dashForecast();
     dashSources();
     dashDonut();
     dashQuality();
