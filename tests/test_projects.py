@@ -457,6 +457,12 @@ def test_modules_on_off(client, monkeypatch):
     assert client.post(f"/p/daravand/api/webhooks/form?token={tok}", json={"phone": "+37491000000"}).status_code == 404
     meta = client.get("/p/daravand/api/datasets", auth=AUTH).json()["meta"][0]
     assert meta["kind"] == "hotel" and "forms" in meta["off"]
+    # Метрика сайта выключена, карточка Яндекс Бизнеса включена — токен Метрики остаётся для карточки
+    client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"metrika_token": "m", "metrika_counter_id": "1"})
+    client.post("/p/daravand/api/project/modules", auth=AUTH, headers=H, json={"block": "ybiz", "on": True})
+    client.post("/p/daravand/api/project/modules", auth=AUTH, headers=H, json={"block": "metrika", "on": False})
+    with use_project("daravand"):
+        assert get_settings().metrika_token == "m" and get_settings().metrika_counter_id == ""
 
 
 def test_old_project_keeps_all_modules():

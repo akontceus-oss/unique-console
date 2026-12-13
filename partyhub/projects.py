@@ -119,7 +119,7 @@ INTEGRATIONS: list[dict[str, Any]] = [
 # разделы экрана «Подключения» по порядку
 GROUPS = [("base", "Проект"), ("ads", "Реклама и аналитика"), ("seo", "Поиск и репутация"), ("sales", "Заявки и брони"),
           ("notify", "Уведомления и выгрузки"), ("ai", "Нейросети")]
-_GROUP_OF = {"metrika": "ads", "topvisor": "seo", "gsc": "seo", "mentions": "seo", "callibri": "sales", "bitrix": "sales",
+_GROUP_OF = {"metrika": "ads", "ybiz": "seo", "topvisor": "seo", "gsc": "seo", "mentions": "seo", "callibri": "sales", "bitrix": "sales",
              "yclients": "sales", "zayavki": "sales", "telegram": "notify", "sheets": "notify", "ai": "ai"}
 for _b in INTEGRATIONS:
     _b.setdefault("group", _GROUP_OF.get(_b["id"], "sales"))
@@ -147,6 +147,8 @@ def project_modules_off(p: Project) -> set[str]:
 def blanked_fields(off: set[str]) -> dict[str, str]:
     """Поля выключенных блоков — пустыми: сборщики, проверки и отчёты видят «не настроено», даже если ключ есть в .env."""
     keep = {"openai_base_url", "google_sheet_tab"}  # не ключи, пустыми только мешают
+    if "ybiz" not in off:
+        keep.add("metrika_token")  # карточка Яндекс Бизнеса читает свой счётчик тем же токеном Метрики
     out = {k: "" for b in off for k in BLOCK_FIELDS.get(b, []) if k not in keep}
     if "direct_mode" in out:
         out["direct_mode"] = "dry_run"

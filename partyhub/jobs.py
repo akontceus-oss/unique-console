@@ -50,7 +50,7 @@ COLLECTORS = {
 # сборщик → блок «Подключений»: выключенный блок не собирается и не пишет «не настроено» в журнал сборов
 COLLECTOR_BLOCK = {"direct": "direct", "metrika": "metrika", "metrika_logs": "metrika", "callibri": "callibri",
                    "bitrix24": "bitrix", "bitrix_chat": "bitrix", "topvisor": "topvisor", "yclients": "yclients",
-                   "zayavki": "zayavki", "weather": "weather", "gsc": "gsc", "mentions": "mentions"}
+                   "zayavki": "zayavki", "weather": "weather", "gsc": "gsc", "mentions": "mentions", "ybiz": "ybiz"}
 UP_TO_TODAY = {"topvisor", "weather", "mentions"}
 LOOKBACK = {"direct": 3, "metrika": 3, "metrika_logs": 3, "callibri": 3, "bitrix24": 45, "bitrix_chat": 3, "topvisor": 3, "yclients": 60,
             "zayavki": 60, "weather": 10, "gsc": 7, "mentions": 1, "ybiz": 3}
