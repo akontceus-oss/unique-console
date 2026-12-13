@@ -620,3 +620,12 @@ class MarketingActivity(Base):
     link: Mapped[str] = mapped_column(String(500), default="")
     note: Mapped[str] = mapped_column(String(500), default="")
     created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Андрей 13.12.2026: где вышла (instagram, telegram, vk, youtube, site, offline, other) и в каком формате
+    # (story — живёт сутки, reels, story_reels, post, article, other); куда вели ссылки; итоги из статистики площадки
+    channel: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    format: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    link_site: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    link_profile: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    followers: Mapped[int | None] = mapped_column(Integer, nullable=True)  # пришло подписчиков (из статистики Instagram)
+    reach: Mapped[int | None] = mapped_column(Integer, nullable=True)      # охват / просмотры
+    cost: Mapped[int | None] = mapped_column(Integer, nullable=True)       # сколько стоило
