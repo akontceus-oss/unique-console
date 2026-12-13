@@ -180,6 +180,29 @@ def _gsc() -> str:
     return f"ok:доступ есть; за 7 дней до {d:%d.%m} показов {sum(int(r.get('impressions') or 0) for r in rows)}, кликов {sum(int(r.get('clicks') or 0) for r in rows)}"
 
 
+def _ybiz() -> str:
+    from .collectors.metrika import MetrikaClient
+    from .collectors.ybiz import GOALS, counter_ids
+
+    s = get_settings()
+    ids = counter_ids()
+    if not ids:
+        return "skip:не задан счётчик карточки"
+    if not s.metrika_token:
+        return "skip:нет токена Метрики (блок «Яндекс Метрика»)"
+    c = MetrikaClient.for_token(s.metrika_token)
+    names = {x["id"]: x["name"] for x in c.counters()}
+    out = []
+    for cid in ids:
+        if cid not in names:
+            return f"error:нет доступа к счётчику {cid} с этим токеном"
+        goals = [g["identifier"] for g in c.goals(cid) if g.get("identifier") in GOALS]
+        d = yesterday()
+        rows = c.stat(d - timedelta(days=29), d, ["ym:s:date"], ["ym:s:visits"], ids=cid)
+        out.append(f"«{names[cid]}»: просмотров за 30 дней {sum(int(float(r['metrics'][0] or 0)) for r in rows)}, целей {len(goals)}")
+    return "ok:" + "; ".join(out)
+
+
 def _mentions() -> str:
     import httpx
 
@@ -209,7 +232,7 @@ CHECKS = {"Метрика": _metrika, "Метрика · статусы заяв
 # для кнопок «Проверить» на экране «Подключения»
 CHECK_BY_ID = {"direct": _direct, "metrika": _metrika, "callibri": _callibri, "bitrix": _bitrix, "telegram": _telegram,
                "sheets": _sheets, "topvisor": _topvisor, "yclients": _yclients,
-               "zayavki": _zayavki, "gsc": _gsc, "mentions": _mentions}
+               "zayavki": _zayavki, "gsc": _gsc, "mentions": _mentions, "ybiz": _ybiz}
 
 
 def run_checks() -> list[tuple[str, str, str]]:

@@ -861,11 +861,14 @@ def traffic(session: Session, d1: date, d2: date) -> dict:
         sources.append({"key": key, "name": name, "visits": c, "previous": p if prev else None,
                         "change": _div(c - p, p) if prev and p else None,
                         "share": _div(c, total_cur) if key != "internal" else None})
+    # Андрей 13.12.2026: заходы с Яндекс Карт на сайт — по дням, как поиск (источник — по «детальному» источнику Метрики)
+    maps = _maps_by_day(session, p1, d2)
     daily = []
     for i in range(days):
         d, pd_ = d1 + timedelta(days=i), p1 + timedelta(days=i)
         c, p = cur.get(d, {}), prev.get(pd_)
-        row = {"date": d.isoformat(), "prev_date": pd_.isoformat(), "total": total(c)}
+        row = {"date": d.isoformat(), "prev_date": pd_.isoformat(), "total": total(c),
+               "maps": maps.get(d, 0), "prev_maps": maps.get(pd_, 0) if p is not None else None}
         for g in ("search_yandex", "search_google", "instagram"):
             row[g] = c.get(g, 0)
             row["prev_" + g] = p.get(g, 0) if p is not None else None
@@ -897,7 +900,24 @@ def traffic(session: Session, d1: date, d2: date) -> dict:
         "weekly": weekly,
         "sites": sites,
         "site_groups": site_groups,
+        "maps": sum(v for d, v in maps.items() if d1 <= d <= d2),
+        "previous_maps": sum(v for d, v in maps.items() if p1 <= d <= p2) if prev else None,
     }
+
+
+def _maps_by_day(session: Session, d1: date, d2: date) -> dict[date, int]:
+    from .channels import traffic_tile
+
+    out: dict[date, int] = {}
+    rows = session.execute(select(TrafficStat.date, TrafficStat.source, TrafficStat.engine, TrafficStat.network,
+                                  TrafficStat.detail, TrafficStat.utm_source, TrafficStat.visits)
+                           .where(TrafficStat.date.between(d1, d2))).all()
+    for d, src, eng, net, det, utm, v in rows:
+        if (src or "").lower() in ("internal", "внутренние переходы"):
+            continue
+        if traffic_tile(src, eng, net, det, utm) == "maps":
+            out[d] = out.get(d, 0) + int(v or 0)
+    return out
 
 
 SITE_GROUPS = {"total": "Все заходы", "search": "Из всех поисковиков", "search_yandex": "Из Яндекс Поиска", "search_google": "Из Google Поиска"}

@@ -581,3 +581,22 @@ class Mention(Base):
     feed: Mapped[str] = mapped_column(String(200), default="")  # название ленты: «Google Оповещения — "Daravand"»
     published: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
     found_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+# ------------------------------------------------- Карточка в Яндекс Бизнесе ---
+class YbizStat(Base):
+    """Статистика карточки организации в Яндекс Бизнесе (Андрей 13.12.2026): по дням и сервисам Яндекса.
+
+    metric: audience (переходы в профиль), route (маршруты), call (нажатия «Позвонить»), site (переходы на сайт);
+    service: maps (Яндекс Карты), search (Поиск), navi (Навигатор), other; пусто — итог по всем сервисам.
+    Данные — из кабинета Яндекс Бизнеса (yandex.ru/business/statistic), загружаются через /api/project/ybiz/import.
+    """
+
+    __tablename__ = "ybiz_stats"
+    __table_args__ = (UniqueConstraint("date", "metric", "service", name="uq_ybiz"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    metric: Mapped[str] = mapped_column(String(16))
+    service: Mapped[str] = mapped_column(String(16), default="")
+    value: Mapped[int] = mapped_column(Integer, default=0)

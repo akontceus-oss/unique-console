@@ -79,6 +79,8 @@ INTEGRATIONS: list[dict[str, Any]] = [
     {"id": "topvisor", "title": "Топвизор", "check": "topvisor", "picker": "topvisor", "fields": [
         ("topvisor_user_id", "User ID", False), ("topvisor_api_key", "Ключ API", True),
         ("topvisor_project_id", "ID проектов через запятую", False), ("topvisor_region_index", "Индексы регионов (пусто — все)", False)]},
+    {"id": "ybiz", "title": "Карточка в Яндекс Бизнесе", "check": "ybiz", "fields": [
+        ("ybiz_counter_id", "Счётчик Метрики карточки (сайт yandex.ru/maps), через запятую", False)]},
     {"id": "gsc", "title": "Google Search Console", "check": "gsc", "fields": [
         ("gsc_site_url", "Ресурс: sc-domain:сайт.am или https://сайт.am/", False),
         ("gsc_service_account_json", "Ключ сервисного аккаунта Google (JSON целиком)", True),

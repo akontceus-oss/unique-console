@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     gsc_service_account_json: str = ""  # JSON-ключ целиком; пусто — GOOGLE_SERVICE_ACCOUNT_FILE
     brand_terms: str = ""  # слова бренда через запятую: daravand, дараванд, դարավանդ — брендовые запросы и упоминания
 
+    # --- Карточка в Яндекс Бизнесе --- счётчик Метрики карточки («… - адрес», сайт yandex.ru/maps), через запятую
+    ybiz_counter_id: str = ""
+
     # --- Упоминания в сети --- ленты Google Оповещений (доставка «Лента RSS»), по одной на строку или через запятую
     mentions_feeds: str = ""
 

@@ -16,6 +16,7 @@ from .collectors.metrika_logs import MetrikaLogsCollector
 from .collectors.topvisor import TopvisorCollector
 from .collectors.gsc import GscCollector
 from .collectors.mentions import MentionsCollector
+from .collectors.ybiz import YbizCollector
 from .collectors.weather import WeatherCollector
 from .collectors.yclients import YclientsCollector
 from .collectors.zayavki import ZayavkiCollector
@@ -40,6 +41,7 @@ COLLECTORS = {
     "weather": WeatherCollector,
     "gsc": GscCollector,  # Google Search Console
     "mentions": MentionsCollector,  # упоминания бренда (Google Оповещения)
+    "ybiz": YbizCollector,  # карточка в Яндекс Бизнесе (её счётчик Метрики)
 }
 
 # Сколько дней назад пересобирать: поздние правки источников (статусы, конверсии) подтягиваются.
@@ -47,7 +49,7 @@ COLLECTORS = {
 # иначе она попала бы в пульт только через сутки.
 UP_TO_TODAY = {"topvisor", "weather", "mentions"}
 LOOKBACK = {"direct": 3, "metrika": 3, "metrika_logs": 3, "callibri": 3, "bitrix24": 45, "bitrix_chat": 3, "topvisor": 3, "yclients": 60,
-            "zayavki": 60, "weather": 10, "gsc": 7, "mentions": 1}
+            "zayavki": 60, "weather": 10, "gsc": 7, "mentions": 1, "ybiz": 3}
 
 
 def collect(session: Session | None = None, date_from: date | None = None, date_to: date | None = None,

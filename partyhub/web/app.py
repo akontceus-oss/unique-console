@@ -503,7 +503,7 @@ async def api_topvisor_schedule_set(request: Request, user: str = Depends(auth),
 COLLECT_BY_BLOCK = {"direct": (["direct"], 7), "metrika": (["metrika", "metrika_logs"], 30), "topvisor": (["topvisor"], 30),
                     "callibri": (["callibri"], 30), "bitrix": (["bitrix24", "bitrix_chat"], 30),
                     "yclients": (["yclients", "yclients_file"], 60), "zayavki": (["zayavki"], 400),
-                    "gsc": (["gsc"], 480), "mentions": (["mentions"], 1)}  # 480: Search Console хранит 16 месяцев  # 400: даты праздников в журнале меняются и у старых заявок
+                    "gsc": (["gsc"], 480), "mentions": (["mentions"], 1), "ybiz": (["ybiz"], 365)}  # 480: Search Console хранит 16 месяцев  # 400: даты праздников в журнале меняются и у старых заявок
 
 
 @app.get("/api/project/collect")
@@ -549,6 +549,28 @@ def _history_summary(session) -> dict:
     n, total, d1, d2 = session.execute(select(func.count(), func.sum(BookingHistory.bookings), func.min(BookingHistory.date),
                                               func.max(BookingHistory.date))).one()
     return {"days": n or 0, "bookings": int(total or 0), "from": d1.isoformat() if d1 else None, "to": d2.isoformat() if d2 else None}
+
+
+@app.post("/api/project/ybiz/import")
+async def api_ybiz_import(request: Request, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    """Статистика карточки Яндекс Бизнеса: ответ кабинета get-vacuum-statistic (group=Day) как есть."""
+    from ..pipeline import ybiz
+
+    _need_project()
+    raw = await request.body()
+    if len(raw) > 5_000_000:
+        raise HTTPException(413, "Больше 5 МБ")
+    try:
+        import json as _json
+
+        payload = _json.loads(raw)
+    except ValueError:
+        raise HTTPException(422, "Ожидается JSON из кабинета Яндекс Бизнеса")
+    rows = ybiz.parse_vacuum(payload)
+    if not rows:
+        raise HTTPException(422, "В ответе нет статистики по дням (нужен group=Day)")
+    with session_scope() as s:
+        return ybiz.save(s, rows)
 
 
 @app.get("/api/project/bookings-history")
