@@ -123,6 +123,14 @@ def _season_sets(session) -> dict:
             "season_meta": [{"trend": f["trend"], "avg_week": f["avg_week"], "history_from": f["history_from"]}]}
 
 
+def _activities(session) -> list[dict]:
+    """Календарь активностей: блогеры, статьи, розыгрыши — полосы на графиках и жёлтое в «Главном за период»."""
+    from .pipeline.activities import activities
+    from .pipeline.normalize import today_local
+
+    return activities(session, today_local())
+
+
 def _bookings_by_day_sets(session, d2) -> dict:
     from .pipeline.bookings_by_day import bookings_by_day
 
@@ -250,6 +258,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "lead_quality": _lead_quality(session, d1, d2),
         **_bookings_by_day_sets(session, d2),
         **_season_sets(session),
+        "activities": _activities(session),
         "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),

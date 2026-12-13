@@ -11,7 +11,7 @@ def _lead(session, created, status="new", party=None):
 
 
 def test_score_scale():
-    assert _score(1.0) == 50 and _score(1.5) == 100 and _score(0.5) == 0 and _score(2.0) == 100 and _score(None) is None
+    assert _score(1.0) == 60 and _score(1.4) == 100 and _score(0.4) == 0 and _score(0.75) == 35 and _score(None) is None
     assert kind_of(80)[0] == "sun" and kind_of(60)[0] == "part" and kind_of(40)[0] == "cloud" and kind_of(10)[0] == "rain"
 
 
@@ -31,13 +31,14 @@ def test_business_weather_gauges_and_forecast(session):
     for i in range(28):
         _lead(session, datetime(2026, 10, 27) + timedelta(days=i, hours=12))
     session.flush()
-    regions = [{"top10": 30, "prev_top10": 20}, {"top10": 10, "prev_top10": 20}]
+    regions = [{"top10": 30, "prev_top10": 20, "total": 50}, {"top10": 10, "prev_top10": 20, "total": 50}]
     b = business_weather(session, today, {"leads_all": 100, "bookings_all": 30, "cpl": None, "cpb": None}, regions)
     g = {x["key"]: x for x in b["gauges"]}
-    assert g["bookings_ahead"]["value"] == 15 and 20 <= g["bookings_ahead"]["score"] <= 35  # 15 против нормы ~17–20
+    assert g["bookings_ahead"]["value"] == 15 and 30 <= g["bookings_ahead"]["score"] <= 50  # 15 против нормы ~17–20
+    assert g["bookings_ahead"]["scale"] >= 15 and g["bookings_ahead"]["mark"] > 0
     # конверсия как в «Сводке» панели: новые не целевые — 15 броней из 16 целевых (15 броней + 1 отказ)
     assert abs(g["conversion"]["value"] - 15 / 16) < 1e-9 and "15 из 16 целевых" in g["conversion"]["note"]
-    assert g["seo"]["value"] == 0 and g["seo"]["score"] == 50
+    assert g["seo"]["value"] == 40 and g["seo"]["text"] == "40 из 100" and g["seo"]["tone"] == "mid"
     assert g["cpl"]["score"] is None and g["cpb"]["score"] is None  # нет Директа — шкала не считается
     s = b["summary"]
     assert s["bookings_ahead"] == 15 and s["bookings_held"] == 20 and s["score"] is not None
@@ -82,3 +83,17 @@ def test_conversion_like_panel_summary(session):
     rebuild_leads(session)
     qual, booked = qualified_conversion(session, date(2026, 12, 1), date(2026, 12, 7))
     assert (qual, booked) == (61, 26) and round(booked / qual * 100) == 43
+
+
+def test_gauges_have_real_scales(session):
+    """Андрей 13.12: риска нормы — не посередине; конверсия 44% — средне, 60% — отлично, ниже 35% — плохо;
+    праздники месяца — полоска до максимума (135), цены Директа — риска на цели."""
+    from partyhub.pipeline.business_weather import _band, tone_of
+
+    assert tone_of(_band(0.44, 0.35, 0.5, 0.6)) == "mid" and tone_of(_band(0.6, 0.35, 0.5, 0.6)) == "good"
+    assert tone_of(_band(0.3, 0.35, 0.5, 0.6)) == "bad"
+    b = business_weather(session, date(2026, 12, 14), {"cpl": 5000, "cpb": 30000}, [])
+    g = {x["key"]: x for x in b["gauges"]}
+    assert g["parties_month"]["scale"] == 135
+    assert g["cpb"]["mark"] == 18000 and g["cpb"]["scale"] == 36000 and g["cpb"]["tone"] == "bad"
+    assert g["cpl"]["tone"] == "good" and g["conversion"]["mark"] is None

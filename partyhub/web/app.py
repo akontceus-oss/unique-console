@@ -405,6 +405,42 @@ async def api_project_targets(request: Request, user: str = Depends(auth), _: No
     return {"ok": True, "economics": load_rules()["economics"]}
 
 
+@app.get("/api/project/activities")
+def api_activities(user: str = Depends(auth)) -> dict:
+    """Календарь активностей (Андрей 13.12.2026): блогеры, статьи, розыгрыши — и что они дали."""
+    from ..pipeline.activities import KINDS, activities
+
+    with session_scope() as s:
+        return {"kinds": KINDS, "rows": activities(s, today_local())}
+
+
+@app.post("/api/project/activities")
+async def api_activity_save(request: Request, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    from ..pipeline.activities import save
+
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(422, "Ожидается объект")
+    with session_scope() as s:
+        try:
+            a = save(s, body)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+        return {"ok": True, "id": a.id}
+
+
+@app.post("/api/project/activities/{act_id}/delete")
+def api_activity_delete(act_id: int, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    from ..models import MarketingActivity
+
+    with session_scope() as s:
+        a = s.get(MarketingActivity, act_id)
+        if a is None:
+            raise HTTPException(404, "Такой активности нет")
+        s.delete(a)
+    return {"ok": True}
+
+
 @app.post("/api/project/settings")
 async def api_project_settings(request: Request, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
     slug = _need_project()
