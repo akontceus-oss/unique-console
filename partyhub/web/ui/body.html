@@ -2288,16 +2288,28 @@ dash.calc('journal_counts', {
       .on('pointerleave', () => { rule.attr('visibility', 'hidden'); dot.attr('visibility', 'hidden'); tip.hidden = true; });
   }
 
+  // Метрика сайта часто не узнаёт переход с Карт (пишет «yandex.ru» или поиск). Если у карточки Яндекс Бизнеса
+  // есть переходы на сайт (цель «site» её счётчика), карточка «с Яндекс Карт» показывает их (Андрей 13.12.2026).
+  function mapsFromCard(K) {
+    const s = rowsOf('ybiz_summary')[0];
+    const k = K.visits_maps;
+    if (!s || !(num(s.site) || num(s.prev_site)) || (k && num(k.value) >= num(s.site))) return null;
+    const prev = isNum(num(s.prev_site)) ? num(s.prev_site) : null;
+    return { k: { value: s.site, previous: prev, change: prev ? (num(s.site) - prev) / prev : null },
+      daily: rowsOf('ybiz_daily').map((r) => ({ date: r.date, maps: r.site })) };
+  }
+
   function dashHero(card, K, daily, pd) {
     const key = card.dataset.key;
+    const alt = key === 'maps' ? mapsFromCard(K) : null;
     const [name, ci] = DASH_SERIES[key];
     const color = dash.colors[ci];
-    const k = K['visits_' + key];
+    const k = alt ? alt.k : K['visits_' + key];
     card.replaceChildren();
     const top = el('div', 'ph-hero-top');
     const nm = el('div', 'ph-hero-name');
     const sw = el('i'); sw.style.background = color;
-    nm.append(sw, document.createTextNode(key === 'maps' ? 'Заходы на сайт с Яндекс Карт' : 'Заходы из ' + name.replace('Поиск', 'Поиска')));
+    nm.append(sw, document.createTextNode(key === 'maps' ? 'Переходы на сайт с Яндекс Карт' : 'Заходы из ' + name.replace('Поиск', 'Поиска')));
     top.append(nm, pill(k ? trend(k.change, 'up') : null, false, k ? 'не с чем сравнить' : 'нет данных'));
     card.append(top);
     card.append(el('div', 'ph-hero-value', k ? int(k.value) : '—'));
@@ -2306,7 +2318,15 @@ dash.calc('journal_counts', {
       const d = num(k.value) - num(k.previous);
       was.textContent = `Было ${int(k.previous)} за прошлые ${nf.format(pd)} ${plural(pd, ['день', 'дня', 'дней'])} — ${d >= 0 ? 'на ' + int(d) + ' больше' : 'на ' + int(-d) + ' меньше'}. В среднем ${one(num(k.value) / pd)} в день.`;
     } else if (k) was.textContent = `В среднем ${one(num(k.value) / pd)} в день. Прошлого периода в данных нет — сравнение появится позже.`;
-    else was.textContent = key === 'maps' ? 'Переходы с карточки на Картах на сайт появятся после сбора Метрики.' : 'Заходы из поиска появятся после сбора Метрики.';
+    if (alt) was.textContent += ' По карточке в Яндекс Бизнесе: нажатия «Сайт».';
+    if (alt) {
+      card.append(was);
+      const ch = el('div', 'ph-chart');
+      card.append(ch);
+      drawLines(ch, alt.daily, [{ key: 'maps', name: 'Переходы на сайт', color }], { fmt: int, tick: (t) => nf.format(t), label: 'Переходы на сайт с карточки по дням', height: 170, legend: 'below' });
+      return;
+    }
+    if (!k) was.textContent = key === 'maps' ? 'Переходы с карточки на Картах на сайт появятся после сбора Метрики.' : 'Заходы из поиска появятся после сбора Метрики.';
     card.append(was);
     const sg = siteGroups(key);
     if (k && sg.length > 1) {
