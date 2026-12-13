@@ -1945,3 +1945,42 @@ def test_packages_by_room(env):
     assert r.status_code == 200, r.text
     t = c.get("/api/manager-stats?month=2026-12").json()["cur"]["total"]
     assert t["packages"]["Медиум"] == 2 and t["party"] == 1 and t["party_packages"] == 2
+
+
+def test_again_alert_after_30_minutes(env, monkeypatch):
+    """Клиент написал ещё раз, 30 рабочих минут без ответа — сообщение в чат с менеджером смены; связались — «✅»."""
+    from app import clock, tg_alerts
+    from app.db import session_scope
+    calls = []
+    def api(method, **kw):
+        calls.append((method, kw))
+        return {"message_id": 900 + len(calls)}
+    c = login(env)
+    dan, lia = make_manager(c, "dan13", "Даниил"), make_manager(c, "lia13", "Лиана")
+    c.patch("/api/settings", json={"tg_overdue": True})
+    clock.freeze(datetime(2026, 12, 13, 11, 0))
+    c.put("/api/shifts", json={"day": "2026-12-13", "manager_id": lia})
+    lid = c.post("/api/leads", json={"phone": "+79163164930", "manager_id": dan}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"status": "информация отправлена"})
+    clock.freeze(datetime(2026, 12, 13, 15, 0))
+    c.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"}, json={"phone": "+7 916 316-49-30"})
+    def run(h, m):
+        clock.freeze(datetime(2026, 12, 13, h, m))
+        with session_scope() as s:
+            tg_alerts.check_again(s, clock.now(), api)
+    run(15, 20)
+    assert not [x for x in calls if x[0] == "sendMessage"]                      # 20 минут — рано
+    run(15, 31)
+    sent = [k for m, k in calls if m == "sendMessage"]
+    assert len(sent) == 1 and "с ним не связались" in sent[0]["text"] and "Лиана" in sent[0]["text"] and "Даниил" in sent[0]["text"]
+    run(15, 40)
+    assert len([x for x in calls if x[0] == "sendMessage"]) == 1                 # второй раз не пишем
+    lc = login(env, "lia13", "pass123")
+    lc.patch(f"/api/leads/{lid}", json={"manager_comment": "Позвонила, клиент думает"})
+    run(15, 42)
+    assert not [x for x in calls if x[0] == "editMessageText"]                   # только комментарий — ещё не «связались»
+    r = lc.post(f"/api/leads/{lid}/action", json={"kind": "call", "result": "answered"})
+    assert r.status_code == 200, r.text
+    run(15, 45)
+    edits = [k for m, k in calls if m == "editMessageText"]
+    assert edits and "✅ С клиентом связались" in edits[-1]["text"]

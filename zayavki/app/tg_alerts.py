@@ -221,6 +221,56 @@ def check_schedule(s, at: datetime, api=_api) -> None:
         log.warning("Telegram: напоминание о расписании не отправлено: %s", type(e).__name__)
 
 
+AGAIN_MINUTES = 30   # клиент написал ещё раз, а с ним не связались столько рабочих минут — зовём менеджеров смены
+
+
+def again_text(s, lead: Lead, at: datetime) -> str:
+    """«Клиент написал ещё раз 30 минут назад — с ним не связались»: менеджер заявки и менеджеры сегодняшней смены."""
+    from .models import MANAGER_ROLES
+    from .assign import shift_day
+    ids = set(s.scalars(select(Shift.manager_id).where(Shift.day == shift_day(at))))
+    on = [u for u in s.scalars(select(User).where(User.id.in_(ids), User.role.in_(MANAGER_ROLES), User.active)) if u.id != lead.manager_id]
+    who = " ".join(mention(u) for u in on) or mention(lead.manager)
+    rows = [f"🔔 <b>Клиент написал ещё раз {_dur(work_minutes(lead.bumped_at, at))} назад — с ним не связались</b>",
+            " · ".join(x for x in (f"№{lead.id}", format_phone(lead.phone_norm) or lead.phone, escape(lead.name or "")) if x)]
+    if lead.manager:
+        rows.append(f"Менеджер заявки: {mention(lead.manager)}")
+    rows.append(f"{who} — свяжитесь, пожалуйста, с клиентом: отметьте действие или напишите комментарий в карточке")
+    return "\n".join(rows)
+
+
+def check_again(s, at: datetime, api=_api) -> None:
+    """Повторное обращение без ответа 30 рабочих минут — сообщение в чат с отметкой менеджеров смены (Андрей, 13.12.2026).
+    Связались (действие, комментарий, статус) — дописываем «✅ С клиентом связались» в то же сообщение."""
+    from .flags import is_again
+    for lead in s.scalars(select(Lead).where(Lead.again_tg.is_not(None))):
+        info = json.loads(lead.again_tg)
+        if info.get("done") or (is_again(lead) and lead.bumped_at.isoformat() == info.get("bumped")):
+            continue
+        when = lead.touched_at or at
+        try:
+            api("editMessageText", message_id=info["mid"], parse_mode="HTML", text=info["text"] + f"\n✅ С клиентом связались в {when:%H:%M}")
+        except Exception as e:
+            log.warning("Telegram: не дописал «связались»: %s", type(e).__name__)
+        info["done"] = True
+        lead.again_tg = json.dumps(info, ensure_ascii=False)
+    if not (WORK_FROM <= at.hour < WORK_TO) or not setting_on(s, "tg_overdue"):
+        return
+    q = select(Lead).where(Lead.bumped_at.is_not(None), Lead.status != DELETED_STATUS,
+                           (Lead.touched_at.is_(None)) | (Lead.touched_at < Lead.bumped_at))
+    for lead in s.scalars(q):
+        info = json.loads(lead.again_tg) if lead.again_tg else {}
+        if info.get("bumped") == lead.bumped_at.isoformat() or work_minutes(lead.bumped_at, at) < AGAIN_MINUTES:
+            continue                       # об этом обращении уже написали или ещё рано
+        text = again_text(s, lead, at)
+        try:
+            mid = api("sendMessage", text=text, parse_mode="HTML", disable_web_page_preview="true")["message_id"]
+        except Exception as e:
+            log.warning("Telegram: «написал ещё раз» не отправлено: %s", type(e).__name__)
+            continue
+        lead.again_tg = json.dumps({"bumped": lead.bumped_at.isoformat(), "mid": mid, "text": text}, ensure_ascii=False)
+
+
 def flush_bookings(s, at: datetime) -> None:
     """Брони, которые правили больше 3 минут назад и не отправили (карточку не закрыли), — в Telegram."""
     from .tg_booking import sync
@@ -236,6 +286,7 @@ def _loop() -> None:
             with session_scope() as s:
                 at = now()
                 check_leads(s, at)
+                check_again(s, at)
                 check_schedule(s, at)
                 flush_bookings(s, at)
         except Exception as e:
