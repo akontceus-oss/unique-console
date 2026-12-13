@@ -1984,3 +1984,21 @@ def test_again_alert_after_30_minutes(env, monkeypatch):
     run(15, 45)
     edits = [k for m, k in calls if m == "editMessageText"]
     assert edits and "✅ С клиентом связались" in edits[-1]["text"]
+
+
+def test_booking_counts_in_payment_month(env):
+    """Бронь засчитывается в месяце оплаты: заявка в ноябре, оплата в декабре, праздник в январе — бронь декабря."""
+    c = login(env)
+    olga = make_manager(c, "olga8", "Ольга")
+    clock.freeze(datetime(2026, 11, 28, 12, 0))
+    lid = c.post("/api/leads", json={"phone": "+79260000801", "manager_id": olga}).json()["lead"]["id"]
+    m = login(env, "olga8", "pass123")
+    m.patch(f"/api/leads/{lid}", json={"status": "думает"})
+    clock.freeze(datetime(2026, 12, 2, 12, 0))
+    m.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "prepaid_at": "2026-12-02", "booking_date": "2027-01-15",
+                                       "booking_room": "Монако", "booking_time": "11:00"})
+    clock.freeze(datetime(2026, 12, 10, 12, 0))
+    mine = lambda mon: next(x for x in c.get(f"/api/manager-stats?month={mon}").json()["cur"]["managers"] if x["name"] == "Ольга")  # noqa: E731
+    nov, dec = mine("2026-11"), mine("2026-12")
+    assert (nov["leads"], nov["sold"], nov["booked"]) == (1, 0, 0)          # в ноябре — только заявка
+    assert (dec["leads"], dec["sold"], dec["booked"], dec["sold_old"]) == (0, 1, 1, 1)   # бронь — в декабре

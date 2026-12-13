@@ -143,6 +143,12 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
         rows.append({"id": None, "name": "без менеджера", "color": "#86868b", "active": True, **row(None)})
     total = {**block(leads), **money(sold), "packages": pkg_counts(sold), "party": len(party),
              "party_packages": sum(max(1, sum(pkg_counts([l]).values())) for l in party), "hold": len(hold)}
+    # Бронь засчитывается менеджеру в месяце оплаты (Андрей, 14.12.2026): заявка в ноябре, оплата в декабре,
+    # праздник в январе — бронь декабря. Поэтому «брони» и конверсия у менеджера — по оплатам месяца, а не по тому,
+    # чем стали заявки месяца: оплаченные в месяце брони ÷ квалифицированные заявки месяца.
+    for d in rows + [total]:
+        d["booked"] = d["sold"]
+        d["conversion"] = round(d["sold"] / d["qualified"] * 100) if d["qualified"] else None
     # источники и причины отказа — по заявкам, поступившим в месяце (бывшая вкладка «Сводка»)
     src: dict[str, list[Lead]] = {}
     for l in leads:
