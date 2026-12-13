@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import load_rules
+from ..config import get_settings
 from ..models import BookingHistory, Lead, PartyHistory
 
 
@@ -24,7 +25,7 @@ def _per_day(session: Session, until: date) -> tuple[Counter, dict]:
         d = booked_at or (first.date() if first else None)
         if d and d <= until:
             per[d] += 1
-    hist = dict(session.execute(select(BookingHistory.date, BookingHistory.bookings)).all())
+    hist = dict(session.execute(select(BookingHistory.date, BookingHistory.bookings)).all()) if get_settings().module_on("bookings") else {}
     if hist:
         h1, h2 = min(hist), max(hist)
         for d in [d for d in per if h1 <= d <= h2]:
@@ -77,7 +78,8 @@ def parties_by_month(session: Session, today: date) -> list[dict]:
     До последнего дня истории YCLIENTS (по дню продажи) — история, дальше — брони панели с датой праздника.
     sold_by_today — сколько праздников этого месяца было записано к тому же числу (для сравнения с прошлым годом).
     """
-    rows = session.execute(select(PartyHistory.party_date, PartyHistory.sold_date, PartyHistory.parties)).all()
+    rows = session.execute(select(PartyHistory.party_date, PartyHistory.sold_date, PartyHistory.parties)).all() \
+        if get_settings().module_on("bookings") else []
     slots = panel_slots(session)
     if slots:
         # с месяца, где начинается журнал панели, — только журнал (как в панели), раньше — история YCLIENTS

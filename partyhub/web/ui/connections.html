@@ -27,33 +27,32 @@
 .cx-day { font: inherit; font-size: var(--cds-font-size-caption); min-width: 2.2rem; padding: 2px 6px; border: 1px solid var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg); cursor: pointer; }
 .cx-day[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); }
 .cx-sp-row input[type="time"] { font: inherit; font-size: var(--cds-font-size-caption); padding: 1px var(--cds-pad-xs); border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-bg); color: var(--color-fg); }
+.cx-group { margin: var(--cds-gap-lg, 24px) 0 var(--cds-gap-sm); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+.cx-head-r { display: flex; align-items: center; gap: var(--cds-gap-sm); }
+.cx-switch { font: inherit; font-size: var(--cds-font-size-caption); padding: 2px 10px; border: 1px solid var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg-muted); cursor: pointer; }
+.cx-switch:hover { color: var(--color-fg); border-color: var(--color-fg); }
+.cx-goals { margin-top: var(--cds-gap-sm); padding-top: var(--cds-gap-sm); border-top: 1px solid var(--color-border-line); }
+.cx-goals h3, .cx-hist h3 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: 0 0 4px; }
+.cx-hist { margin-top: var(--cds-gap-sm); padding-top: var(--cds-gap-sm); border-top: 1px solid var(--color-border-line); }
+.cx-off { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs, 6px); }
+.cx-off button { font: inherit; font-size: var(--cds-font-size-caption); padding: 4px 12px; border: 1px dashed var(--color-border-line); border-radius: 999px; background: none; color: var(--color-fg); cursor: pointer; }
+.cx-off button:hover { border-style: solid; border-color: var(--color-fg); }
+#cx-offbox { margin-top: var(--cds-gap-md, 16px); }
 .cx-back { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-decoration: none; }
 .cx-back:hover { color: var(--color-fg); }
 </style>
 <div class="ph-card" id="cx-intro">
   <h2>Подключения проекта</h2>
-  <p class="ph-sub">Ключи хранятся в базе в зашифрованном виде и обратно в интерфейс не показываются. Пустое поле ключа — оставить как есть. «Проверить» делает один лёгкий запрос к сервису и ничего не меняет.</p>
+  <p class="ph-sub">Ключи хранятся в базе в зашифрованном виде и обратно в интерфейс не показываются. Пустое поле ключа — оставить как есть. «Проверить» делает один лёгкий запрос к сервису и ничего не меняет. Ненужное проекту — «Выключить»: блок не собирает данные и пропадает с дашборда.</p>
   <p class="cx-msg" id="cx-status"></p>
 </div>
-<div class="ph-card" id="cx-targets">
-  <h2>Цели</h2>
-  <p class="ph-sub">По ним дашборд пишет «в пределах цели / выше цели» и считает шкалы «Погоды в бизнесе». Пустое поле — общая цель консоли (подсказка в поле).</p>
-  <div class="cx-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr))">
-    <label class="cx-field"><span>Цена заявки из Директа, ₽</span><input id="tg-cpl" inputmode="numeric" autocomplete="off"></label>
-    <label class="cx-field"><span>Цена брони из Директа, ₽</span><input id="tg-cpb" inputmode="numeric" autocomplete="off"></label>
-    <label class="cx-field"><span>Конверсия из целевых заявок, %</span><input id="tg-conv" inputmode="decimal" autocomplete="off"></label>
-    <label class="cx-field"><span>Средний чек праздника, ₽</span><input id="tg-check" inputmode="numeric" autocomplete="off"></label>
-    <label class="cx-field"><span>Броней в день (черта на «Бронях по дням»)</span><input id="tg-day" inputmode="numeric" autocomplete="off"></label>
-  </div>
-  <div class="cx-actions"><button type="button" class="ph-act" data-act="approve" id="tg-save">Сохранить цели</button><span class="cx-msg" id="tg-msg"></span></div>
+<div id="cx-blocks"></div>
+<div class="ph-card" id="cx-offbox" hidden>
+  <h2>Выключено</h2>
+  <p class="ph-sub">Эти блоки не собирают данные и не показываются на дашборде. Ключи сохранены — после включения всё заработает как раньше.</p>
+  <div class="cx-off" id="cx-off"></div>
+  <p class="cx-msg" id="cx-off-msg"></p>
 </div>
-<div class="ph-card" id="cx-history">
-  <h2>История броней из таблицы «Брони»</h2>
-  <p class="ph-sub">Сколько броней продавали по дням до перехода на панель заявок — для тонких столбиков прошлых лет на «Бронях по дням». Файл CSV: «дата;брони» или праздники YCLIENTS «праздник;продано;кол-во». Новый файл заменяет прежний.</p>
-  <p class="ph-sub" id="hist-state"></p>
-  <div class="cx-actions"><input type="file" id="hist-file" accept=".csv,text/csv,text/plain"><button type="button" class="ph-act" data-act="approve" id="hist-save">Загрузить</button><span class="cx-msg" id="hist-msg"></span></div>
-</div>
-<div class="cx-grid" id="cx-blocks"></div>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -67,16 +66,98 @@
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   function say(node, text, tone) { node.textContent = text; if (tone) node.dataset.tone = tone; else delete node.dataset.tone; }
 
-  function hookCard(p) {
-    const card = el('div', 'ph-card cx-card');
-    card.append(el('h2', '', 'Формы сайта и Tilda'));
-    card.append(el('p', 'ph-sub', 'Свой адрес приёма заявок у каждого проекта. Сайт отправляет POST с полями phone, name и utm-метками.'));
-    card.append(el('span', 'cx-msg', 'Сайт:'), el('div', 'cx-hook', p.webhooks.form));
-    card.append(el('span', 'cx-msg', 'Tilda (Настройки сайта → Формы → Webhook):'), el('div', 'cx-hook', p.webhooks.tilda));
-    return card;
+  // Формы сайта: адрес, на который форма сайта или Tilda отправляет заявку. Токен в адресе — свой у проекта,
+  // по нему консоль понимает, в какой проект положить заявку. Сайт без такой формы — блок можно выключить.
+  function hookBox(card) {
+    card.append(el('p', 'ph-sub', 'Адрес, куда форма сайта отправляет заявку, — чтобы она сразу попала в консоль этого проекта. Вписать в форму на сайте: POST с полями phone, name и utm-метками. Если заявки идут через панель заявок или Booking — блок не нужен.'));
+    card.append(el('span', 'cx-msg', 'Сайт:'), el('div', 'cx-hook', PROJ.webhooks.form));
+    card.append(el('span', 'cx-msg', 'Tilda (Настройки сайта → Формы → Webhook):'), el('div', 'cx-hook', PROJ.webhooks.tilda));
+  }
+
+  async function toggle(id, on, msg) {
+    if (!on && !confirm('Выключить блок? Он перестанет собирать данные и пропадёт с дашборда. Ключи сохранятся.')) return;
+    if (msg) say(msg, on ? 'Включаю…' : 'Выключаю…');
+    try {
+      await api('api/project/modules', { method: 'POST', headers: H, body: JSON.stringify({ block: id, on }) });
+      await load();
+      if (window.dash && window.dash.refresh) window.dash.refresh();
+    } catch (e) { if (msg) say(msg, e.message, 'bad'); }
+  }
+
+  // цели проекта внизу карточки блока: своё значение в поле, общая цель — подсказкой
+  const fmtN = (v) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
+  function goalsBox(b) {
+    const box = el('div', 'cx-goals');
+    box.append(el('h3', '', 'Цели'), el('p', 'ph-sub', 'По ним дашборд пишет «в пределах цели / выше цели» и считает «Погоду в бизнесе». Пустое поле — общая цель (подсказка в поле).'));
+    const own = (PROJ.rules && PROJ.rules.economics) || {};
+    const eff = PROJ.economics || {};
+    const inputs = {};
+    for (const key of b.goals) {
+      const meta = PROJ.goal_fields[key];
+      const lab = el('label', 'cx-field');
+      const inp = el('input');
+      inp.inputMode = key === 'target_conversion' ? 'decimal' : 'numeric'; inp.autocomplete = 'off';
+      inp.value = own[key] != null ? fmtN(own[key] * meta.mul) : '';
+      inp.placeholder = eff[key] != null && own[key] == null ? 'общая: ' + fmtN(eff[key] * meta.mul) : '';
+      lab.append(el('span', '', meta.label), inp);
+      inputs[key] = [inp, meta.mul];
+      box.append(lab);
+    }
+    const act = el('div', 'cx-actions');
+    const save = el('button', 'dx-btn', 'Сохранить цели');
+    const msg = el('span', 'cx-msg');
+    save.type = 'button';
+    save.onclick = async () => {
+      const body = {};
+      for (const [key, [inp, mul]] of Object.entries(inputs)) {
+        const raw = inp.value.replace(/\s/g, '').replace(',', '.');
+        body[key] = raw === '' ? null : Number(raw) / mul;
+        if (raw !== '' && !isFinite(body[key])) { say(msg, `«${inp.value}» — не число`, 'bad'); return; }
+      }
+      save.disabled = true; say(msg, 'Сохраняю…');
+      try {
+        await api('api/project/targets', { method: 'POST', headers: H, body: JSON.stringify(body) });
+        say(msg, 'Цели сохранены. Дашборд пересчитан', 'good');
+        if (window.dash && window.dash.refresh) window.dash.refresh();
+        const p = await api('api/project'); PROJ.rules = p.rules; PROJ.economics = p.economics;
+      } catch (e) { say(msg, 'Не сохранилось: ' + e.message, 'bad'); }
+      finally { save.disabled = false; }
+    };
+    act.append(save, msg);
+    box.append(act);
+    return box;
+  }
+
+  // история броней до перехода на панель заявок (таблица «Брони», выгрузка YCLIENTS)
+  const histState = (h) => h.days ? `Загружено: ${h.bookings} броней за ${h.days} дн., с ${h.from.split('-').reverse().join('.')} по ${h.to.split('-').reverse().join('.')}.` : 'Истории пока нет.';
+  function historyBox() {
+    const box = el('div', 'cx-hist');
+    box.append(el('h3', '', 'История броней из таблицы'),
+      el('p', 'ph-sub', 'Сколько броней продавали по дням до консоли — для столбиков прошлых лет на «Бронях по дням» и «по месяцам». Файл CSV: «дата;брони» или «дата заезда/праздника;дата продажи;кол-во». Новый файл заменяет прежний.'));
+    const state = el('p', 'ph-sub');
+    const file = el('input'); file.type = 'file'; file.accept = '.csv,text/csv,text/plain';
+    const btn = el('button', 'dx-btn', 'Загрузить'); btn.type = 'button';
+    const msg = el('span', 'cx-msg');
+    api('api/project/bookings-history').then((h) => { state.textContent = histState(h); }).catch(() => {});
+    btn.onclick = async () => {
+      const f = file.files[0];
+      if (!f) { say(msg, 'Выберите файл', 'bad'); return; }
+      const fd = new FormData(); fd.append('file', f);
+      btn.disabled = true; say(msg, 'Загружаю…');
+      try {
+        const h = await api('api/project/bookings-history', { method: 'POST', headers: { 'X-Requested-With': 'partyhub' }, body: fd });
+        say(msg, 'Готово', 'good'); state.textContent = histState(h);
+        if (window.dash && window.dash.refresh) window.dash.refresh();
+      } catch (e) { say(msg, 'Не загрузилось: ' + e.message, 'bad'); }
+      finally { btn.disabled = false; }
+    };
+    const act = el('div', 'cx-actions'); act.append(file, btn, msg);
+    box.append(state, act);
+    return box;
   }
 
   let COLLECT = { blocks: {}, schedule: {} };
+  let PROJ = null;
   const STATUS_RU = { ok: 'собрано', error: 'ошибка', skipped: 'не настроено', running: 'идёт' };
   function lastLine(b) {
     const runs = COLLECT.blocks[b.id];
@@ -91,16 +172,30 @@
   function blockCard(b) {
     const card = el('div', 'ph-card cx-card');
     const h = el('h2', '', b.title);
-    const st = el('span', 'cx-state', b.id === 'general' ? '' : (b.connected ? 'подключено' : 'не подключено'));
-    st.dataset.on = String(b.connected);
-    h.append(st);
+    const right = el('span', 'cx-head-r');
+    if (b.fields.length && !['general', 'weather'].includes(b.id)) {
+      const st = el('span', 'cx-state', b.connected ? 'подключено' : 'не подключено');
+      st.dataset.on = String(b.connected);
+      right.append(st);
+    }
+    if (b.toggle) {
+      const off = el('button', 'cx-switch', 'Выключить');
+      off.type = 'button'; off.title = 'Блок не нужен этому проекту';
+      off.onclick = () => toggle(b.id, false);
+      right.append(off);
+    }
+    h.append(right);
     card.append(h);
     const inputs = {};
     for (const f of b.fields) {
       const lab = el('label', 'cx-field');
       lab.append(el('span', '', f.label));
       let input;
-      if (f.key === 'direct_mode') {
+      if (f.key === 'business_kind') {
+        input = el('select');
+        for (const [v, t] of Object.entries(PROJ.kinds)) { const o = el('option', '', t); o.value = v; input.append(o); }
+        input.value = f.value || 'party';
+      } else if (f.key === 'direct_mode') {
         input = el('select');
         for (const [v, t] of MODES) { const o = el('option', '', t); o.value = v; input.append(o); }
         input.value = f.value || 'dry_run';
@@ -134,7 +229,7 @@
       catch (e) { say(msg, e.message, 'bad'); }
       finally { save.disabled = false; }
     };
-    actions.append(save);
+    if (b.fields.length) actions.append(save);
     if (b.check) {
       const chk = el('button', 'dx-btn', 'Проверить');
       chk.type = 'button';
@@ -179,7 +274,10 @@
     }
     if (b.id === 'yclients') actions.append(yclientsUpload(msg));
     actions.append(msg);
-    card.append(pick, actions);
+    if (b.id === 'forms') hookBox(card);
+    if (b.fields.length || actions.children.length > 1) card.append(pick, actions);
+    if (b.goals && b.goals.length) card.append(goalsBox(b));
+    if (b.id === 'bookings') card.append(historyBox());
     if (b.id === 'yclients') card.append(el('p', 'cx-msg', 'Без токенов брони можно загружать файлом: YCLIENTS → «Записи» → период → «Выгрузить в Excel». Повторная загрузка того же периода не создаёт дублей.'));
     if (b.id === 'zayavki') card.append(el('p', 'cx-msg', 'Адрес — https://zayavki.drozdgid.ru, токен — ZAYAVKI_EXPORT_TOKEN из файла .env панели на сервере. Консоль забирает заявки, теги «Как узнали» и статусы броней вместе с остальными заявками.'));
     if (b.id === 'topvisor' && b.connected) card.append(scheduleBox());
@@ -361,60 +459,28 @@
       back.href = '../../';
       title.before(back);
     }
+    PROJ = p;
     try { COLLECT = await api('api/project/collect'); } catch (e) { /* строка «Последний сбор» не обязательна */ }
     const box = $('cx-blocks');
-    box.replaceChildren(...p.blocks.map(blockCard), hookCard(p));
-    fillTargets(p);
+    const parts = [];
+    for (const g of p.groups) {
+      const on = p.blocks.filter((b) => b.group === g.id && b.enabled);
+      if (!on.length) continue;
+      const grid = el('div', 'cx-grid');
+      grid.append(...on.map(blockCard));
+      parts.push(el('h2', 'cx-group', g.title), grid);
+    }
+    box.replaceChildren(...parts);
+    const off = p.blocks.filter((b) => !b.enabled);
+    $('cx-offbox').hidden = !off.length;
+    $('cx-off').replaceChildren(...off.map((b) => {
+      const btn = el('button', '', '+ ' + b.title);
+      btn.type = 'button'; btn.title = 'Включить';
+      btn.onclick = () => toggle(b.id, true, $('cx-off-msg'));
+      return btn;
+    }));
   }
 
-  // ---- цели проекта: своё значение в поле, общая цель — подсказкой
-  const TG = [['tg-cpl', 'target_cpl', 1], ['tg-cpb', 'target_cpb', 1], ['tg-conv', 'target_conversion', 100], ['tg-check', 'average_check', 1], ['tg-day', 'daily_bookings_target', 1]];
-  const fmtN = (v) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
-  function fillTargets(p) {
-    const own = (p.rules && p.rules.economics) || {};
-    const eff = p.economics || {};
-    for (const [id, key, mul] of TG) {
-      const inp = $(id);
-      inp.value = own[key] != null ? fmtN(own[key] * mul) : '';
-      inp.placeholder = eff[key] != null && own[key] == null ? 'общая: ' + fmtN(eff[key] * mul) : '';
-    }
-  }
-  $('tg-save').addEventListener('click', async () => {
-    const msg = $('tg-msg');
-    const body = {};
-    for (const [id, key, mul] of TG) {
-      const raw = $(id).value.replace(/\s/g, '').replace(',', '.');
-      body[key] = raw === '' ? null : Number(raw) / mul;
-      if (raw !== '' && !isFinite(body[key])) { say(msg, `«${$(id).value}» — не число`, 'bad'); return; }
-    }
-    say(msg, 'Сохраняю…');
-    try {
-      await api('api/project/targets', { method: 'POST', headers: H, body: JSON.stringify(body) });
-      say(msg, 'Цели сохранены. Дашборд пересчитан', 'good');
-      if (window.dash && window.dash.refresh) window.dash.refresh();
-      load();
-    } catch (e) { say(msg, 'Не сохранилось: ' + e.message, 'bad'); }
-  });
-  // ---- история броней из Google-таблицы «Брони»
-  const histState = (h) => h.days ? `Загружено: ${h.bookings} броней за ${h.days} дн., с ${h.from.split('-').reverse().join('.')} по ${h.to.split('-').reverse().join('.')}.` : 'Истории пока нет.';
-  async function loadHistory() {
-    if (document.documentElement.dataset.role === 'director') return;
-    try { $('hist-state').textContent = histState(await api('api/project/bookings-history')); } catch (e) { $('hist-state').textContent = ''; }
-  }
-  $('hist-save').addEventListener('click', async () => {
-    const msg = $('hist-msg');
-    const f = $('hist-file').files[0];
-    if (!f) { say(msg, 'Выберите файл', 'bad'); return; }
-    const fd = new FormData(); fd.append('file', f);
-    say(msg, 'Загружаю…');
-    try {
-      const h = await api('api/project/bookings-history', { method: 'POST', headers: { 'X-Requested-With': 'partyhub' }, body: fd });
-      say(msg, 'Готово. ' + histState(h), 'good');
-      $('hist-state').textContent = histState(h);
-      if (window.dash && window.dash.refresh) window.dash.refresh();
-    } catch (e) { say(msg, 'Не загрузилось: ' + e.message, 'bad'); }
-  });
-  loadHistory();
   load();
 })();
 </script>

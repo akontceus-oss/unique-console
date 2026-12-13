@@ -164,6 +164,7 @@ def test_metrika_and_topvisor_pickers(client, monkeypatch):
     from partyhub.collectors import metrika, topvisor
 
     client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    client.post("/p/crazy-drift/api/project/modules", auth=AUTH, headers=H, json={"block": "topvisor", "on": True})  # новый проект — без Топвизора
     assert client.get("/p/crazy-drift/api/project/metrika/counters", auth=AUTH).status_code == 409  # нет токена
     client.post("/p/crazy-drift/api/project/settings", auth=AUTH, headers=H,
                 json={"metrika_token": "m", "topvisor_user_id": "1", "topvisor_api_key": "k"})
@@ -257,6 +258,7 @@ def test_collect_now_button(client, monkeypatch):
     from partyhub.collectors import topvisor
 
     client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    client.post("/p/crazy-drift/api/project/modules", auth=AUTH, headers=H, json={"block": "topvisor", "on": True})  # новый проект — без Топвизора
     st = client.get("/p/crazy-drift/api/project/collect", auth=AUTH).json()
     assert st["blocks"]["topvisor"] == [] and st["schedule"]["daily"]
     # без ключей сбор честно говорит «не настроено»
@@ -291,6 +293,7 @@ def test_topvisor_schedule_read_and_edit(client, monkeypatch):
     from partyhub.collectors import topvisor
 
     client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    client.post("/p/crazy-drift/api/project/modules", auth=AUTH, headers=H, json={"block": "topvisor", "on": True})  # новый проект — без Топвизора
     assert client.get("/p/crazy-drift/api/project/topvisor/schedule", auth=AUTH).status_code == 409  # нет ключа
     client.post("/p/crazy-drift/api/project/settings", auth=AUTH, headers=H,
                 json={"topvisor_user_id": "1", "topvisor_api_key": "k", "topvisor_project_id": "7"})
@@ -412,3 +415,58 @@ def test_kpi_no_compare_before_december(client):
         assert k[m]["previous"] is None and k[m]["change"] is None, m
     k = {r["metric"]: r for r in client.get("/p/crazy-drift/api/datasets?days=7&end=2026-12-20", auth=AUTH).json()["dash_kpi"]}
     assert k["leads_all"]["previous"] is not None
+
+
+def test_modules_on_off(client, monkeypatch):
+    """Андрей 13.12.2026: блоки «Подключений» выключаются; выключенный не собирается и его ключи не действуют."""
+    from partyhub import jobs
+    from partyhub.config import get_settings
+    from partyhub.projects import use_project
+
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Дараванд", "slug": "daravand"})
+    v = client.get("/p/daravand/api/project", auth=AUTH).json()
+    on = {b["id"] for b in v["blocks"] if b["enabled"]}
+    assert on == {"general", "weather", "bookings", "forms", "direct", "metrika"}  # новый проект — базовый набор
+    assert next(b for b in v["blocks"] if b["id"] == "direct")["goals"] == ["target_cpl", "target_cpb"]
+    assert "average_check" in next(b for b in v["blocks"] if b["id"] == "bookings")["goals"]
+    assert v["goal_fields"]["average_check"]["label"].startswith("Средний чек праздника")
+    # тип бизнеса — гостиница: «средний чек брони»
+    assert client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"business_kind": "hotel"}).status_code == 200
+    assert client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"business_kind": "x"}).status_code == 422
+    assert client.get("/p/daravand/api/project", auth=AUTH).json()["goal_fields"]["average_check"]["label"].startswith("Средний чек брони")
+    # ключ Callibri есть, но блок выключен — в настройках проекта его нет, сбор пропускается
+    client.post("/p/daravand/api/project/modules", auth=AUTH, headers=H, json={"block": "callibri", "on": True})
+    client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H, json={"callibri_token": "t", "callibri_email": "a@b"})
+    with use_project("daravand"):
+        assert get_settings().callibri_token == "t"
+    r = client.post("/p/daravand/api/project/modules", auth=AUTH, headers=H, json={"block": "callibri", "on": False})
+    assert r.json()["modules_off"] and "callibri" in r.json()["modules_off"]
+    with use_project("daravand"):
+        assert get_settings().callibri_token == "" and not get_settings().module_on("callibri")
+        assert jobs.collect(only=["callibri"]) == []
+        assert jobs.live_sync("direct")["status"] == "off"
+    assert client.post("/p/daravand/api/project/collect/callibri", auth=AUTH, headers=H).status_code == 409
+    assert client.post("/p/daravand/api/project/modules", auth=AUTH, headers=H, json={"block": "general", "on": False}).status_code == 422
+    # включили обратно — ключ на месте
+    client.post("/p/daravand/api/project/modules", auth=AUTH, headers=H, json={"block": "callibri", "on": True})
+    with use_project("daravand"):
+        assert get_settings().callibri_token == "t"
+    # формы сайта выключены — заявки по адресу проекта не принимаются
+    tok = client.get("/p/daravand/api/project", auth=AUTH).json()["webhook_token"]
+    client.post("/p/daravand/api/project/modules", auth=AUTH, headers=H, json={"block": "forms", "on": False})
+    assert client.post(f"/p/daravand/api/webhooks/form?token={tok}", json={"phone": "+37491000000"}).status_code == 404
+    meta = client.get("/p/daravand/api/datasets", auth=AUTH).json()["meta"][0]
+    assert meta["kind"] == "hotel" and "forms" in meta["off"]
+
+
+def test_old_project_keeps_all_modules():
+    """Проект без поля modules_off (созданный до 13.12.2026) — всё включено."""
+    import json
+
+    from partyhub import projects as P
+
+    P.create_project("Старый", "old")
+    with P.platform_session() as s:
+        p = s.scalar(P.select(P.Project).where(P.Project.slug == "old"))
+        d = json.loads(p.settings_json); d.pop("modules_off"); p.settings_json = json.dumps(d)
+    assert all(b["enabled"] for b in P.public_view(P.get_project("old"))["blocks"])
