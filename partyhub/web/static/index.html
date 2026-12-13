@@ -380,11 +380,11 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-kpis .ph-card { border-radius: 22px; padding: 18px 20px; }
 .ph-mini > div { border: 0; background: var(--color-bg-subtle); border-radius: 18px; }
 .ph-trend { border-radius: 999px; }
-/* пометки «выросло / упало» (Андрей 13.12.2026): индиго и терракота вместо зелёного и красного */
-.ph-trend[data-tone="good"] { background: #ecebff; color: #3f35a8; }
-.ph-trend[data-tone="bad"] { background: #ffe7da; color: #a4461c; }
+/* пометки «выросло / упало» (Андрей 13.12.2026): салатовый и малиновый */
+.ph-trend[data-tone="good"] { background: #e5f6d3; color: #3c7a12; }
+.ph-trend[data-tone="bad"] { background: #fde1ec; color: #b3245c; }
 .ph-trend[data-tone="neutral"] { background: #f1f0ec; color: #6a6a72; }
-#dashboard .ph-delta[data-tone="good"] { color: #3f35a8; } #dashboard .ph-delta[data-tone="bad"] { color: #a4461c; }
+#dashboard .ph-delta[data-tone="good"] { color: #3c7a12; } #dashboard .ph-delta[data-tone="bad"] { color: #b3245c; }
 .ph-tablebox { border-top: 0; border-radius: 16px; }
 .ph-table th { background: var(--color-panel); border-bottom: 1px solid var(--color-border-line); }
 .ph-table td { border-bottom: 1px solid #f2f1ec; }
@@ -416,7 +416,7 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-gauge > b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.01em; }
 .ph-gauge-bar { position: relative; height: 8px; border-radius: 4px; background: #edf0f2; }
 .ph-gauge-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
-.ph-gauge-bar s { position: absolute; left: 50%; top: -4px; width: 2px; height: 16px; background: #111114; opacity: .28; }
+.ph-gauge-bar s { position: absolute; top: -4px; width: 2px; height: 16px; background: #111114; opacity: .45; border-radius: 1px; }
 .ph-gauge-bar.ph-off { background: none; box-shadow: inset 0 0 0 1.5px #d6d3ca; }
 .ph-gauge strong { font-size: 12px; font-weight: 600; line-height: 1.25; }
 .ph-gauge small { font-size: 11px; color: #6a6a72; line-height: 1.3; }
@@ -449,6 +449,25 @@ body { -webkit-font-smoothing: antialiased; }
 #dash-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 .ph-kpi-goal { font-size: 13px; color: #6a6a72; margin-top: 4px; }
 .ph-donut-legend { display: grid; gap: 8px; }
+/* ---- Активности (Андрей 13.12.2026): жёлтые пометки ---- */
+.ph-act-mark-l { stroke: #9aa0a6; stroke-width: 1.6; stroke-dasharray: 0.1 4; stroke-linecap: round; }
+.ph-act-mark-d { fill: #f5c518; }
+.ph-act-mark-t { font-size: 10px; font-weight: 400; fill: #8a8f98; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.ph-chip-act { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: #fff4c2; color: #6b5200; white-space: nowrap; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
+.ph-chip-act::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: #f5c518; }
+.ph-news li.is-act { background: #fffbe6; margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-radius: 10px; border-bottom-color: transparent; }
+.ph-news li .ph-news-tags { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: none; }
+.ph-src > div.ph-src-acts { background: #fffbe6; box-shadow: inset 0 0 0 1.5px #f5c518; }
+.ph-src-acts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; line-height: 1.35; }
+.ph-src-acts li b { font-weight: 600; }
+.ph-src-acts li span { color: #6a6a72; }
+.ph-acts-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 10px; align-items: end; margin: 8px 0 16px; }
+.ph-acts-form label { display: grid; gap: 4px; font-size: 12px; color: #6a6a72; }
+.ph-acts-form input, .ph-acts-form select { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid #dcdad2; border-radius: 10px; background: #fff; color: var(--color-fg); min-width: 0; }
+.ph-acts-form button, .ph-acts-del, .ph-acts-edit { font: inherit; font-size: 13px; font-weight: 600; padding: 9px 16px; border-radius: 999px; border: 0; cursor: pointer; }
+.ph-acts-form button { background: #111114; color: #fff; }
+.ph-acts-del, .ph-acts-edit { padding: 4px 10px; background: #f1f0ec; color: #3d3d44; }
+.ph-acts-msg { font-size: 13px; min-height: 1.2em; }
 .ph-donut-legend div { display: grid; grid-template-columns: 12px 1fr 3.5rem 3.5rem; gap: 8px; align-items: center; font-size: 13px; }
 .ph-donut-legend i { width: 10px; height: 10px; border-radius: 3px; }
 /* заявки и брони — в одну линию по центру своих колонок; брони зелёные и жирнее заявок (Андрей, 07.12.2026) */
@@ -586,10 +605,10 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-bday-stat { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; }
 .ph-bday-stat .ph-kpi-value { grid-row: 1; font-size: 40px; line-height: 1; }
 .ph-bday-cap { grid-row: 2; grid-column: 1 / span 2; font-size: 13px; color: var(--color-fg-muted); margin-top: 4px; }
-.ph-bday-rate { grid-row: 1; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.ph-bday-rate { grid-row: 1; justify-self: start; font-size: 13px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
 .ph-bday-rate b { font-size: 16px; font-weight: 600; }
-.ph-bday-rate.is-good { background: #ecebff; color: #3f35a8; }
-.ph-bday-rate.is-bad { background: #ffe7da; color: #a4461c; }
+.ph-bday-rate.is-good { background: #e5f6d3; color: #3c7a12; }
+.ph-bday-rate.is-bad { background: #fde1ec; color: #b3245c; }
 .ph-bday-titles { flex: 1; min-width: 220px; }
 .ph-bday-titles h2 { margin: 0; }
 .ph-bday-titles .ph-sub { margin: 4px 0 0; }
@@ -655,6 +674,7 @@ body { -webkit-font-smoothing: antialiased; }
   <nav class="ph-tabs" role="tablist" aria-label="Разделы">
     <button class="ph-tab" role="tab" data-tab="dashboard" aria-selected="true">Дашборд</button>
     <button class="ph-tab" role="tab" data-tab="calendar" aria-selected="false">Календарь</button>
+    <button class="ph-tab" role="tab" data-tab="activities" aria-selected="false">Активности</button>
     <button class="ph-tab" role="tab" data-tab="summary" aria-selected="false">Сводка</button>
     <button class="ph-tab" role="tab" data-tab="placements" data-mod="direct" aria-selected="false">Площадки РСЯ</button>
     <button class="ph-tab" role="tab" data-tab="campaigns" data-mod="direct" aria-selected="false">Кампании</button>
@@ -681,7 +701,6 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
       <div class="ph-gauges" id="biz-gauges"></div>
       <div class="ph-biz-foot">
-        <div class="ph-gauge-legend"><span><i style="background:#1aa37a"></i>хорошо</span><span><i style="background:#f0a23a"></i>средне</span><span><i style="background:#e2574c"></i>плохо</span><span class="ph-gauge-norm"><s></s>норма</span></div>
         <span class="ph-gauge-scale">Солнце — 75+ · переменная облачность — 55–74 · облачно — 35–54 · дождь — ниже 35</span>
       </div>
       <div class="ph-biz-weeks" id="biz-weeks"></div>
@@ -838,6 +857,31 @@ body { -webkit-font-smoothing: antialiased; }
       <p class="ph-note" id="wx-note"></p>
     </div>
 
+  </section>
+
+  <!-- ============================ Календарь активностей (Андрей 13.12.2026) ============================ -->
+  <section class="ph-page" id="activities" role="tabpanel" aria-label="Календарь активностей" hidden>
+    <div class="ph-card ph-block">
+      <h2>Календарь активностей</h2>
+      <p class="ph-sub">Разовая реклама не из Директа: блогеры, статьи, телеграм-каналы, розыгрыши. На графиках заходов они отмечаются жёлтой точкой с подписью, в «Главном за период» — жёлтым с выводом: что дали. Эффект — среднее в день за дни активности (не меньше трёх) против 14 дней до неё.</p>
+      <form class="ph-acts-form" id="acts-form">
+        <input type="hidden" name="id">
+        <label>С<input type="date" name="date_from" required></label>
+        <label>По (необязательно)<input type="date" name="date_to"></label>
+        <label>Что это<select name="kind"><option value="blogger">Блогер</option><option value="article">Статья</option><option value="telegram">Телеграм-канал</option><option value="giveaway">Розыгрыш</option><option value="site">Сайт / каталог</option><option value="offline">Офлайн</option><option value="other">Другое</option></select></label>
+        <label>Название<input name="title" maxlength="200" placeholder="Блогер @masha, розыгрыш к Новому году" required></label>
+        <label>Ссылка<input name="link" maxlength="500" placeholder="https://"></label>
+        <label>Заметка<input name="note" maxlength="500" placeholder="охват, цена, условия"></label>
+        <button type="submit" id="acts-save">Добавить</button>
+      </form>
+      <p class="ph-acts-msg" id="acts-msg" role="status"></p>
+      <div class="ph-tablebox">
+        <table class="ph-table" id="t-acts">
+          <thead><tr><th>Даты</th><th>Что</th><th>Название</th><th>Что дало</th><th class="num">Заявки</th><th class="num">Брони</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
   <!-- ============================ Календарь (Андрей 13.12.2026) ============================ -->
@@ -2534,10 +2578,39 @@ dash.calc('journal_counts', {
       .on('pointerleave', () => { bars.attr('fill-opacity', 1); tip.hidden = true; });
   }
 
+  // ---- Активности (Андрей 13.12.2026): блогеры, статьи, розыгрыши — точечная вертикаль, жёлтая точка и подпись
+  const ACTS = () => rowsOf('activities');
+  const actShort = (a) => { const d1 = dateRu(a.date_from), d2 = dateRu(a.date_to); return d1 === d2 ? d1 : `${d1} – ${d2}`; };
+  function actsBetween(fromIso, toIso) { return ACTS().filter((a) => a.date_from <= toIso && a.date_to >= fromIso); }
+  // Андрей 13.12.2026: вертикаль из точек, жёлтая точка внизу (на нуле), подпись — вдоль вертикали, серым и тонко;
+  // у всех подписей конец на одной высоте — сверху графика, чтобы они ровнялись
+  function drawActMarks(svg, xOf, fromIso, toIso, top, bottom, left, right) {
+    const list = ACTS().filter((a) => a.date_from >= fromIso && a.date_from <= toIso);
+    for (const a of list) {
+      const xx = xOf(a.date_from);
+      if (!isNum(xx)) continue;
+      const g = svg.append('g').attr('class', 'ph-act-mark');
+      g.append('line').attr('class', 'ph-act-mark-l').attr('x1', xx).attr('x2', xx).attr('y1', top).attr('y2', bottom);
+      g.append('circle').attr('class', 'ph-act-mark-d').attr('cx', xx).attr('cy', bottom).attr('r', 4);
+      const tx = xx + 4 + 3;  // правее вертикали
+      // подпись умещается между верхом графика и жёлтой точкой; длинная — с многоточием
+      const room = bottom - top - 10;
+      let text = `${a.title} · ${actShort(a)}`;
+      if (measure(svg, text, 'ph-act-mark-t') > room) {
+        let t = a.title;
+        while (t.length > 3 && measure(svg, t + '…', 'ph-act-mark-t') > room) t = t.slice(0, -1);
+        text = t + '…';
+      }
+      g.append('text').attr('class', 'ph-act-mark-t').attr('transform', `translate(${tx},${top}) rotate(-90)`).attr('text-anchor', 'end')
+        .attr('dy', '0.32em').text(text);
+      g.append('title').text(`${a.kind_name}: ${a.title} (${actShort(a)})${a.verdict ? ' — ' + a.verdict : ''}`);
+    }
+  }
   function drawLines(box, data, series, opt) {
     box.replaceChildren();
     if (!data.length) { box.append(el('p', 'ph-empty', 'Нет данных за период')); return; }
-    const W = Math.max(280, box.clientWidth), H = opt.height || 210, mt = 12, mb = 26;
+    const nActs = opt.marks && data.length ? ACTS().filter((a) => a.date_from >= String(data[0].date).slice(0, 10) && a.date_from <= String(data[data.length - 1].date).slice(0, 10)).length : 0;
+    const W = Math.max(280, box.clientWidth), H = (opt.height || 210) + (nActs ? 10 : 0), mt = 12 + (nActs ? 10 : 0), mb = 26;
     const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', opt.label);
     const dates = data.map((d) => new Date(String(d.date).slice(0, 10) + 'T00:00:00Z'));
     const vals = series.flatMap((s) => data.map((d) => num(d[s.key])).filter(isNum));
@@ -2579,6 +2652,10 @@ dash.calc('journal_counts', {
     } else {
       const n = Math.max(2, Math.floor((W - ml - mr) / 80));
       xLabels(svg, x.ticks(n).map((t) => ({ x: x(t), text: dateRu(t.toISOString()) })), W, H, ml, mr);
+    }
+    if (opt.marks && data.length) {
+      const iso = (t) => new Date(t + 'T00:00:00Z');
+      drawActMarks(svg, (d) => x(iso(d)), String(data[0].date).slice(0, 10), String(data[data.length - 1].date).slice(0, 10), mt, H - mb, ml, W - mr);
     }
     // плавная линия; под первой — мягкая заливка цветом линии (кроме перевёрнутой шкалы позиций)
     const base = opt.invert ? null : y(Math.max(0, y.domain()[0]));
@@ -3481,7 +3558,8 @@ dash.calc('journal_counts', {
   function drawCompare(box, rows, key, color) {
     box.replaceChildren();
     if (!rows.length) { box.append(el('p', 'ph-empty', 'Нет данных за период')); return; }
-    const W = Math.max(260, box.clientWidth), H = 130, mt = 8, mb = 22;
+    const nActs = ACTS().filter((a) => a.date_from >= String(rows[0].date).slice(0, 10) && a.date_from <= String(rows[rows.length - 1].date).slice(0, 10)).length;
+    const W = Math.max(260, box.clientWidth), H = 130 + (nActs ? 30 : 0), mt = 8 + (nActs ? 10 : 0), mb = 22;
     const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
       .attr('aria-label', 'Заходы по дням: этот период и прошлый');
     const vals = rows.flatMap((r) => [num(r[key]), num(r['prev_' + key])]).filter(isNum);
@@ -3495,6 +3573,8 @@ dash.calc('journal_counts', {
     }
     xLabels(svg, [{ x: x(0), text: dateRu(rows[0].date) }, { x: x(rows.length - 1), text: dateRu(rows[rows.length - 1].date) }], W, H, ml, mr);
     const line = (k) => d3.line().defined((r) => isNum(num(r[k]))).curve(d3.curveMonotoneX).x((r, i) => x(i)).y((r) => y(num(r[k])));
+    const idx = {}; rows.forEach((r, i) => { idx[String(r.date).slice(0, 10)] = i; });
+    drawActMarks(svg, (d) => (d in idx ? x(idx[d]) : NaN), String(rows[0].date).slice(0, 10), String(rows[rows.length - 1].date).slice(0, 10), mt, H - mb, ml, W - mr);
     const gid = 'g' + Math.random().toString(36).slice(2, 9);
     const gr = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
     gr.append('stop').attr('offset', 0).attr('stop-color', color).attr('stop-opacity', 0.22);
@@ -3556,7 +3636,7 @@ dash.calc('journal_counts', {
       card.append(was);
       const ch = el('div', 'ph-chart');
       card.append(ch);
-      drawLines(ch, alt.daily, [{ key: 'maps', name: 'Переходы на сайт', color }], { fmt: int, tick: (t) => nf.format(t), label: 'Переходы на сайт с карточки по дням', height: 170, legend: 'below' });
+      drawLines(ch, alt.daily, [{ key: 'maps', name: 'Переходы на сайт', color }], { fmt: int, tick: (t) => nf.format(t), label: 'Переходы на сайт с карточки по дням', height: 170, legend: 'below', marks: true });
       return;
     }
     if (!k) was.textContent = key === 'maps' ? 'Переходы с карточки на Картах на сайт появятся после сбора Метрики.' : 'Заходы из поиска появятся после сбора Метрики.';
@@ -3567,7 +3647,7 @@ dash.calc('journal_counts', {
       const ch = el('div', 'ph-chart');
       card.append(ch);
       drawLines(ch, daily, sg.map((r) => ({ key: `${key}__${r.site}`, name: r.site_name, color: SITE_COLOR[r.site] })),
-        { fmt: int, tick: (t) => nf.format(t), label: `Заходы из ${name.replace('Поиск', 'Поиска')} по сайтам`, height: 170,
+        { fmt: int, tick: (t) => nf.format(t), label: `Заходы из ${name.replace('Поиск', 'Поиска')} по сайтам`, height: 170, marks: true,
           legend: sg.map((r) => ({ color: SITE_COLOR[r.site], value: int(r.visits), name: r.site_name })) });
     } else if (k) {
       const ch = el('div', 'ph-chart');
@@ -3611,11 +3691,11 @@ dash.calc('journal_counts', {
     const box = el('div', 'ph-chart');
     card.append(box);
     if (ACT.length) {
-      drawLines(box, daily, ACT.map(([k, n, c]) => ({ key: k, name: n, color: c })), { fmt: int, tick: (t) => nf.format(t),
+      drawLines(box, daily, ACT.map(([k, n, c]) => ({ key: k, name: n, color: c })), { fmt: int, tick: (t) => nf.format(t), marks: true,
         label: 'Действия в карточке по дням', height: 170, legend: ACT.map(([k, n, c]) => ({ color: c, value: int(s[k]), name: n })) });
     } else {
       drawLines(box, daily, [{ key: main, name: main === 'views' ? 'Просмотры' : 'Переходы в профиль', color: dash.colors[5] }],
-        { fmt: int, tick: (t) => nf.format(t), label: title + ' по дням', height: 170, legend: 'below' });
+        { fmt: int, tick: (t) => nf.format(t), label: title + ' по дням', height: 170, legend: 'below', marks: true });
     }
     // откуда смотрели карточку — мелко, с пояснением
     const svc = rowsOf('ybiz_services');
@@ -3669,14 +3749,31 @@ dash.calc('journal_counts', {
   // «Заходы из Яндекс Поиска выросли на 18%: 1 860 против 1 575»
   const VERBS = { pl: ['выросли', 'упали', 'почти не изменились'], f: ['выросла', 'снизилась', 'почти не изменилась'] };
   // Андрей 13.12.2026: без цветных кружков слева — текст, справа маленькая пометка изменения
-  function newsItem(list, t, parts, tag) {
+  function newsItem(list, t, parts, tag, acts) {
     const li = el('li');
     const txt = el('span');
     for (const p of parts) txt.append(typeof p === 'string' ? document.createTextNode(p) : p);
     const pl = el('span', 'ph-trend', t ? (tag || `${t.arrow} ${t.short}`) : (tag || 'не с чем сравнить'));
     pl.dataset.tone = t ? t.tone : 'neutral';
-    li.append(txt, pl);
+    const tags = el('span', 'ph-news-tags');
+    // жёлтым — активность в этом периоде, которая сдвинула эту метрику (блогер, розыгрыш…)
+    for (const a of acts || []) { const c = el('span', 'ph-chip-act', a.title); c.title = `${a.kind_name}, ${actShort(a)}: ${a.verdict}`; tags.append(c); }
+    tags.append(pl);
+    li.append(txt, tags);
     list.append(li);
+  }
+  // активности периода — жёлтые строки с выводом, что они дали
+  function newsActs(list, fromIso, toIso) {
+    for (const a of actsBetween(fromIso, toIso)) {
+      const li = el('li', 'is-act');
+      const txt = el('span');
+      txt.append(el('b', '', a.title), document.createTextNode(` (${a.kind_name.toLowerCase()}, ${actShort(a)}): ${a.verdict}`
+        + (isNum(num(a.leads)) && a.status !== 'ahead' ? ` · заявок за эти дни ${int(a.leads)}` + (isNum(num(a.leads_usual)) ? ` (обычно ~${int(a.leads_usual)})` : '') + `, броней ${int(a.bookings)}` : '')));
+      const tags = el('span', 'ph-news-tags');
+      tags.append(el('span', 'ph-chip-act', a.kind_name));
+      li.append(txt, tags);
+      list.append(li);
+    }
   }
   function dashNews(K, regs, pd) {
     const list = document.getElementById('dash-news');
@@ -3690,8 +3787,12 @@ dash.calc('journal_counts', {
       const a = new Date(pf + 'T12:00:00'), b = new Date(pt + 'T12:00:00');
       const pb = new Date(a); pb.setDate(pb.getDate() - 1);
       const pa = new Date(pb); pa.setDate(pa.getDate() - (pd - 1));
-      document.getElementById('news-sub').textContent = `${span(a, b)} против ${span(pa, pb)}. Фиолетовое — хорошо, оранжевое — стоит присмотреться`;
+      document.getElementById('news-sub').textContent = `${span(a, b)} против ${span(pa, pb)}. Зелёное — хорошо, малиновое — стоит присмотреться`;
     } else document.getElementById('news-sub').textContent = 'Сравниваем с таким же периодом до этого';
+    const pFrom = pf || '0000-00-00', pTo = pt || '9999-12-31';
+    newsActs(list, pFrom, pTo);
+    const ACT_KEY = { visits_search_yandex: 'search_yandex', visits_search_google: 'search_google', leads_all: 'leads', visits_maps: 'maps' };
+    const actsFor = (m) => actsBetween(pFrom, pTo).filter((a) => ACT_KEY[m] && (a.effect_keys || []).includes(ACT_KEY[m]));
     const items = [
       ['visits_search_yandex', 'Заходы из Яндекс Поиска', 'pl'],
       ['visits_search_google', 'Заходы из Google Поиска', 'pl'],
@@ -3705,9 +3806,9 @@ dash.calc('journal_counts', {
       const k = K[m];
       if (!k || !isNum(num(k.value))) continue;
       const t = trend(k.change, k.good);
-      if (!t) { newsItem(list, null, [el('b', '', label), ` — ${dashFmt(m, k.value)}`]); continue; }
+      if (!t) { newsItem(list, null, [el('b', '', label), ` — ${dashFmt(m, k.value)}`], null, actsFor(m)); continue; }
       const verb = t.flat ? VERBS[g][2] : VERBS[g][t.up ? 0 : 1];
-      newsItem(list, t, [el('b', '', label), ` ${verb}: `, el('b', '', dashFmt(m, k.value)), ` против ${dashFmt(m, k.previous)}`]);
+      newsItem(list, t, [el('b', '', label), ` ${verb}: `, el('b', '', dashFmt(m, k.value)), ` против ${dashFmt(m, k.previous)}`], null, actsFor(m));
     }
     if (!K.visits_total) newsItem(list, null, ['Заходы на сайт по источникам появятся после ближайшего сбора Метрики.']);
     for (const r of regs) {
@@ -3874,7 +3975,7 @@ dash.calc('journal_counts', {
     if (rows.length > 1) box.append(tile('Все сайты', total, prevTotal, isNum(prevTotal) && prevTotal ? (total - prevTotal) / prevTotal : null));
     rows.forEach((r, i) => box.append(tile(r.site, r.visits, r.previous, r.change, series[i].color)));
     const daily = rowsOf('traffic_daily');
-    drawLines(ch, daily, series, { fmt: int, tick: (t) => nf.format(t), label: 'Заходы на сайты по дням' });
+    drawLines(ch, daily, series, { fmt: int, tick: (t) => nf.format(t), label: 'Заходы на сайты по дням', marks: true });
   }
 
   // ----------------------------------------------------- погода и заявки ---
@@ -3966,13 +4067,14 @@ dash.calc('journal_counts', {
   const lc = (t) => t.replace('Директ', '\u0000').toLowerCase().replace('\u0000', 'Директ');  // «цена брони Директ»
   // Андрей 13.12.2026: хорошо — зелёный, средне — оранжевый, плохо — красный; границы — как у самой погоды
   const gaugeColor = (sc) => (sc >= 55 ? '#1aa37a' : sc >= 35 ? '#f0a23a' : '#e2574c');
+  const gaugeText = (g) => g.text || (isNum(num(g.value)) ? (GAUGE_FMT[g.key] || int)(g.value) : '—');
   function dashBiz() {
     const box = document.getElementById('dash-biz');
     const sm = rowsOf('biz_summary')[0];
     box.hidden = !sm;
     if (!sm) return;
     const gs = rowsOf('biz_gauges');
-    document.getElementById('biz-sub').textContent = `Сейчас и прогноз на 30 дней: ${dateRu(sm.from)} — ${dateRu(sm.to)}. Полоска — от «плохо» слева до «отлично» справа, риска — норма`;
+    document.getElementById('biz-sub').textContent = `Сейчас и прогноз на 30 дней: ${dateRu(sm.from)} — ${dateRu(sm.to)}. Риска на полоске — норма или цель`;
     const sc = document.getElementById('biz-score'); sc.replaceChildren();
     if (isNum(num(sm.score))) sc.append(el('b', '', String(sm.score)), el('span', '', 'из 100')); else sc.append(el('span', '', 'мало данных'));
     document.getElementById('biz-name').textContent = sm.name;
@@ -3981,10 +4083,10 @@ dash.calc('journal_counts', {
     ic.firstChild.setAttribute('role', 'img'); ic.firstChild.setAttribute('aria-label', sm.name); ic.firstChild.removeAttribute('aria-hidden');
     const on = gs.filter((g) => isNum(num(g.score)));
     const good = [...on].sort((a, b) => b.score - a.score).filter((g) => g.score >= 55);
-    const bad = [...on].sort((a, b) => a.score - b.score).filter((g) => g.score < 45);
+    const bad = [...on].sort((a, b) => a.score - b.score).filter((g) => g.score < 55);
     const parts = [];
     if (good.length) parts.push('Хорошо: ' + good.map((g) => lc(g.label)).join(', ') + '.');
-    if (bad.length) parts.push('Стоит присмотреться: ' + bad.map((g) => `${lc(g.label)} (${(GAUGE_FMT[g.key] || int)(g.value)}, ${g.note})`).join('; ') + '.');
+    if (bad.length) parts.push('Стоит присмотреться: ' + bad.map((g) => `${lc(g.label)} (${gaugeText(g)}, ${g.note})`).join('; ') + '.');
     const weeks = rowsOf('biz_weeks');
     const weak = weeks.filter((w) => w.days >= 7).sort((a, b) => a.bookings - b.bookings)[0];
     if (weak) parts.push(`Меньше всего броней — ${dateRu(weak.from)}–${dateRu(weak.to)}: ${weak.bookings}.`);
@@ -4003,13 +4105,22 @@ dash.calc('journal_counts', {
     for (const g of gs) {
       const c = el('div', 'ph-gauge');
       const has = isNum(num(g.score));
-      c.append(el('b', '', isNum(num(g.value)) ? (GAUGE_FMT[g.key] || int)(g.value) : '—'));
+      c.append(el('b', '', gaugeText(g)));
       const bar = el('div', 'ph-gauge-bar' + (has ? '' : ' ph-off'));
       bar.setAttribute('role', 'img');
-      bar.setAttribute('aria-label', has ? `${g.label}: ${g.score} из 100` : `${g.label}: нет данных`);
+      bar.setAttribute('aria-label', has ? `${g.label}: ${gaugeText(g)}, ${g.note}` : `${g.label}: нет данных`);
       if (has) {
-        const f = el('i'); f.style.width = Math.max(4, g.score) + '%'; f.style.background = gaugeColor(g.score);
-        bar.append(f, el('s'));
+        // Андрей 13.12.2026: полоска — значение на своей шкале (0 … осмысленный максимум), риска — где норма
+        const sc = num(g.scale), v = num(g.value);
+        const pctOf = (x) => Math.max(0, Math.min(100, (x / sc) * 100));
+        const f = el('i'); f.style.width = (isNum(sc) && sc > 0 && isNum(v) ? Math.max(3, pctOf(v)) : Math.max(3, g.score)) + '%';
+        f.style.background = gaugeColor(g.score);
+        bar.append(f);
+        if (isNum(num(g.mark)) && isNum(sc) && sc > 0) {
+          const m = el('s'); m.style.left = `calc(${pctOf(num(g.mark))}% - 1px)`;
+          m.title = `${g.mark_label || 'норма'}: ${(GAUGE_FMT[g.key] || int)(g.mark)}`;
+          bar.append(m);
+        }
       }
       c.append(bar, el('strong', '', g.label), el('small', '', has ? g.note : 'нет данных'));
       gb.append(c);
@@ -4389,6 +4500,7 @@ dash.calc('journal_counts', {
           passed: isCur ? pas[yy + '-' + m] : null }]
         .filter((b) => b.main || b.v > 0);
       const groupW = bars.reduce((a, b) => a + b.w + 3, -3);
+      const fc = (isCur || future) ? fcBy[yy + '-' + m] : null;
       let x = x0 + (gW - groupW) / 2, mainX = null, mainV = 0;
       for (const b of bars) {
         if (b.main) { mainX = x; mainV = b.v || 0; }
@@ -4403,16 +4515,18 @@ dash.calc('journal_counts', {
             .append('title').text(`${b.label}: прошло ${b.passed}`);
         } else if (h > 0) svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', b.w).attr('height', h).attr('rx', Math.min(6, b.w / 2)).attr('fill', b.color)
           .append('title').text(`${b.label}: ${v} ${plural(v, UNITS())}`);
-        if (v > 0) svg.append('text').attr('x', x + b.w / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', b.main ? 'ph-bday-val' : 'ph-bmonth-past').text(v);
+        // число столбца не должно лежать на пунктире прогноза: если пунктир чуть выше — число над пунктиром
+        const lift = b.main && isNum(fc) && fc >= v && y(v) - y(fc) < 15 ? y(fc) - 4 : y(v) - 4;
+        if (v > 0) svg.append('text').attr('x', x + b.w / 2).attr('y', lift).attr('text-anchor', 'middle').attr('class', b.main ? 'ph-bday-val' : 'ph-bmonth-past').text(v);
         x += b.w + 3;
       }
-      const fc = (isCur || future) ? fcBy[yy + '-' + m] : null;
       if (isNum(fc) && fc > 0 && mainX != null) {
         // Андрей 13.12.2026: пунктир прогноза — по зелёному столбцу; на столбце — белый, над ним — тёмный с числом
         const inside = fc <= mainV;
-        svg.append('line').attr('x1', mainX - 3).attr('x2', mainX + mainW + 3).attr('y1', y(fc)).attr('y2', y(fc))
+        // только по ширине своего столбца; число — над пунктиром, если не налезает на число столбца
+        svg.append('line').attr('x1', mainX).attr('x2', mainX + mainW).attr('y1', y(fc)).attr('y2', y(fc))
           .attr('class', 'ph-bmonth-fc' + (inside ? ' is-in' : '')).append('title').text(`${MS[m - 1]} ${yy}: прогноз ~${int(fc)}`);
-        svg.append('text').attr('x', mainX + mainW + 5).attr('y', y(fc) + 4).attr('class', 'ph-bmonth-fct').text('~' + int(fc));
+        if (!inside && y(mainV) - y(fc) >= 15) svg.append('text').attr('x', mainX + mainW / 2).attr('y', y(fc) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bmonth-fct').text('~' + int(fc));
       }
       svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 20).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (isCur ? ' is-today' : '')).text(MS[m - 1]);
       svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 6).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd').text(yy);
@@ -4474,6 +4588,49 @@ dash.calc('journal_counts', {
       svg.append('text').attr('x', cx).attr('y', H - 24).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (r.current ? ' is-today' : '')).text(MF[r.month - 1].toLowerCase());
       if (i === 0 || r.month === 1) svg.append('text').attr('x', cx).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd').text(r.year);
     });
+  }
+
+  // ---- Календарь активностей: добавить, поправить, удалить
+  function drawActivities() {
+    const tb = document.querySelector('#t-acts tbody');
+    tb.replaceChildren();
+    const form = document.getElementById('acts-form');
+    for (const a of ACTS()) {
+      const tr = el('tr');
+      const link = el('td');
+      if (a.link && /^https?:\/\//.test(a.link)) { const l = el('a', '', a.title); l.href = a.link; l.target = '_blank'; l.rel = 'noopener'; link.append(l); } else link.textContent = a.title;
+      if (a.note) link.append(el('div', 'ph-muted', a.note));
+      const acts = el('td');
+      const ed = el('button', 'ph-acts-edit', 'Изменить'); ed.type = 'button';
+      ed.onclick = () => { for (const k of ['id', 'date_from', 'date_to', 'kind', 'title', 'link', 'note']) form.elements[k].value = a[k] || ''; document.getElementById('acts-save').textContent = 'Сохранить'; form.scrollIntoView({ behavior: 'smooth' }); };
+      const del = el('button', 'ph-acts-del', 'Удалить'); del.type = 'button';
+      del.onclick = async () => {
+        if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Точно удалить?'; return; }
+        const r = await fetch(`api/project/activities/${a.id}/delete`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'partyhub' } });
+        document.getElementById('acts-msg').textContent = r.ok ? 'Удалено' : 'Не удалось удалить';
+        if (r.ok) dash.setParams({});
+      };
+      acts.append(ed, document.createTextNode(' '), del);
+      tr.append(el('td', '', actShort(a)), el('td', '', a.kind_name), link, el('td', '', a.verdict || '—'),
+        el('td', 'num', a.status === 'ahead' ? '—' : int(a.leads)), el('td', 'num', a.status === 'ahead' ? '—' : int(a.bookings)), acts);
+      tb.append(tr);
+    }
+    if (!tb.children.length) { const tr = el('tr'); const td = el('td', 'ph-muted', 'Пока пусто — добавьте первую активность'); td.colSpan = 7; tr.append(td); tb.append(tr); }
+    if (!form.dataset.bound) {
+      form.dataset.bound = '1';
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const body = Object.fromEntries(new FormData(form).entries());
+        const msg = document.getElementById('acts-msg');
+        const r = await fetch('api/project/activities', { method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'partyhub' }, body: JSON.stringify(body) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { msg.textContent = j.detail || 'Не удалось сохранить'; return; }
+        msg.textContent = 'Сохранено';
+        form.reset(); form.elements.id.value = ''; document.getElementById('acts-save').textContent = 'Добавить';
+        dash.setParams({});
+      });
+    }
   }
 
   // ---- Календарь сезона (Андрей 13.12.2026): прогноз праздников по неделям с учётом каникул и прошлых лет
@@ -4575,6 +4732,27 @@ dash.calc('journal_counts', {
     const ORDER = ['site_hbmsk', 'site_vnukovo', 'direct', 'instagram', 'gis', 'ozon', 'search_yandex', 'search_google', 'maps', 'kp', 'timeout', 'vk'];
     const rank = (k) => { const i = ORDER.indexOf(k); return i < 0 ? 9 : i; };
     [...box.children].sort((a, b) => rank(a.dataset.key) - rank(b.dataset.key)).forEach((n) => box.append(n));
+    // Андрей 13.12.2026: первая плитка — активности периода (блогеры, розыгрыши…): что дала каждая, коротко в строку
+    if (!today) {
+      const pl = (rowsOf('kpi').find((r) => r.metric === 'period_days') || {}).label || '';
+      const [pf, pt] = pl.split(' — ');
+      const acts = actsBetween(pf || '0000-00-00', pt || '9999-12-31');
+      if (acts.length) {
+        const t = el('div', 'ph-src-acts');
+        t.dataset.key = 'activities';
+        t.append(el('div', 'ph-src-name', 'Активности'));
+        const ul = el('ul');
+        for (const a of acts) {
+          const li = el('li');
+          li.title = `${a.kind_name}: ${a.verdict}`;
+          li.append(el('b', '', a.title), el('span', '', ` · ${actShort(a)} — ` + (a.status === 'ahead' ? 'ещё впереди'
+            : `${int(a.leads)} ${plural(num(a.leads), ['заявка', 'заявки', 'заявок'])}, ${int(a.bookings)} ${plural(num(a.bookings), ['бронь', 'брони', 'броней'])}`)));
+          ul.append(li);
+        }
+        t.append(ul);
+        box.prepend(t);
+      }
+    }
     const unk = rows.find((x) => x.key === 'search');
     if (unk && (num(unk.leads) || num(unk.bookings))) {
       note.hidden = false;
@@ -4716,6 +4894,8 @@ dash.calc('journal_counts', {
       drawDashboard();
     } else if (active === 'calendar') {
       drawCalendar();
+    } else if (active === 'activities') {
+      drawActivities();
     } else if (active === 'summary') {
       withData(document.getElementById('ch-cost'), 'daily', (rows) => drawCost(document.getElementById('ch-cost'), rows));
       withData(document.getElementById('ch-leads'), 'daily', (rows) => drawLines(document.getElementById('ch-leads'), rows,

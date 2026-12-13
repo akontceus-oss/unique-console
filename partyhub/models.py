@@ -600,3 +600,23 @@ class YbizStat(Base):
     metric: Mapped[str] = mapped_column(String(16))
     service: Mapped[str] = mapped_column(String(16), default="")
     value: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# ------------------------------------------------- Календарь активностей ---
+class MarketingActivity(Base):
+    """Разовые активности (Андрей 13.12.2026): блогеры, статьи, телеграм-каналы, розыгрыши — не Директ.
+
+    Отмечаются полосой на графиках заходов и жёлтым в «Главном за период» — с выводом, дала ли активность что-то.
+    date_to пусто — один день.
+    """
+
+    __tablename__ = "marketing_activities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    date_from: Mapped[date] = mapped_column(Date, index=True)
+    date_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+    kind: Mapped[str] = mapped_column(String(32), default="other")
+    title: Mapped[str] = mapped_column(String(200), default="")
+    link: Mapped[str] = mapped_column(String(500), default="")
+    note: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

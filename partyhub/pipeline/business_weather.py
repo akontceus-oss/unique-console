@@ -1,6 +1,6 @@
 """«Погода в бизнесе»: одна оценка 0–100 из нескольких шкал и прогноз броней на 30 дней вперёд.
 
-Каждая шкала — от 0 (плохо) до 100 (отлично), 50 — норма. Итог — среднее шкал, у которых есть данные.
+Каждая шкала — оценка 0–100: норма — 60 (зелёный от 55), ниже 35 — плохо. Итог — среднее шкал с весами.
 Солнце — от 75, переменная облачность — 55–74, облачно — 35–54, дождь — ниже 35.
 
 Шкалы:
@@ -29,27 +29,39 @@ KINDS = [(75, "sun", "Солнечно"), (55, "part", "Переменная о�
 
 
 def _score(ratio: float | None) -> int | None:
-    """Отношение к норме → 0–100: 1 — 50 (норма), 1,5 и больше — 100, 0,5 и меньше — 0."""
+    """Отношение к норме → 0–100. Андрей 13.12.2026: норма — это хорошо, а не середина шкалы.
+    1 (норма) — 60, зелёный; 0,95 — 55; 0,75 — 35, граница «плохо»; 1,4 и больше — 100; 0,4 и меньше — 0."""
     if ratio is None:
         return None
-    return int(round(max(0.0, min(100.0, 50 + (ratio - 1) * 100))))
+    return int(round(max(0.0, min(100.0, 60 + (ratio - 1) * 100))))
+
+
+def _band(x: float | None, bad: float, good: float, top: float) -> int | None:
+    """Значение с порогами «плохо» и «хорошо» → 0–100: bad — 35, good — 55 (граница зелёного), top — 85."""
+    if x is None:
+        return None
+    if x <= bad:
+        v = 35 * x / bad if bad else 0
+    elif x <= good:
+        v = 35 + (x - bad) / (good - bad) * 20
+    else:
+        v = 55 + (x - good) / (top - good) * 30 if top > good else 85
+    return int(round(max(0.0, min(100.0, v))))
+
+
+def tone_of(score: int | None) -> str | None:
+    """Цвет шкалы: хорошо — от 55, средне — 35–54, плохо — ниже 35 (как у самой погоды)."""
+    if score is None:
+        return None
+    return "good" if score >= 55 else "mid" if score >= 35 else "bad"
 
 
 def _booked_count(session: Session, d1: date, d2: date) -> int:
-    """Праздники с d1 по d2. С начала журнала записи панели — как в журнале (Андрей 12.12.2026), раньше — по заявкам."""
-    from .bookings_by_day import panel_slots
+    """Праздники с d1 по d2 — из того же источника, что «Праздники по месяцам» и прогноз (журнал панели,
+    до него — история YCLIENTS и заявки), чтобы числа в погоде, неделях и графиках совпадали."""
+    from .bookings_by_day import party_pairs
 
-    booked = list(load_rules()["leads"]["booked_statuses"])
-    slots = panel_slots(session)
-    panel_from = min((p for p, _ in slots), default=None)
-    n = 0
-    if panel_from is None or d1 < panel_from:
-        end = d2 if panel_from is None else min(d2, panel_from - timedelta(days=1))
-        n += int(session.scalar(select(func.count()).select_from(Lead)
-                                .where(Lead.status.in_(booked), Lead.party_date.between(d1, end))) or 0)
-    if panel_from is not None and d2 >= panel_from:
-        n += sum(1 for p, _ in slots if max(d1, panel_from) <= p <= d2)
-    return n
+    return sum(n for p, _, n in party_pairs(session) if d1 <= p <= d2)
 
 
 def _leads_count(session: Session, d1: date, d2: date) -> int:
@@ -151,64 +163,85 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     econ = rules["economics"]
     gauges = []
 
-    def add(key, label, value, note, score, lower_better=False):
-        gauges.append({"key": key, "label": label, "value": value, "note": note, "score": score, "lower_better": lower_better})
+    def add(key, label, value, note, score, lower_better=False, scale=None, mark=None, mark_label=None, text=None):
+        """scale — правый край полоски (в единицах значения), mark — риска нормы (None — без риски)."""
+        gauges.append({"key": key, "label": label, "value": value, "note": note, "score": score, "lower_better": lower_better,
+                       "scale": scale, "mark": mark, "mark_label": mark_label, "text": text})
 
-    # Андрей 13.12.2026: нормы — по сезону из истории праздников (каникулы, Новый год, лето учитываются),
-    # у каждой шкалы свой вес: главное — брони вперёд и праздники месяца, Директ скачет — вес меньше.
+    def r0(x: float) -> str:
+        return f"{x:.0f}"
+
+    # Андрей 13.12.2026: у каждой шкалы своя понятная мерка — полоска от 0 до осмысленного максимума,
+    # риска — где норма (не всегда посередине), цвет — хорошо / средне / плохо.
     from .seasonality import Season
 
     season = Season(session, today)
     unit = "Заезды" if get_settings().business_kind == "hotel" else "Праздники"
-    # 1. брони на 30 дней вперёд против того, сколько обычно уже записано к этому дню в этот сезон
+    # 1. брони на 30 дней вперёд — от прогноза: сколько праздников ждём на эти дни и сколько из них обычно
+    #    уже записано к сегодняшнему дню (остальные запишутся позже — это нормально)
     end30 = today + timedelta(days=29)
     ahead = _booked_count(session, today, end30)
     held = _booked_count(session, today - timedelta(days=30), today - timedelta(days=1))
     expected = season.expected_on_books(today, end30)
-    full30 = season.norm_sum(today, end30)
-    add("bookings_ahead", "Брони на 30 дней", ahead,
-        (f"обычно к этому дню {expected:.0f}, за 30 дней пройдёт ~{full30:.0f}").replace(".", ",") if expected else "не с чем сравнить",
-        _score(ahead / expected) if expected else None)
-    daily_norm = full30 / 30 if full30 else held / 30
-    share = season.share
-    # 2. праздники текущего месяца: прошедшие и записанные против сезонной нормы на сегодня
+    fc30 = ahead + sum(season.norm(today + timedelta(days=i)) * (1 - season.share(i)) for i in range(30))
+    add("bookings_ahead", "Брони на 30 дней вперёд", ahead,
+        (f"прогноз на 30 дней ~{r0(fc30)}, обычно к этому дню записано ~{r0(expected)}") if expected else "не с чем сравнить",
+        _score(ahead / expected) if expected else None,
+        scale=max(fc30, ahead) or None, mark=expected or None, mark_label="обычно к этому дню")
+    # 2. праздники текущего месяца: прошедшие и брони; полоска — до максимума, который можем принять за месяц
     import calendar
 
     m1 = today.replace(day=1)
     m2 = today.replace(day=calendar.monthrange(today.year, today.month)[1])
     parties = _booked_count(session, m1, m2)
     exp_m = season.expected_on_books(m1, m2)
+    fc_m = sum(season.actual.get(m1 + timedelta(days=i), 0) for i in range((m2 - m1).days + 1)) + \
+        sum(season.norm(d) * (1 - season.share((d - today).days)) for d in
+            (m1 + timedelta(days=i) for i in range((m2 - m1).days + 1)) if d >= today)
+    cap = float(econ.get("month_capacity") or 135)
     add("parties_month", f"{unit} в {MONTHS_IN[today.month - 1]}", parties,
-        (f"обычно к этому дню {exp_m:.0f}, за месяц ~{season.norm_sum(m1, m2):.0f}").replace(".", ",") if exp_m else "не с чем сравнить",
-        _score(parties / exp_m) if exp_m else None)
+        (f"прогноз ~{r0(max(fc_m, parties))}, максимум {r0(cap)}" + (f", обычно к этому дню {r0(exp_m)}" if exp_m else "")),
+        _score(parties / exp_m) if exp_m else None,
+        scale=max(cap, parties), mark=max(fc_m, parties) or None, mark_label="прогноз на месяц")
     # 3. целевые заявки в работе: хватит ли их, чтобы добрать брони на 2 недели вперёд
-    target_conv = float(econ.get("target_conversion") or 0.3)
+    conv_bad = float(econ.get("conversion_bad") or 0.35)
+    conv_good = float(econ.get("conversion_good") or 0.50)
+    conv_top = float(econ.get("conversion_top") or 0.60)
     in_work = qualified_in_work(session, today)
     end14 = today + timedelta(days=13)
     need14 = max(0.0, season.norm_sum(today, end14) - _booked_count(session, today, end14))
+    q30, b30 = qualified_conversion(session, today - timedelta(days=30), today - timedelta(days=1))
+    conv_use = min(conv_top, max(conv_bad, b30 / q30)) if q30 >= 20 else conv_good  # наша конверсия, не цель
+    need_lw = need14 / conv_use if need14 else 0
     add("in_work", "Целевые в работе", in_work,
-        (f"чтобы добрать ~{need14:.0f} на 2 недели, нужно ~{need14 / target_conv:.0f}") if need14 else "на 2 недели уже записано по норме",
-        _score(in_work * target_conv / need14) if need14 else (100 if in_work else None))
-    # 4. конверсия — как в «Сводке» панели
+        (f"нужно ~{r0(need_lw)}: добрать ~{r0(need14)} броней на 2 недели при конверсии {conv_use * 100:.0f}%") if need14
+        else "на 2 недели уже записано по норме",
+        _score(in_work / need_lw) if need_lw else (85 if in_work else None),
+        scale=max(need_lw * 1.5, in_work) if need_lw else (in_work or None), mark=need_lw or None, mark_label="сколько нужно")
+    # 4. конверсия — как в «Сводке» панели. Андрей 13.12: 60% — отлично, ниже 35% — плохо, между — средне
     qual, qual_booked = qualified_conversion(session, *(period or (today - timedelta(days=30), today - timedelta(days=1))))
     conv = qual_booked / qual if qual else None
-    add("conversion", "Заявка → бронь", conv, f"{qual_booked} из {qual} целевых, цель {target_conv * 100:.0f}%",
-        _score(conv / target_conv) if conv is not None else None)
-    # 5. позиции (оба сайта вместе)
+    add("conversion", "Заявка → бронь", conv,
+        f"{qual_booked} из {qual} целевых · отлично от {conv_top * 100:.0f}%, плохо ниже {conv_bad * 100:.0f}%",
+        _band(conv, conv_bad, conv_good, conv_top), scale=conv_top)
+    # 5. позиции: сколько запросов на первой странице (топ-10), оба сайта вместе
     cur = sum(r.get("top10") or 0 for r in regions)
+    total = sum(r.get("total") or 0 for r in regions)
     prev = sum(r.get("prev_top10") or 0 for r in regions if r.get("prev_top10") is not None)
     has_prev = any(r.get("prev_top10") is not None for r in regions)
-    add("seo", "Позиции в поиске", (cur - prev) if has_prev else None,
-        f"в топ-10: {cur}" + (f", было {prev}" if has_prev else ""), _score(cur / prev) if has_prev and prev else None)
-    # 6–7. Директ — скачет от пары заявок, поэтому вес меньше
+    sh = cur / total if total else None
+    add("seo", "Запросы в топ-10", cur if total else None,
+        (f"из {total} запросов" + (f", на прошлой проверке {prev}" if has_prev else "")) if total else "нет проверок Топвизора",
+        _band(sh, 0.35, 0.6, 1.0), scale=total or None, text=f"{cur} из {total}" if total else None)
+    # 6–7. Директ — скачет от пары заявок, поэтому вес меньше. Меньше — лучше: полоска до двух целей, риска — цель
     cpl, cpb = totals.get("cpl"), totals.get("cpb")
-    cur = get_settings().currency_symbol or "₽"
-    add("cpb", "Цена брони Директ", cpb, f"цель {econ['target_cpb']:,.0f} {cur}".replace(",", " "),
-        _score(econ["target_cpb"] / cpb) if cpb else None, True)
-    add("cpl", "Цена заявки Директ", cpl, f"цель {econ['target_cpl']:,.0f} {cur}".replace(",", " "),
-        _score(econ["target_cpl"] / cpl) if cpl else None, True)
+    cur_sym = get_settings().currency_symbol or "₽"
+    for key, label, v, tgt in (("cpb", "Цена брони Директ", cpb, econ["target_cpb"]), ("cpl", "Цена заявки Директ", cpl, econ["target_cpl"])):
+        add(key, label, v, f"цель {tgt:,.0f} {cur_sym} — меньше лучше".replace(",", " "),
+            _score(tgt / v) if v else None, True, scale=max(tgt * 2, v or 0), mark=tgt, mark_label="цель")
     for g in gauges:
         g["weight"] = WEIGHTS.get(g["key"], 0)
+        g["tone"] = tone_of(g["score"])
     # шкалы выключенных блоков не показываем и не считаем в итог (Андрей 13.12.2026)
     st = get_settings()
     hide = ({"cpl", "cpb"} if not st.module_on("direct") else set()) | \
@@ -221,10 +254,12 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     kind, name = kind_of(score)
 
     # прогноз броней по неделям и по дням недели
-    booked = list(rules["leads"]["booked_statuses"])
-    rows = session.execute(select(Lead.party_date, func.count()).where(
-        Lead.status.in_(booked), Lead.party_date.between(today, today + timedelta(days=29))).group_by(Lead.party_date)).all()
-    per_day = {d: int(n) for d, n in rows}
+    per_day = {d: int(n) for d, n in season.actual.items() if today <= d <= end30}
+    if not per_day:  # нет журнала и истории — по заявкам
+        booked = list(rules["leads"]["booked_statuses"])
+        rows = session.execute(select(Lead.party_date, func.count()).where(
+            Lead.status.in_(booked), Lead.party_date.between(today, end30)).group_by(Lead.party_date)).all()
+        per_day = {d: int(n) for d, n in rows}
     weeks = []
     for i in range(0, 30, 7):
         a, b = today + timedelta(days=i), today + timedelta(days=min(i + 6, 29))
