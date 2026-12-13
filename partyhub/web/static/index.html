@@ -3321,27 +3321,31 @@ dash.calc('journal_counts', {
     card.hidden = !s;
     if (!s) return;
     card.replaceChildren();
+    const main = s.main || 'audience';
+    const title = main === 'views' ? 'Карточка в Яндекс Бизнесе: просмотры' : 'Карточка в Яндекс Бизнесе: переходы в профиль';
     const ch = (cur, prev) => (isNum(num(prev)) && num(prev) ? (num(cur) - num(prev)) / num(prev) : null);
     const top = el('div', 'ph-hero-top');
     const nm = el('div', 'ph-hero-name');
     const sw = el('i'); sw.style.background = dash.colors[5];
-    nm.append(sw, document.createTextNode('Карточка в Яндекс Бизнесе: переходы в профиль'));
-    top.append(nm, pill(trend(ch(s.audience, s.prev_audience), 'up'), false, 'не с чем сравнить'));
-    card.append(top, el('div', 'ph-hero-value', int(s.audience)));
+    nm.append(sw, document.createTextNode(title));
+    top.append(nm, pill(trend(ch(s[main], s['prev_' + main]), 'up'), false, 'не с чем сравнить'));
+    card.append(top, el('div', 'ph-hero-value', int(s[main])));
+    const acts = [['route', 'маршрутов'], ['call', 'нажатий «Позвонить»'], ['site', 'переходов на сайт'], ['messenger', 'в мессенджеры'],
+      ['booking', 'бронирований'], ['form', 'заявок из формы']].filter(([k]) => k === 'route' || k === 'call' || k === 'site' || num(s[k]) || num(s['prev_' + k]));
     const was = el('div', 'ph-hero-was');
-    was.textContent = (isNum(num(s.prev_audience)) ? `Было ${int(s.prev_audience)} за прошлые ${nf.format(pd)} ${plural(pd, ['день', 'дня', 'дней'])}. ` : '')
-      + `Маршрутов ${int(s.route)}, нажатий «Позвонить» ${int(s.call)}, переходов на сайт ${int(s.site)}`
-      + (isNum(num(s.prev_route)) ? ` (было ${int(s.prev_route)} / ${int(s.prev_call)} / ${int(s.prev_site)})` : '') + `. Данные по ${dateRu(s.last_date)}.`;
+    was.textContent = (isNum(num(s['prev_' + main])) ? `Было ${int(s['prev_' + main])} за прошлые ${nf.format(pd)} ${plural(pd, ['день', 'дня', 'дней'])}. ` : '')
+      + acts.map(([k, w]) => `${int(s[k])} ${w}` + (isNum(num(s['prev_' + k])) ? ` (было ${int(s['prev_' + k])})` : '')).join(', ')
+      + `. Данные по ${dateRu(s.last_date)}.`;
     card.append(was);
     const daily = rowsOf('ybiz_daily');
-    const svc = rowsOf('ybiz_services');
-    const series = svc.length
-      ? svc.map((r, i) => ({ key: 'audience_' + r.key, name: r.service, color: dash.colors[(i + 5) % dash.colors.length] }))
-      : [{ key: 'audience', name: 'Переходы в профиль', color: dash.colors[5] }];
+    const svc = rowsOf('ybiz_services').slice(0, 5);
+    const color = (i) => dash.colors[(i + 5) % dash.colors.length];
+    const series = svc.length ? svc.map((r, i) => ({ key: r.key, name: r.service, color: color(i) }))
+      : [{ key: main, name: main === 'views' ? 'Просмотры' : 'Переходы в профиль', color: dash.colors[5] }];
     const box = el('div', 'ph-chart');
     card.append(box);
-    drawLines(box, daily, series, { fmt: int, tick: (t) => nf.format(t), label: 'Переходы в профиль по дням', height: 170,
-      legend: svc.length ? svc.map((r, i) => ({ color: dash.colors[(i + 5) % dash.colors.length], value: int(r.audience), name: r.service })) : 'below' });
+    drawLines(box, daily, series, { fmt: int, tick: (t) => nf.format(t), label: title + ' по дням', height: 170,
+      legend: svc.length ? svc.map((r, i) => ({ color: color(i), value: int(r.value), name: r.service })) : 'below' });
   }
 
   // заходы по двум сайтам (Андрей 11.12): строки «сайт — число, стрелка»

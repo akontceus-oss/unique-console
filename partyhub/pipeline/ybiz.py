@@ -13,10 +13,16 @@ from sqlalchemy.orm import Session
 from ..models import YbizStat
 
 METRICS = {"audience-all": "audience", "route": "route", "extended-call": "call", "call": "call", "site": "site"}
-METRIC_NAMES = {"audience": "Переходы в профиль", "route": "Маршруты", "call": "Нажатия «Позвонить»", "site": "Переходы на сайт"}
+METRIC_NAMES = {"views": "Просмотры карточки", "audience": "Переходы в профиль", "route": "Маршруты",
+                "call": "Нажатия «Позвонить»", "site": "Переходы на сайт", "messenger": "Мессенджеры", "booking": "Бронирование",
+                "form": "Заявки из формы"}
 SERVICES = {"webmaps": "maps", "maps": "maps", "mobmaps": "maps", "websearch": "search", "search": "search",
             "navi": "navi", "navigator": "navi"}
 SERVICE_NAMES = {"maps": "Яндекс Карты", "search": "Яндекс Поиск", "navi": "Навигатор", "other": "Другие сервисы"}
+# источники просмотров карточки (счётчик карточки в Метрике, ym:s:lastTrafficSource)
+SOURCE_NAMES = {"direct": "Прямые заходы", "referral": "Переходы с сайтов", "ad": "Реклама", "organic": "Поисковые системы",
+                "internal": "Внутренние переходы", "social": "Соцсети", "messenger": "Мессенджеры", "recommend": "Рекомендации",
+                "email": "Почта", "other": "Другое"}
 
 
 def _day(s) -> date | None:
@@ -52,12 +58,17 @@ def parse_vacuum(payload: dict) -> list[dict]:
     return [{"date": d, "metric": m, "service": s, "value": v} for (d, m, s), v in sorted(out.items())]
 
 
-def save(session: Session, rows: list[dict]) -> dict:
-    """Перезаписывает дни из присланных строк целиком."""
-    days = sorted({r["date"] for r in rows})
-    if not days:
+def save(session: Session, rows: list[dict], metrics: list[str] | None = None, days: tuple | None = None) -> dict:
+    """Перезаписывает присланные метрики за дни из строк (или за период days): кабинет и Метрика не мешают друг другу."""
+    metrics = metrics or sorted({r["metric"] for r in rows})
+    if days:
+        cond = YbizStat.date.between(*days)
+    else:
+        cond = YbizStat.date.in_(sorted({r["date"] for r in rows}))
+    if not rows:
         return {"days": 0, "rows": 0}
-    session.execute(delete(YbizStat).where(YbizStat.date.in_(days)))
+    session.execute(delete(YbizStat).where(cond, YbizStat.metric.in_(metrics)))
+    days = sorted({r["date"] for r in rows})
     for r in rows:
         session.add(YbizStat(**r))
     return {"days": len(days), "rows": len(rows), "from": days[0].isoformat(), "to": days[-1].isoformat()}
@@ -84,11 +95,12 @@ def report(session: Session, d1: date, d2: date) -> dict:
             (tot if cur else prev)[r.metric] = (tot if cur else prev).get(r.metric, 0) + r.value
             if cur:
                 by_day.setdefault(r.date, {})[r.metric] = r.value
-        elif r.metric == "audience":
+        elif r.metric in ("audience", "views"):
             box = svc_cur if cur else svc_prev
-            box[r.service] = box.get(r.service, 0) + r.value
+            key = f"{r.metric}_{r.service}"
+            box[key] = box.get(key, 0) + r.value
             if cur:
-                by_day.setdefault(r.date, {})[f"audience_{r.service}"] = r.value
+                by_day.setdefault(r.date, {})[key] = r.value
     daily = []
     d = d1
     while d <= min(d2, last or d2):
@@ -97,13 +109,19 @@ def report(session: Session, d1: date, d2: date) -> dict:
             row[k] = by_day.get(d, {}).get(k, 0)
         for s in SERVICE_NAMES:
             row[f"audience_{s}"] = by_day.get(d, {}).get(f"audience_{s}", 0)
+        for s in SOURCE_NAMES:
+            row[f"views_{s}"] = by_day.get(d, {}).get(f"views_{s}", 0)
         daily.append(row)
         d += timedelta(days=1)
-    summary = {"last_date": last.isoformat() if last else None}
+    has_views = any(r.metric == "views" and r.value for r in rows)
+    summary = {"last_date": last.isoformat() if last else None, "main": "views" if has_views else "audience"}
     for k in METRIC_NAMES:
         summary[k] = tot.get(k, 0)
         summary[f"prev_{k}"] = prev.get(k, 0) if has_prev else None
-    services = [{"service": SERVICE_NAMES[s], "key": s, "audience": svc_cur.get(s, 0),
-                 "prev_audience": svc_prev.get(s, 0) if has_prev else None}
-                for s in SERVICE_NAMES if svc_cur.get(s) or svc_prev.get(s)]
+    main = summary["main"]
+    names = SOURCE_NAMES if main == "views" else SERVICE_NAMES
+    services = [{"service": names[s], "key": f"{main}_{s}", "value": svc_cur.get(f"{main}_{s}", 0),
+                 "prev_value": svc_prev.get(f"{main}_{s}", 0) if has_prev else None}
+                for s in names if svc_cur.get(f"{main}_{s}") or svc_prev.get(f"{main}_{s}")]
+    services.sort(key=lambda x: -x["value"])
     return {"ybiz_summary": [summary], "ybiz_daily": daily, "ybiz_services": services}
