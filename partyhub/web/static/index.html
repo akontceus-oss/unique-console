@@ -503,7 +503,7 @@ body { -webkit-font-smoothing: antialiased; }
 }
 /* ---------- страница директора (Андрей 11.12.2026): только смотреть, с телефона, коротко ---------- */
 [data-role=director] .ph-tabs, [data-role=director] #ph-note, [data-role=director] #takeaway,
-[data-role=director] #card-quality, [data-role=director] #card-forecast, [data-role=director] #card-sites, [data-role=director] #card-weather,
+[data-role=director] #grp-wx, [data-role=director] #card-quality, [data-role=director] #card-forecast, [data-role=director] #card-sites, [data-role=director] #card-weather,
 [data-role=director] #card-weeks, [data-role=director] #card-dash-ig, [data-role=director] #card-traffic,
 [data-role=director] #dash-mix > .ph-card:nth-child(2), [data-role=director] #dash-movers,
 [data-role=director] #biz-sub, [data-role=director] .ph-biz-verdict p, [data-role=director] #biz-tags,
@@ -538,6 +538,9 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-bmonth-past { font-size: 9.5px; fill: #6a6a72; font-variant-numeric: tabular-nums; }
 .ph-bmonth-year { stroke: #d9d6cc; stroke-width: 1; stroke-dasharray: 3 3; }
 .ph-donut-legend [hidden] { display: none !important; }
+.ph-group { margin: 26px 2px 10px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8a8f98; }
+.ph-fc-num { font-size: 13px; font-weight: 700; fill: #4a3fb8; }
+.ph-fc-in { font-size: 11px; font-weight: 700; fill: #fff; }
 .ph-fold { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; padding: 0; box-sizing: border-box;
   border: 1px solid #d9d6cc; border-radius: 6px; background: #fff; color: #4a4a52; cursor: pointer; vertical-align: middle; position: relative; }
 .ph-fold::before, .ph-fold::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 1.5px; background: currentColor;
@@ -683,28 +686,8 @@ body { -webkit-font-smoothing: antialiased; }
       <ul class="ph-news" id="dash-news"></ul>
     </div>
 
-    <div class="ph-hero" id="dash-hero" data-mod="metrika ybiz">
-      <div class="ph-card" id="hero-yandex" data-key="search_yandex" data-mod="metrika"></div>
-      <div class="ph-card" id="hero-google" data-key="search_google" data-mod="metrika"></div>
-      <div class="ph-card" id="hero-maps" data-key="maps" data-mod="metrika ybiz"></div>
-      <div class="ph-card" id="hero-ybiz" data-mod="ybiz" hidden></div>
-    </div>
-
+    <h3 class="ph-group" id="grp-sales">Брони и праздники</h3>
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
-    <div class="ph-card ph-block" id="card-bmonth">
-      <div class="ph-bday-head">
-        <div class="ph-bday-stat" id="bmonth-stat"></div>
-        <div class="ph-bday-titles"><h2 id="bmonth-title">Праздники по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
-      </div>
-      <div class="ph-bday-legend" id="bmonth-legend"></div>
-      <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
-    </div>
-    <div class="ph-card ph-block" id="card-forecast">
-      <h2 id="fc-title">Прогноз праздников</h2>
-      <p class="ph-sub" id="fc-sub"></p>
-      <div class="ph-bday-legend" id="fc-legend"></div>
-      <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="fc-axis"></svg><div class="ph-bday-scroll" id="fc-scroll"></div></div>
-    </div>
     <div class="ph-card ph-block" id="card-bday">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bday-stat"></div>
@@ -714,6 +697,27 @@ body { -webkit-font-smoothing: antialiased; }
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bday-axis"></svg><div class="ph-bday-scroll" id="bday-scroll"></div></div>
     </div>
 
+    <div class="ph-card ph-block" id="card-bmonth">
+      <div class="ph-bday-head">
+        <div class="ph-bday-stat" id="bmonth-stat"></div>
+        <div class="ph-bday-titles"><h2 id="bmonth-title">Праздники по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
+      </div>
+      <div class="ph-bday-legend" id="bmonth-legend"></div>
+      <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
+    </div>
+    <div class="ph-card ph-block" id="card-forecast">
+      <h2 id="fc-title">Прогноз</h2>
+      <p class="ph-sub" id="fc-sub"></p>
+      <div class="ph-bday-legend" id="fc-legend"></div>
+      <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="fc-axis"></svg><div class="ph-bday-scroll" id="fc-scroll"></div></div>
+    </div>
+    <h3 class="ph-group" id="grp-src">Откуда заявки</h3>
+    <div class="ph-hero" id="dash-hero" data-mod="metrika ybiz">
+      <div class="ph-card" id="hero-yandex" data-key="search_yandex" data-mod="metrika"></div>
+      <div class="ph-card" id="hero-google" data-key="search_google" data-mod="metrika"></div>
+      <div class="ph-card" id="hero-maps" data-key="maps" data-mod="metrika ybiz"></div>
+      <div class="ph-card" id="hero-ybiz" data-mod="ybiz" hidden></div>
+    </div>
     <div class="ph-card ph-block" id="card-src">
       <div class="ph-src-head">
         <h2>Источники: переходы и брони</h2>
@@ -750,29 +754,12 @@ body { -webkit-font-smoothing: antialiased; }
       <p class="ph-note">Целевые — все, кроме «новой», «написали, ждём ответа», «не дозвонились», «перестал отвечать», «просто покататься» и «нецелевой лид». «Ещё не ясно» — с клиентом пока не поговорили: часть станет целевыми. Брони и конверсия — из целевых заявок периода, как в «Сводке» панели. Удалённые заявки не считаются.</p>
     </div>
 
+    <h3 class="ph-group" id="grp-seo">Сайты и поиск</h3>
     <div class="ph-card ph-block" id="card-sites" data-mod="metrika" hidden>
       <h2>Посещаемость сайтов</h2>
       <p class="ph-sub" id="dash-sites-sub">Все заходы на каждый сайт по Яндекс Метрике, без переходов внутри сайта</p>
       <div class="ph-mini" id="dash-sites"></div>
       <div class="ph-chart" id="ch-sites"></div>
-    </div>
-
-    <div class="ph-card ph-block" id="card-weather" data-mod="weather">
-      <h2>Погода и заявки</h2>
-      <p class="ph-sub" id="wx-sub">Погода по Open-Meteo. Сравниваем с тем, насколько день отличался от обычного для этого дня недели</p>
-      <div class="ph-wx-days" id="wx-forecast"></div>
-      <div class="ph-grid">
-        <div><h3 class="ph-h3">Заявки по дням</h3><div class="ph-chart" id="ch-wx-leads"></div></div>
-        <div><h3 class="ph-h3">Температура, °C</h3><div class="ph-chart" id="ch-wx-temp"></div></div>
-      </div>
-      <div class="ph-tablebox">
-        <table class="ph-table" id="t-wx">
-          <thead><tr><th>Погода</th><th>Заявки: в тот же день</th><th>Заявки: на следующий день</th><th>Заходы из поиска</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <ul class="ph-news" id="wx-events"></ul>
-      <p class="ph-note" id="wx-note"></p>
     </div>
 
     <div class="ph-card ph-block" id="card-weeks">
@@ -784,6 +771,23 @@ body { -webkit-font-smoothing: antialiased; }
           <tbody></tbody>
         </table>
       </div>
+    </div>
+
+    <div class="ph-card ph-block" id="card-traffic" data-mod="metrika">
+      <h2>Откуда приходят на сайт</h2>
+      <p class="ph-sub">Все заходы на сайт по источникам, по Яндекс Метрике</p>
+      <div class="ph-tablebox">
+        <table class="ph-table" id="t-traffic">
+          <thead><tr><th>Источник</th><th class="num">Заходы</th><th class="num">Было</th><th class="num">Изменение</th><th class="num ph-wide">Доля</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="ph-empty" id="e-traffic" hidden>Заходов по источникам пока нет. Они появятся после ближайшего сбора Метрики: в первый раз консоль заберёт историю за полгода.</p>
+      </div>
+    </div>
+    <div class="ph-card ph-block" id="card-dash-ig">
+      <h2>Instagram</h2>
+      <p class="ph-sub">Заходы на сайт из Instagram — по Метрике; заявки и брони — те, у которых источник «Instagram» (колтрекинг, UTM-метка или тег администратора)</p>
+      <div class="ph-mini" id="dash-ig"></div>
     </div>
 
     <div class="ph-card ph-block" id="card-dash-seo" data-mod="topvisor">
@@ -809,29 +813,31 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
     </div>
 
-    <div class="ph-card ph-block" id="card-dash-ig">
-      <h2>Instagram</h2>
-      <p class="ph-sub">Заходы на сайт из Instagram — по Метрике; заявки и брони — те, у которых источник «Instagram» (колтрекинг, UTM-метка или тег администратора)</p>
-      <div class="ph-mini" id="dash-ig"></div>
-    </div>
-
-    <div class="ph-card ph-block" id="card-traffic" data-mod="metrika">
-      <h2>Откуда приходят на сайт</h2>
-      <p class="ph-sub">Все заходы на сайт по источникам, по Яндекс Метрике</p>
+    <h3 class="ph-group" id="grp-wx">Погода</h3>
+    <div class="ph-card ph-block" id="card-weather" data-mod="weather">
+      <h2>Погода и заявки</h2>
+      <p class="ph-sub" id="wx-sub">Погода по Open-Meteo. Сравниваем с тем, насколько день отличался от обычного для этого дня недели</p>
+      <div class="ph-wx-days" id="wx-forecast"></div>
+      <div class="ph-grid">
+        <div><h3 class="ph-h3">Заявки по дням</h3><div class="ph-chart" id="ch-wx-leads"></div></div>
+        <div><h3 class="ph-h3">Температура, °C</h3><div class="ph-chart" id="ch-wx-temp"></div></div>
+      </div>
       <div class="ph-tablebox">
-        <table class="ph-table" id="t-traffic">
-          <thead><tr><th>Источник</th><th class="num">Заходы</th><th class="num">Было</th><th class="num">Изменение</th><th class="num ph-wide">Доля</th></tr></thead>
+        <table class="ph-table" id="t-wx">
+          <thead><tr><th>Погода</th><th>Заявки: в тот же день</th><th>Заявки: на следующий день</th><th>Заходы из поиска</th></tr></thead>
           <tbody></tbody>
         </table>
-        <p class="ph-empty" id="e-traffic" hidden>Заходов по источникам пока нет. Они появятся после ближайшего сбора Метрики: в первый раз консоль заберёт историю за полгода.</p>
       </div>
+      <ul class="ph-news" id="wx-events"></ul>
+      <p class="ph-note" id="wx-note"></p>
     </div>
+
   </section>
 
   <!-- ============================ Календарь (Андрей 13.12.2026) ============================ -->
   <section class="ph-page" id="calendar" role="tabpanel" aria-label="Календарь" hidden>
     <div class="ph-card ph-block">
-      <h2 id="cal-title">Прогноз праздников по неделям</h2>
+      <h2 id="cal-title">Прогноз праздников по месяцам</h2>
       <p class="ph-sub" id="cal-sub"></p>
       <div class="ph-bday-legend" id="cal-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="cal-axis"></svg><div class="ph-bday-scroll" id="cal-scroll"></div></div>
@@ -844,7 +850,7 @@ body { -webkit-font-smoothing: antialiased; }
       </div>
       <div class="ph-card ph-block">
         <h2>По месяцам</h2>
-        <p class="ph-sub">Прошлый год — сколько прошло; этот — прогноз и сколько уже записано</p>
+        <p class="ph-sub">Прогноз, сколько уже записано (как в «Праздниках по месяцам») и сколько прошло год назад</p>
         <div class="ph-cal-list" id="cal-months"></div>
       </div>
     </div>
@@ -4332,55 +4338,52 @@ dash.calc('journal_counts', {
   }
 
 
-  // ---- Прогноз на дашборде (Андрей 13.12.2026): ближайшие 12 недель — норма с учётом сезона, уже записано, год назад
+  // ---- Прогноз на дашборде (Андрей 13.12.2026): по месяцам — этот и пять следующих
   function dashForecast() {
     const card = document.getElementById('card-forecast');
-    const W_ = rowsOf('season_weeks').slice(0, 12);
-    card.hidden = !W_.length;
-    if (!W_.length) return;
+    const M_ = rowsOf('season_months').slice(0, 6);
+    card.hidden = !M_.length;
+    if (!M_.length) return;
     const meta = rowsOf('season_meta')[0] || {};
-    const sum = (k) => W_.reduce((a, r) => a + (num(r[k]) || 0), 0);
-    document.getElementById('fc-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' на 12 недель';
-    const dips = W_.filter((r) => r.mark === 'dip').map((r) => r.special[0]).filter(Boolean);
-    document.getElementById('fc-sub').textContent = `Ожидаем ~${int(sum('forecast'))}, уже записано ${int(sum('booked'))}. `
-      + 'Норма недели — как в эти же недели прошлых лет, с поправкой на тренд'
-      + (isNum(num(meta.trend)) ? ` (${meta.trend >= 1 ? '+' : '−'}${Math.abs(Math.round((meta.trend - 1) * 100))}% к прошлому году)` : '')
-      + (dips.length ? `. Просадка: ${[...new Set(dips)].join(', ')}` : '') + '. Подробнее — вкладка «Календарь».';
-    drawSeasonChart('fc', W_);
+    const c = M_[0], MP = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+    document.getElementById('fc-sub').textContent = `В ${MP[c.month - 1]} ждём ~${int(c.forecast)} ${isHotel() ? 'заездов' : 'праздников'}, уже записано ${int(c.booked)}. `
+      + 'Прогноз = уже записано + сколько обычно ещё дозаписывают к этому сроку (по прошлым годам, с каникулами)'
+      + (isNum(num(meta.trend)) ? `, тренд ${meta.trend >= 1 ? '+' : '−'}${Math.abs(Math.round((meta.trend - 1) * 100))}% к прошлому году` : '') + '.';
+    drawSeasonChart('fc', M_);
   }
 
-  function drawSeasonChart(id, W_) {
-    const short = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${RU_MONTHS[d.getMonth()]}`; };
+  // прогноз по месяцам: светлый столбик — прогноз, зелёный внутри — уже записано, пунктир — год назад
+  function drawSeasonChart(id, M_) {
+    const MF = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
     const lg = document.getElementById(id + '-legend'); lg.replaceChildren();
     const item = (color, text, line) => { const a = el('span'); const i = el('i', line ? 'ph-bday-line' : ''); if (!line) i.style.background = color; else i.style.borderTopColor = color; a.append(i, document.createTextNode(text)); lg.append(a); };
-    item('#d7d2f7', 'прогноз (норма недели)'); item('#2e9e5b', 'уже записано'); item('#8a8f98', 'год назад', true);
+    item('#d7d2f7', 'прогноз'); item('#2e9e5b', 'уже записано'); item('#8a8f98', 'год назад', true);
     const scroll = document.getElementById(id + '-scroll'); scroll.replaceChildren();
     const ax = d3.select('#' + id + '-axis'); ax.selectAll('*').remove();
-    if (!W_.length) return;
-    const H = 260, top = 30, bottom = 44;
-    const maxV = Math.max(10, d3.max(W_, (r) => Math.max(num(r.forecast) || 0, num(r.booked) || 0, num(r.year_ago) || 0)));
-    const y = d3.scaleLinear().domain([0, maxV]).nice().range([H - bottom, top]);
+    if (!M_.length) return;
+    const H = 280, top = 30, bottom = 44;
+    const maxV = Math.max(10, d3.max(M_, (r) => Math.max(num(r.forecast) || 0, num(r.booked) || 0, num(r.year_ago) || 0)));
+    const y = d3.scaleLinear().domain([0, maxV * 1.08]).nice().range([H - bottom, top]);
     ax.attr('width', 34).attr('height', H);
     for (const t of y.ticks(5)) ax.append('text').attr('x', 28).attr('y', y(t) + 4).attr('text-anchor', 'end').attr('class', 'ph-bday-tick').text(t);
-    const gW = scroll.clientWidth < 600 ? scroll.clientWidth / 5 : Math.max(46, scroll.clientWidth / W_.length);
-    const Wd = gW * W_.length;
+    const gW = scroll.clientWidth < 600 ? Math.max(scroll.clientWidth / 4, 78) : Math.max(84, scroll.clientWidth / M_.length);
+    const Wd = gW * M_.length;
     const svg = d3.select(scroll).append('svg').attr('width', Wd).attr('height', H);
     for (const t of y.ticks(5)) svg.append('line').attr('x1', 0).attr('x2', Wd).attr('y1', y(t)).attr('y2', y(t)).attr('class', 'ph-bday-grid');
-    W_.forEach((r, i) => {
-      const x0 = i * gW, cx = x0 + gW / 2;
-      if (r.special && r.special.length) svg.append('rect').attr('x', x0 + 1).attr('y', top - 22).attr('width', gW - 2).attr('height', H - top + 18 - bottom + 4).attr('rx', 8).attr('class', 'ph-cal-special')
-        .append('title').text(r.special.join(', '));
-      const bw = Math.min(30, gW * 0.6);
-      const f = num(r.forecast) || 0, b = num(r.booked) || 0;
-      svg.append('rect').attr('x', cx - bw / 2).attr('y', y(f)).attr('width', bw).attr('height', y(0) - y(f)).attr('rx', 6).attr('fill', '#d7d2f7')
-        .append('title').text(`${short(r.from)} – ${short(r.to)}: прогноз ${one(f)}, записано ${b}` + (r.year_ago != null ? `, год назад ${r.year_ago}` : '') + (r.special.length ? ' · ' + r.special.join(', ') : ''));
-      if (b > 0) svg.append('rect').attr('x', cx - bw / 2 + 4).attr('y', y(b)).attr('width', bw - 8).attr('height', y(0) - y(b)).attr('rx', 4).attr('fill', '#2e9e5b');
-      if (r.year_ago != null) svg.append('line').attr('x1', cx - bw / 2 - 3).attr('x2', cx + bw / 2 + 3).attr('y1', y(r.year_ago)).attr('y2', y(r.year_ago)).attr('class', 'ph-cal-ago');
-      if (r.mark) svg.append('text').attr('x', cx).attr('y', y(Math.max(f, b, num(r.year_ago) || 0)) - 6).attr('text-anchor', 'middle')
-        .attr('class', 'ph-cal-mark ' + (r.mark === 'peak' ? 'is-peak' : 'is-dip')).text((r.mark === 'peak' ? '▲ ' : '▼ ') + Math.round(f));
-      const d = new Date(r.from + 'T12:00:00');
-      svg.append('text').attr('x', cx).attr('y', H - 24).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (i === 0 ? ' is-today' : '')).text(d.getDate());
-      if (i === 0 || d.getDate() <= 7) svg.append('text').attr('x', cx).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd').text(RU_MONTHS[d.getMonth()]);
+    M_.forEach((r, i) => {
+      const cx = i * gW + gW / 2, bw = Math.min(56, gW * 0.6);
+      const f = num(r.forecast) || 0, b = num(r.booked) || 0, ago = r.year_ago == null ? null : num(r.year_ago);
+      const sp = (r.special || []).length ? ' · ' + r.special.join(', ') : '';
+      svg.append('rect').attr('x', cx - bw / 2).attr('y', y(f)).attr('width', bw).attr('height', y(0) - y(f)).attr('rx', 8).attr('fill', '#d7d2f7')
+        .append('title').text(`${MF[r.month - 1]} ${r.year}: прогноз ~${int(f)}, уже записано ${int(b)}` + (ago != null ? `, год назад ${int(ago)}` : '') + sp);
+      if (b > 0) svg.append('rect').attr('x', cx - bw / 2 + 6).attr('y', y(b)).attr('width', bw - 12).attr('height', y(0) - y(b)).attr('rx', 5).attr('fill', '#2e9e5b');
+      const ny = (ago != null && Math.abs(y(ago) - y(f)) < 18 ? Math.min(y(f), y(ago)) : y(f)) - 7;
+      svg.append('text').attr('x', cx).attr('y', ny).attr('text-anchor', 'middle').attr('class', 'ph-fc-num').text('~' + int(f));
+      if (b > 0 && y(b) - y(f) > 16) svg.append('text').attr('x', cx).attr('y', y(b) + 14).attr('text-anchor', 'middle').attr('class', 'ph-fc-in').text(int(b));
+      else if (b > 0 && y(0) - y(b) > 18) svg.append('text').attr('x', cx).attr('y', y(b) + 14).attr('text-anchor', 'middle').attr('class', 'ph-fc-in').text(int(b));
+      if (ago != null) svg.append('line').attr('x1', cx - bw / 2 - 6).attr('x2', cx + bw / 2 + 6).attr('y1', y(ago)).attr('y2', y(ago)).attr('class', 'ph-cal-ago');
+      svg.append('text').attr('x', cx).attr('y', H - 24).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (r.current ? ' is-today' : '')).text(MF[r.month - 1].toLowerCase());
+      if (i === 0 || r.month === 1) svg.append('text').attr('x', cx).attr('y', H - 8).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd').text(r.year);
     });
   }
 
@@ -4390,11 +4393,12 @@ dash.calc('journal_counts', {
     const meta = rowsOf('season_meta')[0] || {};
     const U = UNITS();
     const short = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${RU_MONTHS[d.getMonth()]}`; };
-    document.getElementById('cal-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' по неделям';
-    document.getElementById('cal-sub').textContent = W_.length
-      ? `Норма недели — сколько было в эти же недели прошлых лет (тот же день недели), с поправкой на тренд: сейчас ${meta.trend >= 1 ? '+' : ''}${Math.round((meta.trend - 1) * 100)}% к прошлому году. История — с ${dateRu(meta.history_from)}. Средняя неделя прогноза — ${one(meta.avg_week)}.`
+    document.getElementById('cal-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' по месяцам';
+    const M_ = rowsOf('season_months');
+    document.getElementById('cal-sub').textContent = M_.length
+      ? `Прогноз месяца = уже записано + сколько обычно ещё дозаписывают к этому сроку. «Обычно» — те же дни прошлых лет (тот же день недели), с поправкой на тренд: сейчас ${meta.trend >= 1 ? '+' : ''}${Math.round((meta.trend - 1) * 100)}% к прошлому году. История — с ${dateRu(meta.history_from)}.`
       : 'Нет истории праздников — загрузите её во вкладке «Подключения»';
-    drawSeasonChart('cal', W_);
+    drawSeasonChart('cal', M_);
     // каникулы и праздники впереди: насколько обычно меньше
     const list = document.getElementById('cal-special'); list.replaceChildren();
     const todayIso = new Date().toISOString().slice(0, 10);
@@ -4412,13 +4416,11 @@ dash.calc('journal_counts', {
     // месяцы
     const ml = document.getElementById('cal-months'); ml.replaceChildren();
     const MS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-    const byKey = {}; for (const r of rowsOf('season_months')) byKey[r.year + '-' + r.month] = r;
-    for (const r of rowsOf('season_months').filter((x) => x.forecast != null)) {
-      const ago = byKey[(r.year - 1) + '-' + r.month];
+    for (const r of M_) {
       const row = el('div', 'ph-cal-row');
       row.append(el('span', 'ph-cal-k', `${MS[r.month - 1]} ${r.year}`),
-        el('span', '', `прогноз ~${int(r.forecast)} · записано ${int(r.booked)}`),
-        el('b', '', ago && ago.actual != null ? `год назад ${int(ago.actual)}` : '—'));
+        el('span', '', `прогноз ~${int(r.forecast)} · записано ${int(r.booked)}` + ((r.special || []).length ? ' · ' + r.special.join(', ') : '')),
+        el('b', '', r.year_ago != null ? `год назад ${int(r.year_ago)}` : '—'));
       ml.append(row);
     }
     // как считается погода

@@ -25,12 +25,12 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..config import load_rules
-from ..models import Lead, PartyHistory
-from .bookings_by_day import panel_slots
+from .bookings_by_day import party_pairs
 
 # Каникулы московских школ (модульная система ДОНМ — большинство школ Москвы) и праздники.
-# Источники: рекомендации Минпросвещения и ДОНМ на 2025/26 и 2026/27; 2024/25 и весна — ориентир, школы могут сдвигать.
+# 2026/27 сверено 13.12.2026: Минпросвещения — зимние 31.12.2026–10.01.2027 (модульные школы Москвы — с 30.12);
+# модули: 5–11.10, 16–22.11, 15–21.02.2027, 5–11.04.2027, лето с 26.05. Школа вправе сдвинуть на 1–2 дня.
+# К неделе каникул прибавлены выходные перед ней. 2024/25 и 2025/26 — ориентир.
 SPECIAL: list[tuple[str, str, str, str]] = [
     # (с, по, название, вид) — вид: school (каникулы), new_year, holiday (праздники и длинные выходные), summer
     ("2024-05-27", "2024-08-31", "Летние каникулы", "summer"),
@@ -52,15 +52,16 @@ SPECIAL: list[tuple[str, str, str, str]] = [
     ("2026-04-04", "2026-04-12", "Весенние каникулы", "school"),
     ("2026-05-01", "2026-05-11", "Майские праздники", "holiday"),
     ("2026-05-27", "2026-08-31", "Летние каникулы", "summer"),
-    ("2026-10-05", "2026-10-11", "Осенние каникулы (1)", "school"),
+    ("2026-10-03", "2026-10-11", "Осенние каникулы (1)", "school"),
     ("2026-10-31", "2026-11-04", "День народного единства", "holiday"),
-    ("2026-11-15", "2026-11-23", "Осенние каникулы (2)", "school"),
-    ("2026-12-31", "2027-01-10", "Новогодние каникулы", "new_year"),
-    ("2027-02-20", "2027-02-28", "Зимние каникулы", "school"),
+    ("2026-11-14", "2026-11-22", "Осенние каникулы (2)", "school"),
+    ("2026-12-30", "2027-01-10", "Новогодние каникулы", "new_year"),
+    ("2027-02-13", "2027-02-21", "Зимние каникулы", "school"),
+    ("2027-02-21", "2027-02-23", "23 Февраля", "holiday"),
     ("2027-03-06", "2027-03-08", "8 Марта", "holiday"),
     ("2027-04-03", "2027-04-11", "Весенние каникулы", "school"),
     ("2027-05-01", "2027-05-09", "Майские праздники", "holiday"),
-    ("2027-05-27", "2027-08-31", "Летние каникулы", "summer"),
+    ("2027-05-26", "2027-08-31", "Летние каникулы", "summer"),
 ]
 
 
@@ -81,32 +82,14 @@ class Season:
 
     def __init__(self, session: Session, today: date):
         self.today = today
-        slots = panel_slots(session)
-        panel_from = min((p for p, _ in slots), default=None)
-        hist = session.execute(select(PartyHistory.party_date, PartyHistory.sold_date, PartyHistory.parties)).all()
-        self.actual: Counter = Counter()   # праздники по дню праздника (прошедшие и записанные)
+        self.actual: Counter = Counter()   # праздники по дню праздника (прошедшие и записанные) — как на графике
         leads: list[int] = []               # за сколько дней до праздника продали
-        for p, s, n in hist:
-            if panel_from and p >= panel_from:
+        for p, s, n in party_pairs(session):
+            if s > today:
                 continue
             self.actual[p] += n
             if p < today and s <= p:
                 leads += [(p - s).days] * n
-        for p, s in slots:
-            self.actual[p] += 1
-            if p < today and s and s <= p:
-                leads.append((p - s).days)
-        # без истории YCLIENTS — праздники по заявкам консоли (дата праздника, день заявки)
-        hist_from = min((r[0] for r in hist), default=None)
-        booked = list(load_rules()["leads"]["booked_statuses"])
-        for p, created, sold in session.execute(select(Lead.party_date, Lead.first_touch_at, Lead.booked_at)
-                                                .where(Lead.status.in_(booked), Lead.party_date.is_not(None))):
-            if (hist_from and p >= hist_from) or (panel_from and p >= panel_from):
-                continue
-            self.actual[p] += 1
-            s0 = sold or (created.date() if created else None)
-            if p < today and s0 and s0 <= p:
-                leads.append((p - s0).days)
         self.first = min(self.actual) if self.actual else None
         recent = [t for t in leads[-2000:]]
         self._lead = sorted(recent)
@@ -185,13 +168,23 @@ def forecast(session: Session, today: date, weeks: int = 26) -> dict:
     avg = sum(vals) / len(vals) if vals else 0
     for r in rows:
         r["mark"] = "peak" if avg and r["forecast"] >= avg * 1.2 else "dip" if avg and r["forecast"] <= avg * 0.75 else ""
-    # месяцы: норма текущего года, факт прошлых лет
+    # месяцы (Андрей 13.12.2026: прогноз нужен по месяцам): текущий и 11 следующих.
+    # прогноз = что уже прошло + по каждому будущему дню: уже записано + ещё допишут (норма дня × доля, которая
+    # обычно записывается позже, чем за столько дней). Поэтому прогноз не бывает меньше записанного.
     months = []
-    for k in range(-12, 7):
+    for k in range(12):
         y, m = today.year + (today.month - 1 + k) // 12, (today.month - 1 + k) % 12 + 1
         m1, m2 = date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
-        months.append({"year": y, "month": m, "actual": s._sum(m1, m2) if m1 < today else None,
-                       "forecast": round(s.norm_sum(m1, m2)) if m2 >= today else None,
-                       "booked": s._sum(m1, m2)})
+        f, d = 0.0, m1
+        while d <= m2:
+            f += s.actual.get(d, 0)
+            if d >= today:
+                f += s.norm(d) * (1 - s.share((d - today).days))
+            d += timedelta(days=1)
+        ya1, ya2 = date(y - 1, m, 1), date(y - 1, m, calendar.monthrange(y - 1, m)[1])
+        months.append({"year": y, "month": m, "current": k == 0,
+                       "forecast": round(f), "booked": s._sum(m1, m2), "norm": round(s.norm_sum(m1, m2)),
+                       "year_ago": s._sum(ya1, ya2) if s.first and s.first <= ya1 else None,
+                       "special": [p["name"] for p in special_periods() if p["from"] <= m2.isoformat() and p["to"] >= m1.isoformat()]})
     return {"weeks": rows, "months": months, "trend": round(s.trend, 2), "avg_week": round(avg, 1),
             "special": special_periods(), "history_from": s.first.isoformat() if s.first else None}
