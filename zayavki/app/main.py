@@ -1871,6 +1871,7 @@ def register(app: FastAPI) -> None:
             raise HTTPException(422, "Не больше 31 дня за один раз")
         total = {"added": 0, "updated": 0, "skipped": 0, "seen": 0}
         keys = telephony.keys(s)
+        ats_users = telephony.sync_ats_users(s, keys)      # заодно имена сотрудников АТС
         day = d1
         try:
             while day <= d2:        # по дням: у истории АТС нет постраничной выдачи
@@ -1880,7 +1881,7 @@ def register(app: FastAPI) -> None:
                 day += timedelta(days=1)
         except telephony.AtsError as e:
             raise HTTPException(502, str(e))
-        return total
+        return {**total, "ats_users": ats_users}
 
     @app.get("/api/calls/{call_id}/record")
     async def call_record(call_id: int, request: Request, dl: int = 0, user: User = Depends(current_user),

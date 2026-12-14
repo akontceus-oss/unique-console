@@ -393,6 +393,16 @@ class LeadEvent(Base):
     user: Mapped[User | None] = relationship()
 
 
+class AtsUser(Base):
+    """Сотрудник ВАТС МегаФон (справочник из АТС): чтобы у звонка было видно имя учётной записи АТС,
+    даже если она не закреплена за менеджером панели — например, общий телефон администраторов."""
+    __tablename__ = "ats_users"
+    login: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), default="")
+    ext: Mapped[str] = mapped_column(String(32), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
 class Call(Base):
     """Звонок через ВАТС МегаФон. Строку создаёт событие (event) или итог звонка (history);
     итог дописывает длительность, статус и ссылку на запись. Ключ — callid АТС."""
