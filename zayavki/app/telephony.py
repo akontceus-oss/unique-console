@@ -17,7 +17,7 @@ import socket
 from datetime import date, datetime, time, timedelta, timezone
 from urllib.parse import urlsplit
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .clock import now
@@ -197,10 +197,10 @@ def call_out(c: Call, *, export: bool = False) -> dict:
 
 
 def _with_banquet(d: dict, lead: Lead | None) -> dict:
-    """В списках показываем имя банкетного менеджера, а не логин АТС: того, кто говорил (если его «Логин в АТС»
-    вписан), иначе — менеджера заявки клиента."""
-    if not d["manager"] and lead is not None and lead.manager:
-        d["manager"], d["manager_color"], d["manager_from_lead"] = lead.manager.name, lead.manager.color, True
+    """«manager» — тот, кто говорил (сотрудник АТС, чей «Логин в АТС» вписан менеджеру). Банкетный менеджер
+    заявки клиента — отдельно, в «lead_manager»: это часто другой человек, подменять одного другим нельзя."""
+    if lead is not None and lead.manager:
+        d["lead_manager"], d["lead_manager_color"] = lead.manager.name, lead.manager.color
     return d
 
 
@@ -221,13 +221,12 @@ def list_calls(s: Session, *, d1: date | None, d2: date | None, manager_id: int 
         conds.append(Call.started_at >= datetime.combine(d1, time.min))
     if d2:
         conds.append(Call.started_at < datetime.combine(d2 + timedelta(days=1), time.min))
-    # менеджер звонка — кто говорил, а если его логин АТС не вписан — банкетный менеджер заявки
+    # отбор по менеджеру: его звонки (говорил он) и звонки по его заявкам
     if manager_id == -1:
         conds.append(Call.manager_id.is_(None))
         conds.append(or_(Call.lead_id.is_(None), Call.lead_id.in_(select(Lead.id).where(Lead.manager_id.is_(None)))))
     elif manager_id:
-        conds.append(or_(Call.manager_id == manager_id,
-                         and_(Call.manager_id.is_(None), Call.lead_id.in_(select(Lead.id).where(Lead.manager_id == manager_id)))))
+        conds.append(or_(Call.manager_id == manager_id, Call.lead_id.in_(select(Lead.id).where(Lead.manager_id == manager_id))))
     if direction in ("in", "out"):
         conds.append(Call.direction == direction)
     q = (q or "").strip()
