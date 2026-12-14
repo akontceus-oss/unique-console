@@ -55,13 +55,18 @@ def parse_start(raw: str) -> datetime | None:
     return None
 
 
+def ats_name(login: str) -> str:
+    """Логин АТС без адреса: в кабинете он показан как liana@vats….megapbx.ru, а в звонках приходит liana."""
+    return (login or "").strip().lower().split("@")[0]
+
+
 def find_manager(s: Session, data: dict) -> User | None:
     """Сотрудник АТС → менеджер панели: по полю «логин в АТС» (логин, внутренний или прямой номер)."""
-    keys = {k.lower() for k in (_s(data.get("user")), _s(data.get("ext")), _s(data.get("telnum"))) if k}
+    keys = {ats_name(k) for k in (_s(data.get("user")), _s(data.get("ext")), _s(data.get("telnum"))) if k}
     if not keys:
         return None
     for u in s.scalars(select(User).where(User.ats_login != "")):
-        if u.ats_login.strip().lower() in keys:
+        if ats_name(u.ats_login) in keys:
             return u
     tel = normalize_phone(_s(data.get("telnum")))
     if tel:
@@ -89,13 +94,14 @@ def _call(s: Session, callid: str) -> Call:
 
 def relink_manager(s: Session, u: User) -> int:
     """Менеджеру вписали «Логин в АТС» — его прежние звонки (уже загруженные) привязываем к нему."""
-    login = (u.ats_login or "").strip().lower()
+    login = ats_name(u.ats_login)
     if not login:
         return 0
     n = 0
-    for c in s.scalars(select(Call).where(Call.manager_id.is_(None), func.lower(Call.ats_user) == login)):
-        c.manager_id = u.id
-        n += 1
+    for c in s.scalars(select(Call).where(Call.manager_id.is_(None), Call.ats_user != "")):
+        if ats_name(c.ats_user) == login:
+            c.manager_id = u.id
+            n += 1
     return n
 
 
@@ -389,7 +395,9 @@ def status(s: Session, *, days: int = 7, probe: bool = False, today: date | None
            "days": days, "stats": res["stats"], "by_manager": by_manager,
            "managers_with_login": s.scalar(select(func.count(User.id)).where(User.ats_login != "", User.active.is_(True))) or 0,
            "unlinked_users": sorted({u for u in s.scalars(select(Call.ats_user).where(
-               Call.manager_id.is_(None), Call.ats_user != "").distinct().limit(30))})}
+               Call.manager_id.is_(None), Call.ats_user != "").distinct().limit(30))} - {
+               x for x in s.scalars(select(Call.ats_user).where(Call.ats_user != "").distinct())
+               if ats_name(x) in {ats_name(l) for l in s.scalars(select(User.ats_login).where(User.ats_login != ""))}})}
     if probe and out["ats"]:
         try:
             fetch_history(today, today, k=k, limit=1)
