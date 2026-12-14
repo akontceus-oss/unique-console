@@ -88,7 +88,7 @@ async function boot() {
     $("#f-status").before(row);
     row.append($("#q-box"), $("#f-status"), $("#f-quick"), $(".period-box"));
   }
-  if (["owner", "director"].includes(state.me.role)) $('#tabs [data-tab="leads"]').after($('#tabs [data-tab="team"]'), $('#tabs [data-tab="salary"]'));
+  if (["owner", "director"].includes(state.me.role)) $('#tabs [data-tab="leads"]').after($('#tabs [data-tab="team"]'), $('#tabs [data-tab="salary"]'), $('#tabs [data-tab="calls"]'));
   $$(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   $$(".owner-only").forEach((el) => el.classList.toggle("hidden", !isOwner()));
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", state.me.role !== "owner"));
@@ -890,7 +890,9 @@ async function openLead(id) {
     ${isOwner() ? (l.status === "удалена"
       ? `<div class="note del-lead">🗑 Заявка удалена: её не видно в таблице, журнале и сводке. <button type="button" class="btn" id="l-restore">Вернуть заявку</button></div>`
       : `<div class="del-lead" id="l-dellead"><button type="button" class="btn danger" id="l-dellead-1">Удалить заявку</button></div>`) : ""}
+    <div id="l-calls"></div>
     <div class="history">${data.history.map(historyLine).join("")}</div>`;
+  loadCalls(l.id);
   // бронь: при смене даты, комнаты или времени — проверка правил и серые занятые слоты
   const bval = () => ({ date: $("#l-body [data-k=booking_date] input").value, room: $("#l-body [data-k=booking_room] input").value,
     time: $("#l-body [data-k=booking_time] input").value, hours: +$("#l-body [data-k=booking_hours] input").value || 3, rh: l.booking_room_hours || {}, pk: l.booking_room_packages || {} });
@@ -1768,7 +1770,7 @@ $$("#tabs .tab").forEach((b) => (b.onclick = () => {
   $$("#tabs .tab").forEach((x) => x.classList.toggle("active", x === b));
   document.body.dataset.tab = b.dataset.tab;            // поиск в шапке нужен только на «Заявках»
   $$(".tab-body").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
-  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, salary: renderSalary, employees: renderEmployees, settings: renderSettings, tariffs: renderTariffs })[b.dataset.tab]();
+  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, salary: renderSalary, employees: renderEmployees, settings: renderSettings, tariffs: renderTariffs, calls: renderCalls })[b.dataset.tab]();
 }));
 
 // ------------------------------------------------------------ расписание
@@ -1887,9 +1889,10 @@ document.addEventListener("change", async (e) => {
 const ROLE_NAMES = { owner: "Разработчик", director: "Директор", admin: "Администратор", senior: "Старший банкетный менеджер", manager: "Банкетный менеджер" };
 async function renderUsers() {
   const users = await api("/api/users");
-  $("#users-table").innerHTML = `<tr><th>Имя</th><th>Логин</th><th>Роль</th><th>Телефон</th><th>Telegram</th>${state.me.role === "owner" ? '<th title="Может переключаться на вид «Таблица»">Таблица</th>' : ""}<th>Цвет</th><th></th></tr>` + users.map((u) => `
+  $("#users-table").innerHTML = `<tr><th>Имя</th><th>Логин</th><th>Роль</th><th>Телефон</th><th>Telegram</th><th title="Логин сотрудника в ВАТС МегаФон или внутренний номер: по нему звонки привязываются к менеджеру">Логин в АТС</th>${state.me.role === "owner" ? '<th title="Может переключаться на вид «Таблица»">Таблица</th>' : ""}<th>Цвет</th><th></th></tr>` + users.map((u) => `
     <tr style="${u.active ? "" : "opacity:.5"}"><td>${esc(u.name)}</td><td>${esc(u.login)}</td><td>${roleSelect(u)}</td><td class="edit-cell" data-f="phone" data-id="${u.id}" data-v="${esc(u.phone)}" title="Нажмите, чтобы изменить телефон">${esc(u.phone) || '<span class="muted">добавить</span>'}</td>
     <td class="edit-cell" data-f="telegram" data-id="${u.id}" data-v="${esc(u.telegram || "")}" title="Ник в Telegram — бот упомянет менеджера в напоминаниях">${esc(u.telegram || "") || '<span class="muted">добавить</span>'}</td>
+    <td class="edit-cell" data-f="ats_login" data-id="${u.id}" data-v="${esc(u.ats_login || "")}" title="Логин в ВАТС МегаФон или внутренний номер">${esc(u.ats_login || "") || '<span class="muted">добавить</span>'}</td>
     ${state.me.role === "owner" ? `<td><label class="switch" title="Разрешить вид «Таблица»"><input type="checkbox" class="allow-table" data-id="${u.id}" ${u.allow_table ? "checked" : ""}><span></span></label></td>` : ""}
     <td><input type="color" class="user-color" data-id="${u.id}" value="${esc(u.color || "#4f7cff")}" title="Нажмите, чтобы выбрать цвет"></td>
     <td><button class="btn small" data-act="${u.active ? "off" : "on"}" data-id="${u.id}">${u.active ? "Отключить" : "Вернуть"}</button>
@@ -1920,7 +1923,7 @@ async function renderUsers() {
   $$("#users-table .edit-cell").forEach((td) => (td.onclick = () => {
     if (td.querySelector("input")) return;
     const old = td.dataset.v, f = td.dataset.f;
-    td.innerHTML = `<input type="${f === "phone" ? "tel" : "text"}" value="${esc(old)}" placeholder="${f === "phone" ? "+7 9__ ___-__-__" : "@ник"}" style="width:100%;min-width:140px">`;
+    td.innerHTML = `<input type="${f === "phone" ? "tel" : "text"}" value="${esc(old)}" placeholder="${f === "phone" ? "+7 9__ ___-__-__" : f === "ats_login" ? "логин или внутр. номер" : "@ник"}" style="width:100%;min-width:140px">`;
     const inp = td.querySelector("input");
     inp.focus(); inp.select();
     let done = false;
@@ -1929,7 +1932,7 @@ async function renderUsers() {
       done = true;
       const v = inp.value.trim();
       if (save && v !== old) {
-        try { await api("/api/users/" + td.dataset.id, { method: "PATCH", body: { [f]: v } }); toast(f === "phone" ? "Телефон сохранён" : "Telegram сохранён"); }
+        try { await api("/api/users/" + td.dataset.id, { method: "PATCH", body: { [f]: v } }); toast(f === "phone" ? "Телефон сохранён" : f === "ats_login" ? "Логин АТС сохранён" : "Telegram сохранён"); }
         catch (err) { toast("Не сохранилось: " + esc(err.message)); }
       }
       renderUsers();

@@ -50,4 +50,24 @@ with session_scope() as s:
             lead.taken_at = at + timedelta(minutes=5)
             lead.touched_at = at + timedelta(minutes=30)
     clock.freeze(None)
+    # звонки ВАТС МегаФон: для вкладки «Записи разговоров» и «Истории разговоров» в карточке (записи — пример адреса)
+    from app import telephony
+    ms[0].ats_login, ms[1].ats_login = "liana", "ekaterina"
+    s.flush()
+    demo_calls = [
+        (-2, "11:02", "in", "79506993082", "liana", "Success", 252, True),
+        (-2, "16:40", "out", "79506993082", "liana", "Success", 95, True),
+        (-1, "10:05", "in", "79857002777", "", "Missed", 0, False),
+        (-1, "10:31", "out", "79857002777", "ekaterina", "Success", 178, True),
+        (-1, "15:12", "in", "79160921910", "ekaterina", "Success", 341, True),
+        (0, "09:48", "in", "79031234567", "", "Missed", 0, False),
+        (0, "10:15", "out", "79939209539", "liana", "Busy", 0, False),
+        (0, "10:22", "out", "79939209539", "liana", "Success", 64, True),
+    ]
+    for i, (day, hm, typ, phone, user, status, dur, rec) in enumerate(demo_calls):
+        local = datetime.combine((t + timedelta(days=day)).date(), datetime.strptime(hm, "%H:%M").time())
+        utc = local.replace(tzinfo=telephony.get_settings().tz).astimezone(telephony.timezone.utc)
+        telephony.handle(s, {"cmd": "history", "type": typ, "callid": f"demo-{i}", "phone": phone, "user": user,
+                             "diversion": "74951234567", "start": utc.strftime("%Y%m%dT%H%M%SZ"), "duration": dur,
+                             "status": status, "link": f"https://records.example.com/demo-{i}.mp3" if rec else ""})
 print("Готово. Вход: owner / demo123, менеджеры liana, ekaterina, egor, nikita / demo123")

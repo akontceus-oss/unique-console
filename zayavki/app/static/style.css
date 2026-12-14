@@ -1979,3 +1979,75 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #l-title .lt-emp { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--muted, #86868b); }
   #l-title .lt-sub.has-mgr .lt-dot { display: none; }
 }
+
+/* Записи разговоров (ВАТС МегаФон): вкладка и «История разговоров» в карточке (14.12) */
+.c-period { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.c-dates { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border-radius: 999px; padding: 4px 12px; }
+.c-dates input { border: 0; background: none; padding: 4px 0; font: inherit; color: var(--text); }
+.c-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.c-stat { background: var(--panel); border-radius: 22px; padding: 14px 18px; display: grid; gap: 2px; }
+.c-stat b { font-size: 28px; font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.c-stat span { font-size: 13px; color: var(--muted); }
+.c-stat.bad { background: var(--c-late); }
+.c-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.c-filters input[type=search], .c-filters select { border: 0; background: var(--panel); border-radius: 999px; padding: 9px 16px; font: inherit; }
+.c-filters input[type=search] { flex: 1 1 220px; max-width: 340px; }
+#c-sync { margin-left: auto; border-radius: 999px; }
+.c-day { margin: 20px 4px 8px; font-size: 15px; font-weight: 600; }
+.c-day .muted { font-weight: 400; margin-left: 4px; }
+.c-list, .calls { display: grid; gap: 6px; }
+.c-empty { padding: 40px 0; text-align: center; }
+#c-more { display: block; margin: 16px auto 0; border-radius: 999px; }
+.c-help { margin-top: 20px; background: var(--panel); border-radius: 22px; padding: 14px 18px; font-size: 14px; }
+.c-help summary { cursor: pointer; font-weight: 600; }
+.c-help ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.c-help code { background: var(--bg); border-radius: 6px; padding: 1px 6px; font-size: 13px; word-break: break-all; }
+
+.calls { margin: 18px 0 8px; }
+.calls-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 2px; }
+.call-row { display: grid; grid-template-columns: 34px 150px minmax(150px, 1.1fr) minmax(110px, .7fr) minmax(260px, 2fr); align-items: center; gap: 4px 14px; padding: 10px 16px 10px 12px; border-radius: 18px; background: var(--panel); font-size: 14px; transition: box-shadow .15s; }
+.call-row.in-card { grid-template-columns: 34px 132px minmax(90px, .6fr) minmax(200px, 2fr); background: var(--bg); }
+.call-row.missed { background: var(--c-late); }
+.call-row.playing { box-shadow: inset 0 0 0 2px var(--brand); }
+.cr-dir { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #ddf1e5; color: #1f7a4d; }
+.cr-dir.out { background: #e4e0fb; color: var(--brand); }
+.call-row.missed .cr-dir { background: #fff; color: #b02a35; }
+.cr-when { display: grid; line-height: 1.25; }
+.cr-when b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cr-kind { font-size: 12px; color: var(--muted); }
+.cr-kind em { font-style: normal; color: #b02a35; font-weight: 600; }
+.cr-who { display: grid; line-height: 1.3; min-width: 0; }
+.cr-lead { all: unset; cursor: pointer; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-lead:hover { color: var(--brand); }
+.cr-phone { color: var(--muted); text-decoration: none; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cr-mgr { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-mgr i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.cr-player { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cr-player.none { justify-content: flex-end; }
+.cr-play { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; transition: transform .1s; }
+.cr-play:hover { transform: scale(1.06); }
+.cr-player.on .cr-play { background: var(--text); }
+.cr-track { flex: 1; height: 22px; display: flex; align-items: center; cursor: pointer; position: relative; min-width: 60px; outline: none; }
+.cr-track::before { content: ""; position: absolute; left: 0; right: 0; height: 6px; border-radius: 3px; background: var(--soft); }
+.call-row.missed .cr-track::before { background: rgba(0,0,0,.12); }
+.cr-track i { position: relative; height: 6px; border-radius: 3px; background: var(--brand); width: 0; }
+.cr-player.on .cr-track i::after { content: ""; position: absolute; right: -7px; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px var(--panel); }
+.cr-track:focus-visible::before { box-shadow: 0 0 0 2px var(--brand); }
+.cr-time { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
+.cr-player.on .cr-time { color: var(--text); min-width: 86px; }
+.cr-speed { flex: none; border: 0; background: var(--soft); border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 600; cursor: pointer; min-width: 44px; color: var(--text); }
+.cr-dl { flex: none; color: var(--muted); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; }
+.cr-dl:hover { background: var(--soft); color: var(--text); }
+@media (max-width: 900px) {
+  .c-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .c-stat { padding: 10px 14px; border-radius: 18px; } .c-stat b { font-size: 22px; }
+  .call-row, .call-row.in-card { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); padding: 10px 12px; }
+  .call-row .cr-mgr { grid-column: 2 / -1; font-size: 13px; }
+  .call-row.in-card .cr-mgr { grid-column: 3; }
+  .call-row .cr-player { grid-column: 1 / -1; }
+  .cr-player.none:empty, .cr-player.none { display: none; }
+  .c-filters input[type=search] { max-width: none; flex-basis: 100%; }
+  #c-sync { margin-left: 0; }
+  #tab-calls .period-quick { display: inline-flex; }
+  #tab-calls .period-quick button { flex: none; padding: 8px 12px; }
+}

@@ -39,6 +39,7 @@
       <button data-tab="settings" class="tab staff-only hidden">Настройки</button>
       <button data-tab="team" class="tab">Сводка</button>
       <button data-tab="salary" class="tab owner-only hidden">Зарплата</button>
+      <button data-tab="calls" class="tab owner-only hidden">Записи разговоров</button>
     </nav>
     <!-- поиск в шапке (на телефоне): кружок со значком, по нажатию раскрывается -->
     <div class="q-box" id="q-box"></div>
@@ -211,6 +212,26 @@
       <div id="salary"></div>
     </section>
 
+    <!-- записи разговоров ВАТС МегаФон — только разработчик и директор -->
+    <section id="tab-calls" class="tab-body hidden">
+      <div class="t-head"><h2>Записи разговоров</h2>
+        <div class="t-period c-period">
+          <div class="seg period-quick" id="c-quick">
+            <button type="button" data-cq="today">Сегодня</button><button type="button" data-cq="yesterday">Вчера</button><button type="button" data-cq="week">7 дней</button><button type="button" data-cq="month">30 дней</button>
+          </div>
+          <label class="c-dates"><input type="date" id="c-from" aria-label="С даты"><span>–</span><input type="date" id="c-to" aria-label="По дату"></label>
+        </div></div>
+      <div class="c-stats" id="c-stats"></div>
+      <div class="c-filters">
+        <input type="search" id="c-q" placeholder="Номер или имя клиента" autocomplete="off">
+        <select id="c-manager" aria-label="Менеджер"></select>
+        <div class="seg period-quick" id="c-dir"><button type="button" data-cd="">Все</button><button type="button" data-cd="in">Входящие</button><button type="button" data-cd="out">Исходящие</button></div>
+        <div class="seg period-quick" id="c-kind"><button type="button" data-ck="">Любые</button><button type="button" data-ck="record">С записью</button><button type="button" data-ck="missed">Без ответа</button></div>
+        <button type="button" class="btn hidden" id="c-sync" title="Запросить у АТС звонки за выбранный период">Догрузить из АТС</button>
+      </div>
+      <div id="calls"></div>
+    </section>
+
     <section id="tab-team" class="tab-body hidden">
       <div class="t-head"><h2>Сводка</h2>
         <!-- период сводки: «Сегодня | Декабрь» (стрелки листают месяцы) и календарик с любыми датами -->
@@ -287,5 +308,6 @@
 <div id="toasts" class="toasts"></div>
 <script src="/static/sounds.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/calls.js"></script>
 </body>
 </html>
