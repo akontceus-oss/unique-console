@@ -333,3 +333,26 @@ def test_history_real_ats_cases(tel, monkeypatch):
     c.patch(f"/api/users/{liana}", json={"ats_login": "Liana"})
     after = c.get("/api/calls?date_from=2026-11-01&date_to=2026-11-01").json()
     assert all(x["manager"] == "Лиана" for x in after["calls"]) and after["setup"]["unlinked_users"] == []
+
+
+def test_banquet_manager_name_instead_of_ats_login(tel):
+    """Андрей 14.12: в списке вместо логина АТС — имя банкетного менеджера."""
+    c = login(tel)
+    liana = make_manager(c, "liana", "Лиана")
+    egor = make_manager(c, "egor", "Егор")
+    lead_id = new_lead(c)
+    c.patch(f"/api/leads/{lead_id}", json={"manager_id": liana})
+    ats(tel, cmd="history", type="in", callid="b1", phone="79506993082", user="admin", start="20261105T090000Z",
+        duration="30", status="Success")
+    ats(tel, cmd="history", type="in", callid="b2", phone="79990001122", user="admin", start="20261105T100000Z",
+        duration="30", status="Success")
+    rows = {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()["calls"]}
+    assert rows["b1"]["manager"] == "Лиана" and rows["b1"]["manager_from_lead"] is True and rows["b1"]["ats_user"] == "admin"
+    assert rows["b2"]["manager"] == "" and rows["b2"]["ats_user"] == "admin"          # заявки нет — остаётся логин
+    assert c.get(f"/api/leads/{lead_id}/calls").json()["calls"][0]["manager"] == "Лиана"
+    by = lambda m: [x["callid"] for x in c.get(f"/api/calls?date_from=2026-11-05&date_to=2026-11-05&manager_id={m}").json()["calls"]]
+    assert by(liana) == ["b1"] and by(egor) == [] and by(-1) == ["b2"]
+    # логин вписан — показываем того, кто говорил
+    c.patch(f"/api/users/{egor}", json={"ats_login": "admin"})
+    rows = {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()["calls"]}
+    assert rows["b1"]["manager"] == "Егор" and "manager_from_lead" not in rows["b1"]

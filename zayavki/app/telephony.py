@@ -17,7 +17,7 @@ import socket
 from datetime import date, datetime, time, timedelta, timezone
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from .clock import now
@@ -196,10 +196,18 @@ def call_out(c: Call, *, export: bool = False) -> dict:
     return out
 
 
+def _with_banquet(d: dict, lead: Lead | None) -> dict:
+    """В списках показываем имя банкетного менеджера, а не логин АТС: того, кто говорил (если его «Логин в АТС»
+    вписан), иначе — менеджера заявки клиента."""
+    if not d["manager"] and lead is not None and lead.manager:
+        d["manager"], d["manager_color"], d["manager_from_lead"] = lead.manager.name, lead.manager.color, True
+    return d
+
+
 def calls_for_lead(s: Session, lead: Lead) -> list[dict]:
     """История разговоров в карточке: звонки, привязанные к заявке, и все звонки с её номера."""
     q = select(Call).where(or_(Call.lead_id == lead.id, *( [Call.phone_norm == lead.phone_norm] if lead.phone_norm else [])))
-    return [call_out(c) for c in s.scalars(q.order_by(Call.started_at.desc()).limit(100))]
+    return [_with_banquet(call_out(c), lead) for c in s.scalars(q.order_by(Call.started_at.desc()).limit(100))]
 
 
 # ---------------------------------------------------------------- вкладка «Записи разговоров»
@@ -213,10 +221,13 @@ def list_calls(s: Session, *, d1: date | None, d2: date | None, manager_id: int 
         conds.append(Call.started_at >= datetime.combine(d1, time.min))
     if d2:
         conds.append(Call.started_at < datetime.combine(d2 + timedelta(days=1), time.min))
+    # менеджер звонка — кто говорил, а если его логин АТС не вписан — банкетный менеджер заявки
     if manager_id == -1:
         conds.append(Call.manager_id.is_(None))
+        conds.append(or_(Call.lead_id.is_(None), Call.lead_id.in_(select(Lead.id).where(Lead.manager_id.is_(None)))))
     elif manager_id:
-        conds.append(Call.manager_id == manager_id)
+        conds.append(or_(Call.manager_id == manager_id,
+                         and_(Call.manager_id.is_(None), Call.lead_id.in_(select(Lead.id).where(Lead.manager_id == manager_id)))))
     if direction in ("in", "out"):
         conds.append(Call.direction == direction)
     q = (q or "").strip()
@@ -275,7 +286,7 @@ def list_calls(s: Session, *, d1: date | None, d2: date | None, manager_id: int 
         d["lead_id"] = lead.id if lead else None
         d["client"] = (lead.name or "") if lead else ""
         d["lead_status"] = (lead.status or "") if lead else ""
-        out.append(d)
+        out.append(_with_banquet(d, lead))
     return {"calls": out, "found": found, "stats": stats}
 
 

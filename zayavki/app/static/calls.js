@@ -33,7 +33,7 @@ function callRowHTML(c, { card = false } = {}) {
       <span class="cr-dir ${out ? "out" : "in"}" title="${out ? "Исходящий" : "Входящий"}">${CALL_ICONS[out ? "out" : "in"]}</span>
       <div class="cr-when"><b>${fmtTime(c.started_at)}</b>${card ? `<span class="muted small">${fmtDate(c.started_at)}</span>` : ""}<span class="cr-kind">${out ? "исходящий" : "входящий"}${state_ ? ` · <em>${state_}</em>` : ""}</span></div>
       ${who}
-      <div class="cr-mgr">${c.manager ? `<i style="background:${esc(c.manager_color || "#8a8f98")}"></i>${esc(c.manager)}` : `<span class="muted">${esc(c.ats_user || c.group_name || "—")}</span>`}</div>
+      <div class="cr-mgr" title="${esc((c.manager_from_lead ? "Банкетный менеджер заявки" : c.manager ? "Говорил менеджер" : "Сотрудник АТС") + (c.ats_user ? " · логин в АТС: " + c.ats_user : ""))}">${c.manager ? `<i style="background:${esc(c.manager_color || "#8a8f98")}"></i>${esc(c.manager)}` : `<span class="muted">${esc(c.ats_user || c.group_name || "—")}</span>`}</div>
       ${player}
     </div>`;
 }
