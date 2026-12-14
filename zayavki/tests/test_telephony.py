@@ -395,3 +395,19 @@ def test_history_keeps_redials_apart_and_tolerates_odd_answers(tel, monkeypatch)
     monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(400, text="bad period"))
     with pytest.raises(telephony.AtsError, match="400: bad period"):
         telephony.fetch_history(date(2026, 11, 1), date(2026, 11, 1))
+
+
+def test_ats_login_with_domain_matches(tel):
+    """Андрей вписал логины как в кабинете ВАТС — liana@vats134956.megapbx.ru; в звонках приходит liana."""
+    c = login(tel)
+    liana = make_manager(c, "liana", "Лиана")
+    ats(tel, cmd="history", type="in", callid="d1", phone="79161112233", user="liana", start="20261105T090000Z",
+        duration="30", status="Success")
+    c.patch(f"/api/users/{liana}", json={"ats_login": "Liana@vats134956.megapbx.ru"})     # прежний звонок привязался
+    ats(tel, cmd="history", type="in", callid="d2", phone="79161112233", user="liana", start="20261105T100000Z",
+        duration="30", status="Success")
+    ats(tel, cmd="history", type="in", callid="d3", phone="79161112233", user="admin", start="20261105T110000Z",
+        duration="30", status="Success")
+    r = c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()
+    assert {x["callid"]: x["manager"] for x in r["calls"]} == {"d1": "Лиана", "d2": "Лиана", "d3": ""}
+    assert r["setup"]["unlinked_users"] == ["admin"]
