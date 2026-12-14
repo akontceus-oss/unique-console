@@ -1,4 +1,6 @@
 """ВАТС МегаФон: приём звонков, привязка к заявке и менеджеру, ответ на contact, выгрузка для консоли."""
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -357,3 +359,39 @@ def test_speaker_and_banquet_manager_are_shown_separately(tel):
     rows = get()
     assert rows["b1"]["manager"] == "Егор" and rows["b1"]["lead_manager"] == "Лиана" and rows["b2"]["manager"] == "Егор"
     assert by(egor) == ["b2", "b1"] and by(liana) == ["b1"]
+
+
+def test_history_keeps_redials_apart_and_tolerates_odd_answers(tel, monkeypatch):
+    """14.12, настоящая АТС: перезвон через минуту — два звонка, а не один; ответ АТС «null» — не ошибка."""
+    import httpx
+    from app import config, telephony
+    c = login(tel)
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_DOMAIN", "vats1.megapbx.ru")
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_KEY", "k")
+    config.get_settings.cache_clear()
+    items = [
+        {"uid": "r1", "type": "out", "status": "noanswer", "client": "79161112233", "user": "u", "start": "2026-11-02T09:00:00Z", "duration": 0},
+        {"uid": "r2", "type": "out", "status": "success", "client": "79161112233", "user": "u", "start": "2026-11-02T09:00:50Z",
+         "duration": 60, "record": "https://records.example.com/r2.mp3"},
+    ]
+    monkeypatch.setattr(telephony, "fetch_history", lambda d1, d2, **kw: items)
+    assert c.post("/api/calls/sync", json={"date_from": "2026-11-02", "date_to": "2026-11-02"}).json()["added"] == 2
+    again = c.post("/api/calls/sync", json={"date_from": "2026-11-02", "date_to": "2026-11-02"}).json()
+    assert again["added"] == 0 and again["updated"] == 0
+    rows = {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-02&date_to=2026-11-02").json()["calls"]}
+    assert rows["r1"]["status"] == "NoAnswer" and not rows["r1"]["has_record"]
+    assert rows["r2"]["status"] == "Success" and rows["r2"]["has_record"]
+    monkeypatch.undo()
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_DOMAIN", "vats1.megapbx.ru")
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_KEY", "k")
+    config.get_settings.cache_clear()
+    for body, expect in (("null", []), ('"nothing"', []), ('{"error": "period too old"}', "period too old"), ("oops", "oops")):
+        monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200, text=body))
+        if isinstance(expect, list):
+            assert telephony.fetch_history(date(2026, 11, 1), date(2026, 11, 1)) == expect
+        else:
+            with pytest.raises(telephony.AtsError, match=expect):
+                telephony.fetch_history(date(2026, 11, 1), date(2026, 11, 1))
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(400, text="bad period"))
+    with pytest.raises(telephony.AtsError, match="400: bad period"):
+        telephony.fetch_history(date(2026, 11, 1), date(2026, 11, 1))

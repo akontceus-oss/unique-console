@@ -82,7 +82,7 @@ def find_lead(s: Session, norm: str) -> Lead | None:
 def _call(s: Session, callid: str) -> Call:
     c = s.scalar(select(Call).where(Call.callid == callid))
     if not c:
-        c = Call(callid=callid, started_at=now())
+        c = Call(callid=callid, started_at=now(), source="hook")
         s.add(c)
     return c
 
@@ -444,13 +444,18 @@ def fetch_history(day_from: date, day_to: date, *, k: dict | None = None, limit:
     if r.status_code == 401:
         raise AtsError("АТС не приняла ключ (401): проверьте «ключ АТС» и что интеграция включена")
     if r.status_code != 200:
-        raise AtsError(f"АТС ответила {r.status_code}")
+        raise AtsError(f"АТС ответила {r.status_code}: {r.text[:200]}")
     try:
         data = r.json()
     except ValueError as e:
-        raise AtsError("АТС ответила не списком звонков") from e
+        raise AtsError("АТС ответила не списком звонков: " + r.text[:200]) from e
     if isinstance(data, dict):
-        data = data.get("items") or data.get("calls") or data.get("data") or []
+        items = data.get("items") or data.get("calls") or data.get("data")
+        if items is None and (data.get("error") or data.get("message")):
+            raise AtsError("АТС: " + str(data.get("error") or data.get("message"))[:200])
+        data = items or []
+    if not isinstance(data, list):      # null или строка вместо списка — за этот день звонков нет
+        return []
     return [x for x in data if isinstance(x, dict)]
 
 
@@ -467,11 +472,15 @@ def import_history(s: Session, items: list[dict]) -> dict:
             return ""
         norm = normalize_phone(phone)
         direction = "out" if _s(it.get("type")).lower() == "out" else "in"
-        c = s.scalar(select(Call).where(Call.callid == uid))
+        c = s.scalar(select(Call).where(or_(Call.callid == uid, Call.history_uid == uid)))
         if not c and norm:
+            # тот же звонок мог прийти сообщением АТС под другим id — сводим только с такими строками и только
+            # один раз. Два звонка из самой истории (перезвон через минуту) — это два разных звонка.
             c = s.scalars(select(Call).where(
-                Call.phone_norm == norm, Call.direction == direction,
+                Call.source == "hook", Call.history_uid == "", Call.phone_norm == norm, Call.direction == direction,
                 Call.started_at >= start - timedelta(seconds=90), Call.started_at <= start + timedelta(seconds=90))).first()
+            if c:
+                c.history_uid = uid[:64]
         fresh = c is None
         if fresh:
             c = Call(callid=uid[:64], started_at=start)
