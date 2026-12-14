@@ -400,6 +400,10 @@ class Call(Base):
     __tablename__ = "calls"
     id: Mapped[int] = mapped_column(primary_key=True)
     callid: Mapped[str] = mapped_column(String(64), unique=True)
+    # hook — звонок пришёл сообщением АТС; пусто — из истории АТС. history_uid — id того же звонка в истории,
+    # если он отличается от id в сообщении (тогда звонок из сообщения и из истории сведены в одну строку).
+    source: Mapped[str] = mapped_column(String(8), default="")
+    history_uid: Mapped[str] = mapped_column(String(64), default="", index=True)
     started_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
     direction: Mapped[str] = mapped_column(String(8), default="in")        # in | out
     # Success / Missed / Cancel / Busy / NotAvailable / NotAllowed / NotFound; пока звонок идёт — пусто

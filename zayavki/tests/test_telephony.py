@@ -1,4 +1,6 @@
 """ВАТС МегаФон: приём звонков, привязка к заявке и менеджеру, ответ на contact, выгрузка для консоли."""
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -335,8 +337,9 @@ def test_history_real_ats_cases(tel, monkeypatch):
     assert all(x["manager"] == "Лиана" for x in after["calls"]) and after["setup"]["unlinked_users"] == []
 
 
-def test_banquet_manager_name_instead_of_ats_login(tel):
-    """Андрей 14.12: в списке вместо логина АТС — имя банкетного менеджера."""
+def test_speaker_and_banquet_manager_are_shown_separately(tel):
+    """Андрей 14.12: в строке было имя банкетного менеджера заявки, а говорил другой человек — путаница.
+    «manager» — только тот, кто говорил; менеджер заявки — отдельным полем."""
     c = login(tel)
     liana = make_manager(c, "liana", "Лиана")
     egor = make_manager(c, "egor", "Егор")
@@ -346,13 +349,49 @@ def test_banquet_manager_name_instead_of_ats_login(tel):
         duration="30", status="Success")
     ats(tel, cmd="history", type="in", callid="b2", phone="79990001122", user="admin", start="20261105T100000Z",
         duration="30", status="Success")
-    rows = {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()["calls"]}
-    assert rows["b1"]["manager"] == "Лиана" and rows["b1"]["manager_from_lead"] is True and rows["b1"]["ats_user"] == "admin"
-    assert rows["b2"]["manager"] == "" and rows["b2"]["ats_user"] == "admin"          # заявки нет — остаётся логин
-    assert c.get(f"/api/leads/{lead_id}/calls").json()["calls"][0]["manager"] == "Лиана"
+    get = lambda: {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()["calls"]}
+    rows = get()
+    assert rows["b1"]["manager"] == "" and rows["b1"]["ats_user"] == "admin" and rows["b1"]["lead_manager"] == "Лиана"
+    assert rows["b2"]["manager"] == "" and "lead_manager" not in rows["b2"]
     by = lambda m: [x["callid"] for x in c.get(f"/api/calls?date_from=2026-11-05&date_to=2026-11-05&manager_id={m}").json()["calls"]]
     assert by(liana) == ["b1"] and by(egor) == [] and by(-1) == ["b2"]
-    # логин вписан — показываем того, кто говорил
-    c.patch(f"/api/users/{egor}", json={"ats_login": "admin"})
-    rows = {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()["calls"]}
-    assert rows["b1"]["manager"] == "Егор" and "manager_from_lead" not in rows["b1"]
+    c.patch(f"/api/users/{egor}", json={"ats_login": "admin"})     # логин вписан — видно, кто говорил
+    rows = get()
+    assert rows["b1"]["manager"] == "Егор" and rows["b1"]["lead_manager"] == "Лиана" and rows["b2"]["manager"] == "Егор"
+    assert by(egor) == ["b2", "b1"] and by(liana) == ["b1"]
+
+
+def test_history_keeps_redials_apart_and_tolerates_odd_answers(tel, monkeypatch):
+    """14.12, настоящая АТС: перезвон через минуту — два звонка, а не один; ответ АТС «null» — не ошибка."""
+    import httpx
+    from app import config, telephony
+    c = login(tel)
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_DOMAIN", "vats1.megapbx.ru")
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_KEY", "k")
+    config.get_settings.cache_clear()
+    items = [
+        {"uid": "r1", "type": "out", "status": "noanswer", "client": "79161112233", "user": "u", "start": "2026-11-02T09:00:00Z", "duration": 0},
+        {"uid": "r2", "type": "out", "status": "success", "client": "79161112233", "user": "u", "start": "2026-11-02T09:00:50Z",
+         "duration": 60, "record": "https://records.example.com/r2.mp3"},
+    ]
+    monkeypatch.setattr(telephony, "fetch_history", lambda d1, d2, **kw: items)
+    assert c.post("/api/calls/sync", json={"date_from": "2026-11-02", "date_to": "2026-11-02"}).json()["added"] == 2
+    again = c.post("/api/calls/sync", json={"date_from": "2026-11-02", "date_to": "2026-11-02"}).json()
+    assert again["added"] == 0 and again["updated"] == 0
+    rows = {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-02&date_to=2026-11-02").json()["calls"]}
+    assert rows["r1"]["status"] == "NoAnswer" and not rows["r1"]["has_record"]
+    assert rows["r2"]["status"] == "Success" and rows["r2"]["has_record"]
+    monkeypatch.undo()
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_DOMAIN", "vats1.megapbx.ru")
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_KEY", "k")
+    config.get_settings.cache_clear()
+    for body, expect in (("null", []), ('"nothing"', []), ('{"error": "period too old"}', "period too old"), ("oops", "oops")):
+        monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200, text=body))
+        if isinstance(expect, list):
+            assert telephony.fetch_history(date(2026, 11, 1), date(2026, 11, 1)) == expect
+        else:
+            with pytest.raises(telephony.AtsError, match=expect):
+                telephony.fetch_history(date(2026, 11, 1), date(2026, 11, 1))
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(400, text="bad period"))
+    with pytest.raises(telephony.AtsError, match="400: bad period"):
+        telephony.fetch_history(date(2026, 11, 1), date(2026, 11, 1))
