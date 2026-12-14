@@ -481,3 +481,54 @@ def test_old_project_keeps_all_modules():
         p = s.scalar(P.select(P.Project).where(P.Project.slug == "old"))
         d = json.loads(p.settings_json); d.pop("modules_off"); p.settings_json = json.dumps(d)
     assert all(b["enabled"] for b in P.public_view(P.get_project("old"))["blocks"])
+
+
+def test_megafon_keys_go_from_console_to_panel(client, monkeypatch):
+    """«Подключения → ВАТС МегаФон»: ключи хранятся в консоли зашифрованными и передаются в панель заявок."""
+    import httpx
+
+    sent = []
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, data): self.data = data
+        def json(self): return self.data
+        def raise_for_status(self): pass
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        sent.append((url, json, headers))
+        return Resp({"changed": ["crm_token"], "webhook": bool(json["crm_token"]), "ats": bool(json["ats_url"] and json["ats_key"]),
+                     "ats_domain": "vats134956.megapbx.ru", "ats_check": "ok", "last_call_at": "2026-12-14T10:22:00",
+                     "stats": {"total": 8, "missed": 2, "with_record": 5}, "managers_with_login": 2, "unlinked_users": ["egor"]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    base = "/p/crazy-drift/api/project"
+    assert client.post(f"{base}/check/megafon", auth=AUTH, headers=H).json()["status"] == "skip"   # нет панели заявок
+    for block in ("zayavki", "megafon"):                # в новом проекте блоки включаются кнопкой
+        assert client.post(f"{base}/modules", auth=AUTH, headers=H, json={"block": block, "on": True}).status_code == 200
+    client.post(f"{base}/settings", auth=AUTH, headers=H,
+                json={"zayavki_url": "https://zayavki.example.ru/", "zayavki_export_token": "out-tok"})
+    assert "впишите адрес АТС" in client.post(f"{base}/check/megafon", auth=AUTH, headers=H).json()["message"]
+    assert sent == []
+    r = client.post(f"{base}/settings", auth=AUTH, headers=H, json={
+        "megafon_ats_url": "https://vats134956.megapbx.ru/crmapi/v1", "megafon_ats_key": "ats-key-1", "megafon_crm_key": "crm-key-12345"})
+    assert r.json() == {"ok": True}
+    url, body, headers = sent[-1]                       # сохранение сразу передаёт ключи панели
+    assert url == "https://zayavki.example.ru/api/telephony/settings" and headers == {"X-Export-Token": "out-tok"}
+    assert body == {"ats_url": "https://vats134956.megapbx.ru/crmapi/v1", "ats_key": "ats-key-1", "crm_token": "crm-key-12345"}
+    view = client.get(base, auth=AUTH).json()
+    assert "ats-key-1" not in json.dumps(view) and "crm-key-12345" not in json.dumps(view)
+    block = next(b for b in view["blocks"] if b["id"] == "megafon")
+    assert block["group"] == "sales" and block["connected"] is True and block["check"] == "megafon"
+    chk = client.post(f"{base}/check/megafon", auth=AUTH, headers=H).json()
+    assert chk["status"] == "ok", chk
+    assert "ключи переданы в панель заявок" in chk["message"] and "АТС vats134956.megapbx.ru отвечает" in chk["message"]
+    assert "звонков за 7 дней 8 (пропущенных 2, с записью 5)" in chk["message"] and "egor" in chk["message"]
+
+    class Old(Resp):
+        status_code = 404
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: Old({}))
+    old = client.post(f"{base}/check/megafon", auth=AUTH, headers=H).json()
+    assert old["status"] == "error" and "ещё не обновлена" in old["message"]

@@ -105,6 +105,10 @@ INTEGRATIONS: list[dict[str, Any]] = [
         ("yclients_company_id", "ID филиала", False)]},
     {"id": "zayavki", "title": "Панель заявок (теги «Как узнали»)", "check": "zayavki", "fields": [
         ("zayavki_url", "Адрес панели", False), ("zayavki_export_token", "Токен выгрузки", True)]},
+    {"id": "megafon", "title": "ВАТС МегаФон (звонки и записи разговоров)", "check": "megafon", "fields": [
+        ("megafon_ats_url", "Адрес АТС (https://vats….megapbx.ru/crmapi/v1)", False),
+        ("megafon_ats_key", "Ключ для авторизации в АТС", True),
+        ("megafon_crm_key", "Ключ для авторизации в вашей CRM", True)]},
     {"id": "telegram", "title": "Telegram", "check": "telegram", "fields": [
         ("telegram_bot_token", "Токен бота", True), ("telegram_chat_id", "Рабочий чат для отчёта", False),
         ("telegram_leads_chat_id", "Чат с заявками", False)]},
@@ -120,7 +124,7 @@ INTEGRATIONS: list[dict[str, Any]] = [
 GROUPS = [("base", "Проект"), ("ads", "Реклама и аналитика"), ("seo", "Поиск и репутация"), ("sales", "Заявки и брони"),
           ("notify", "Уведомления и выгрузки"), ("ai", "Нейросети")]
 _GROUP_OF = {"metrika": "ads", "ybiz": "seo", "topvisor": "seo", "gsc": "seo", "mentions": "seo", "callibri": "sales", "bitrix": "sales",
-             "yclients": "sales", "zayavki": "sales", "telegram": "notify", "sheets": "notify", "ai": "ai"}
+             "yclients": "sales", "zayavki": "sales", "megafon": "sales", "telegram": "notify", "sheets": "notify", "ai": "ai"}
 for _b in INTEGRATIONS:
     _b.setdefault("group", _GROUP_OF.get(_b["id"], "sales"))
 ALWAYS_ON = {"general"}

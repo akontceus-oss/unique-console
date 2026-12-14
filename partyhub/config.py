@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     zayavki_url: str = ""  # https://zayavki.drozdgid.ru
     zayavki_export_token: str = ""  # ZAYAVKI_EXPORT_TOKEN из .env панели
 
+    # --- ВАТС МегаФон: ключи вводятся в консоли, консоль передаёт их в панель заявок (звонки принимает панель) ---
+    megafon_ats_url: str = ""  # «Адрес АТС» из кабинета: https://vats….megapbx.ru/crmapi/v1
+    megafon_ats_key: str = ""  # «Ключ для авторизации в АТС»
+    megafon_crm_key: str = ""  # «Ключ для авторизации в вашей CRM» — тот же, что вписан в кабинете ВАТС
+
     # --- Топвизор ---
     topvisor_user_id: str = ""
     topvisor_api_key: str = ""

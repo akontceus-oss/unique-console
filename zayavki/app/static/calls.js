@@ -171,7 +171,7 @@ async function loadCallsPage(more = false) {
   ].map(([cap, v, cls]) => `<div class="c-stat ${cls}"><b>${v}</b><span>${cap}</span></div>`).join("");
   $("#c-sync").classList.toggle("hidden", !setup.ats);
   const notes = [];
-  if (!setup.webhook) notes.push("АТС ещё не подключена: на сервере не задан «ключ CRM». Как подключить — в конце страницы.");
+  if (!setup.webhook) notes.push("АТС ещё не подключена: ключи не введены. Они вводятся в консоли, «Подключения → ВАТС МегаФон». Как подключить — в конце страницы.");
   else if (!setup.last_call_at) notes.push("Панель готова принимать звонки, но АТС пока не прислала ни одного. Проверьте в кабинете МегаФона «Настройки → Интеграция с CRM»: адрес панели и ключ.");
   if (setup.unlinked_users.length) notes.push(`Звонки сотрудников АТС без менеджера: <b>${setup.unlinked_users.map(esc).join(", ")}</b>. Впишите эти логины во вкладке «Менеджеры», колонка «Логин в АТС».`);
   // по дням: «Сегодня, 14 декабря»
@@ -193,8 +193,8 @@ async function loadCallsPage(more = false) {
 function callsHelpHTML() {
   return `<details class="c-help" ${callsUI.rows.length ? "" : "open"}><summary>Как подключить ВАТС МегаФон</summary><ol>
     <li>В кабинете ВАТС должны быть включены опции <b>«Интеграция с CRM»</b> и <b>«Запись разговоров»</b>.</li>
-    <li>«Настройки → Интеграция с CRM → Ваша CRM / REST API»: адрес CRM — <code>${esc(location.origin)}/api/telephony/megafon</code>, «ключ CRM» — тот же, что записан на сервере панели.</li>
-    <li>Оттуда же берутся адрес АТС (vats….megapbx.ru) и «ключ АТС» — с ними панель догружает прошлые звонки кнопкой «Догрузить из АТС».</li>
+    <li>Кабинет ВАТС, «Настройки → Интеграция с CRM → Ваша CRM / REST API»: «Адрес вашей CRM» — <code>${esc(location.origin)}/api/telephony/megafon</code>, «Ключ для авторизации в вашей CRM» придумайте сами (длинный).</li>
+    <li>В консоли, «Подключения → ВАТС МегаФон», впишите адрес АТС и оба ключа с той же страницы кабинета и нажмите «Проверить» — консоль передаст их панели.</li>
     <li>Во вкладке «Менеджеры» у каждого впишите «Логин в АТС» — так звонок попадёт к своему менеджеру.</li></ol></details>`;
 }
 
