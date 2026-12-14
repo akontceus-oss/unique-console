@@ -33,7 +33,9 @@ function callRowHTML(c, { card = false } = {}) {
       <span class="cr-dir ${out ? "out" : "in"}" title="${out ? "Исходящий" : "Входящий"}">${CALL_ICONS[out ? "out" : "in"]}</span>
       <div class="cr-when"><b>${fmtTime(c.started_at)}</b>${card ? `<span class="muted small">${fmtDate(c.started_at)}</span>` : ""}<span class="cr-kind">${out ? "исходящий" : "входящий"}${state_ ? ` · <em>${state_}</em>` : ""}</span></div>
       ${who}
-      <div class="cr-mgr"><span class="cr-spk" title="Кто говорил${c.ats_user ? " · логин в АТС: " + esc(c.ats_user) : ""}">${c.manager ? `<i style="background:${esc(c.manager_color || "#8a8f98")}"></i>${esc(c.manager)}` : `<span class="muted">${esc(c.ats_user || c.group_name || "—")}</span>`}</span>${!card && c.lead_manager && c.lead_manager !== c.manager ? `<span class="cr-own" title="Банкетный менеджер заявки">заявка: ${esc(c.lead_manager)}</span>` : ""}</div>
+      <div class="cr-mgr"><span class="cr-spk" title="Кто говорил${c.ats_user ? " · логин в АТС: " + esc(c.ats_user) : ""}">${c.speaker_kind === "manager"
+        ? `<i style="background:${esc(c.manager_color || "#8a8f98")}"></i>${esc(c.speaker)}`
+        : c.speaker ? `<span class="cr-ats" title="Учётная запись АТС, не закреплённая за банкетным менеджером">${esc(c.speaker)}</span>` : '<span class="muted">—</span>'}</span>${!card && c.lead_manager && c.lead_manager !== c.manager ? `<span class="cr-own" title="Банкетный менеджер заявки">заявка: ${esc(c.lead_manager)}</span>` : ""}</div>
       ${player}
     </div>`;
 }

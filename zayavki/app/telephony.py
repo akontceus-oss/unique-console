@@ -210,10 +210,86 @@ def _with_banquet(d: dict, lead: Lead | None) -> dict:
     return d
 
 
+# учётные записи АТС, за которыми сидит не один человек: имя из справочника АТС, а если его нет — это
+ATS_ALIASES = {"admin": "Админы"}
+
+
+def ats_names(s: Session) -> dict[str, str]:
+    from .models import AtsUser
+
+    names = dict(ATS_ALIASES)
+    for u in s.scalars(select(AtsUser)):
+        if u.name:
+            names[ats_name(u.login)] = u.name
+    return names
+
+
+def _with_speaker(d: dict, names: dict[str, str]) -> dict:
+    """Кто говорил. speaker_kind: manager — менеджер панели (его «Логин в АТС» совпал); ats — учётная запись АТС,
+    не закреплённая за менеджером (администраторы, общий телефон): в списке она помечается отдельно."""
+    if d["manager"]:
+        d["speaker"], d["speaker_kind"] = d["manager"], "manager"
+    else:
+        login = ats_name(d["ats_user"])
+        d["speaker"], d["speaker_kind"] = names.get(login) or d["ats_user"] or d["group_name"] or "", "ats"
+    return d
+
+
+def fetch_ats_users(k: dict) -> list[dict]:
+    """GET https://<адрес АТС>/crmapi/v1/users — сотрудники АТС (логин, имя, внутренний номер)."""
+    import httpx
+
+    if not ats_configured(k):
+        raise AtsError("Не заданы адрес АТС и ключ АТС")
+    try:
+        r = httpx.get(f"https://{k['ats_domain']}/crmapi/v1/users", headers={"X-API-KEY": k["ats_key"]}, timeout=20)
+    except httpx.HTTPError as e:
+        raise AtsError(f"АТС не ответила: {type(e).__name__}") from e
+    if r.status_code != 200:
+        raise AtsError(f"АТС ответила {r.status_code}: {r.text[:200]}")
+    try:
+        data = r.json()
+    except ValueError as e:
+        raise AtsError("АТС ответила не списком сотрудников: " + r.text[:200]) from e
+    if isinstance(data, dict):
+        data = data.get("items") or data.get("users") or data.get("data") or []
+    return [x for x in data if isinstance(x, dict)] if isinstance(data, list) else []
+
+
+def save_ats_users(s: Session, items: list[dict]) -> int:
+    from .models import AtsUser
+
+    n = 0
+    for it in items:
+        login = ats_name(_s(it.get("login") or it.get("user") or it.get("username")))[:64]
+        if not login:
+            continue
+        name = _s(it.get("name") or it.get("display_name") or it.get("fullname")
+                  or " ".join(x for x in (_s(it.get("first_name")), _s(it.get("last_name"))) if x))[:128]
+        row = s.get(AtsUser, login) or AtsUser(login=login)
+        row.name, row.ext = name, _s(it.get("ext") or it.get("extension"))[:32]
+        s.add(row)
+        n += 1
+    s.flush()
+    return n
+
+
+def sync_ats_users(s: Session, k: dict) -> int | None:
+    """Обновляет справочник сотрудников АТС. Не получилось — не мешаем остальному, вернём None."""
+    try:
+        with s.begin_nested():
+            return save_ats_users(s, fetch_ats_users(k))
+    except Exception:
+        log.exception("Сотрудники АТС не загрузились")
+        return None
+
+
 def calls_for_lead(s: Session, lead: Lead) -> list[dict]:
     """История разговоров в карточке: звонки, привязанные к заявке, и все звонки с её номера."""
     q = select(Call).where(or_(Call.lead_id == lead.id, *( [Call.phone_norm == lead.phone_norm] if lead.phone_norm else [])))
-    return [_with_banquet(call_out(c), lead) for c in s.scalars(q.order_by(Call.started_at.desc()).limit(100))]
+    names = ats_names(s)
+    return [_with_speaker(_with_banquet(call_out(c), lead), names)
+            for c in s.scalars(q.order_by(Call.started_at.desc()).limit(100))]
 
 
 # ---------------------------------------------------------------- вкладка «Записи разговоров»
@@ -282,7 +358,7 @@ def list_calls(s: Session, *, d1: date | None, d2: date | None, manager_id: int 
         for l in s.scalars(select(Lead).where(Lead.phone_norm.in_(norms), Lead.status != DELETED_STATUS)
                            .order_by(Lead.created_at)):
             by_phone[l.phone_norm] = l
-    out = []
+    out, names = [], ats_names(s)
     for c in rows:
         d = call_out(c)
         lead = leads.get(c.lead_id) or by_phone.get(c.phone_norm)
@@ -291,7 +367,7 @@ def list_calls(s: Session, *, d1: date | None, d2: date | None, manager_id: int 
         d["lead_id"] = lead.id if lead else None
         d["client"] = (lead.name or "") if lead else ""
         d["lead_status"] = (lead.status or "") if lead else ""
-        out.append(_with_banquet(d, lead))
+        out.append(_with_speaker(_with_banquet(d, lead), names))
     return {"calls": out, "found": found, "stats": stats}
 
 

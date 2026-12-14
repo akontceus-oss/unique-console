@@ -244,7 +244,7 @@ def test_history_sync_adds_and_does_not_duplicate(tel, monkeypatch):
 
     monkeypatch.setattr(telephony, "fetch_history", fake_fetch)
     r = c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-06"})
-    assert r.status_code == 200 and r.json() == {"added": 1, "updated": 1, "skipped": 0, "seen": 4}
+    assert r.status_code == 200 and {k: r.json()[k] for k in ("added", "updated", "skipped", "seen")} == {"added": 1, "updated": 1, "skipped": 0, "seen": 4}
     assert asked == [("2026-11-05", "2026-11-05"), ("2026-11-06", "2026-11-06")]
     calls = c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()
     assert [x["callid"] for x in calls["calls"]] == ["9003", "a2", "a1"]
@@ -411,3 +411,37 @@ def test_ats_login_with_domain_matches(tel):
     r = c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()
     assert {x["callid"]: x["manager"] for x in r["calls"]} == {"d1": "Лиана", "d2": "Лиана", "d3": ""}
     assert r["setup"]["unlinked_users"] == ["admin"]
+
+
+def test_admin_calls_are_marked_and_ats_names_are_used(tel, monkeypatch):
+    """Андрей 14.12: звонок по заявке Лианы, а говорят админы — в строке должно быть видно, чей звонок."""
+    from app import config, telephony
+    c = login(tel)
+    liana = make_manager(c, "liana", "Лиана")
+    c.patch(f"/api/users/{liana}", json={"ats_login": "liana@vats1.megapbx.ru"})
+    lead_id = new_lead(c)
+    c.patch(f"/api/leads/{lead_id}", json={"manager_id": liana})
+    ats(tel, cmd="history", type="in", callid="s1", phone="79506993082", user="admin", start="20261105T090000Z", duration="40", status="Success")
+    ats(tel, cmd="history", type="out", callid="s2", phone="79506993082", user="liana", start="20261105T100000Z", duration="40", status="Success")
+    ats(tel, cmd="history", type="in", callid="s3", phone="79506993082", user="reception2", start="20261105T110000Z", duration="40", status="Success")
+    card = {x["callid"]: x for x in c.get(f"/api/leads/{lead_id}/calls").json()["calls"]}
+    assert (card["s1"]["speaker"], card["s1"]["speaker_kind"]) == ("Админы", "ats")       # не «Лиана»
+    assert (card["s2"]["speaker"], card["s2"]["speaker_kind"]) == ("Лиана", "manager")
+    assert (card["s3"]["speaker"], card["s3"]["speaker_kind"]) == ("reception2", "ats")
+    # имена из справочника сотрудников АТС
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_DOMAIN", "vats1.megapbx.ru")
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_KEY", "k")
+    config.get_settings.cache_clear()
+    monkeypatch.setattr(telephony, "fetch_history", lambda d1, d2, **kw: [])
+    monkeypatch.setattr(telephony, "fetch_ats_users", lambda k: [
+        {"login": "admin@vats1.megapbx.ru", "name": "Ресепшен картинга", "ext": "100"}, {"login": "reception2", "name": "Касса"}, {"name": "без логина"}])
+    r = c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-05"}).json()
+    assert r["ats_users"] == 2
+    rows = {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()["calls"]}
+    assert rows["s1"]["speaker"] == "Ресепшен картинга" and rows["s3"]["speaker"] == "Касса" and rows["s2"]["speaker"] == "Лиана"
+    assert rows["s1"]["lead_manager"] == "Лиана"
+    # справочник не открылся — загрузка звонков всё равно проходит
+    def boom(k): raise telephony.AtsError("нет доступа")
+    monkeypatch.setattr(telephony, "fetch_ats_users", boom)
+    r = c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-05"})
+    assert r.status_code == 200 and r.json()["ats_users"] is None
