@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 from datetime import date, datetime, time, timedelta, timezone
 from urllib.parse import urlsplit
@@ -287,12 +288,95 @@ def record_url_ok(url: str) -> bool:
     return True
 
 
-def record_auth_headers(url: str) -> dict:
-    """Ключ АТС подставляем только для адресов самой АТС (на случай, если запись отдаётся по ключу)."""
+KEY_NAMES = ("crm_token", "ats_domain", "ats_key")
+
+
+def keys(s: Session) -> dict:
+    """Ключи ВАТС: те, что передала консоль («Подключения → ВАТС МегаФон», лежат в настройках панели),
+    а если их нет — из .env сервера (ZAYAVKI_MEGAFON_…)."""
+    from .models import Setting
+
     cfg = get_settings()
+    env = {"crm_token": cfg.megafon_crm_token, "ats_domain": cfg.megafon_ats_domain, "ats_key": cfg.megafon_ats_key}
+    out = {}
+    for name in KEY_NAMES:
+        row = s.get(Setting, "megafon_" + name)
+        out[name] = (row.value if row and row.value else env[name]) or ""
+    return out
+
+
+def ats_domain_of(value: str) -> str:
+    """Из «https://vats123.megapbx.ru/crmapi/v1» (так адрес показан в кабинете) — «vats123.megapbx.ru».
+    Чужой домен не принимаем: по этому адресу панель отправляет ключ АТС."""
+    v = (value or "").strip().lower()
+    host = (urlsplit(v if "//" in v else "//" + v).hostname or "")
+    if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)*\.megapbx\.ru", host):
+        raise ValueError("Адрес АТС должен быть вида vats….megapbx.ru")
+    return host
+
+
+def save_keys(s: Session, *, crm_token: str = "", ats_url: str = "", ats_key: str = "") -> list[str]:
+    """Сохраняет непустые ключи; возвращает, что изменилось."""
+    from .models import Setting
+
+    new = {"crm_token": crm_token.strip(), "ats_key": ats_key.strip(),
+           "ats_domain": ats_domain_of(ats_url) if ats_url.strip() else ""}
+    if new["crm_token"] and len(new["crm_token"]) < 8:
+        raise ValueError("Ключ CRM слишком короткий: нужно не меньше 8 символов")
+    changed = []
+    for name, value in new.items():
+        if not value:
+            continue
+        if len(value) > 255:
+            raise ValueError("Слишком длинное значение")
+        row = s.get(Setting, "megafon_" + name)
+        if row is None:
+            s.add(Setting(key="megafon_" + name, value=value))
+            changed.append(name)
+        elif row.value != value:
+            row.value = value
+            changed.append(name)
+    s.flush()
+    return changed
+
+
+def status(s: Session, *, days: int = 7, probe: bool = False, today: date | None = None) -> dict:
+    """Состояние подключения и короткая статистика звонков — для консоли и вкладки «Записи разговоров»."""
+    from .models import User
+
+    k = keys(s)
+    today = today or datetime.now(get_settings().tz).date()
+    d1 = today - timedelta(days=max(1, days) - 1)
+    res = list_calls(s, d1=d1, d2=today, limit=1)
+    since = datetime.combine(d1, time.min)
+    by_manager = []
+    for uid, total, talk in s.execute(
+            select(Call.manager_id, func.count(Call.id), func.sum(func.coalesce(Call.duration_sec, 0)))
+            .where(Call.started_at >= since).group_by(Call.manager_id)):
+        u = s.get(User, uid) if uid else None
+        by_manager.append({"manager": u.name if u else "Без менеджера", "calls": total, "talk_sec": int(talk or 0)})
+    by_manager.sort(key=lambda x: -x["calls"])
+    out = {"webhook": bool(k["crm_token"]), "ats": ats_configured(k), "ats_domain": k["ats_domain"],
+           "last_call_at": (lambda d: d.isoformat() if d else None)(s.scalar(select(func.max(Call.started_at)))),
+           "calls_total": s.scalar(select(func.count(Call.id))) or 0,
+           "days": days, "stats": res["stats"], "by_manager": by_manager,
+           "managers_with_login": s.scalar(select(func.count(User.id)).where(User.ats_login != "", User.active.is_(True))) or 0,
+           "unlinked_users": sorted({u for u in s.scalars(select(Call.ats_user).where(
+               Call.manager_id.is_(None), Call.ats_user != "").distinct().limit(30))})}
+    if probe and out["ats"]:
+        try:
+            fetch_history(today, today, k=k, limit=1)
+            out["ats_check"] = "ok"
+        except AtsError as e:
+            out["ats_check"] = str(e)
+    return out
+
+
+def record_auth_headers(url: str, k: dict) -> dict:
+    """Ключ АТС подставляем только для адресов самой АТС (на случай, если запись отдаётся по ключу)."""
     host = (urlsplit(url).hostname or "").lower()
-    if cfg.megafon_ats_key and cfg.megafon_ats_domain and host == cfg.megafon_ats_domain:
-        return {"X-API-KEY": cfg.megafon_ats_key}
+    if k["ats_key"] and k["ats_domain"] and host == k["ats_domain"]:
+        return {"X-API-KEY": k["ats_key"]}
     return {}
 
 
@@ -302,26 +386,32 @@ class AtsError(Exception):
     pass
 
 
-def ats_configured() -> bool:
+def env_keys() -> dict:
     cfg = get_settings()
-    return bool(cfg.megafon_ats_domain and cfg.megafon_ats_key)
+    return {"crm_token": cfg.megafon_crm_token, "ats_domain": cfg.megafon_ats_domain, "ats_key": cfg.megafon_ats_key}
 
 
-def fetch_history(day_from: date, day_to: date, *, limit: int = 2000) -> list[dict]:
+def ats_configured(k: dict | None = None) -> bool:
+    k = k or env_keys()
+    return bool(k["ats_domain"] and k["ats_key"])
+
+
+def fetch_history(day_from: date, day_to: date, *, k: dict | None = None, limit: int = 2000) -> list[dict]:
     """GET https://<адрес АТС>/crmapi/v1/history/json — звонки за период (время в UTC), ключ в X-API-KEY."""
     import httpx
 
     cfg = get_settings()
-    if not ats_configured():
-        raise AtsError("Не заданы адрес АТС и ключ АТС (ZAYAVKI_MEGAFON_ATS_DOMAIN, ZAYAVKI_MEGAFON_ATS_KEY)")
+    k = k or env_keys()
+    if not ats_configured(k):
+        raise AtsError("Не заданы адрес АТС и ключ АТС: впишите их в консоли, «Подключения → ВАТС МегаФон»")
     tz = cfg.tz
     start = datetime.combine(day_from, time.min, tzinfo=tz).astimezone(timezone.utc)
     end = datetime.combine(day_to + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc) - timedelta(seconds=1)
     try:
-        r = httpx.get(f"https://{cfg.megafon_ats_domain}/crmapi/v1/history/json",
+        r = httpx.get(f"https://{k['ats_domain']}/crmapi/v1/history/json",
                       params={"start": start.strftime("%Y%m%dT%H%M%SZ"), "end": end.strftime("%Y%m%dT%H%M%SZ"),
                               "type": "all", "limit": limit},
-                      headers={"X-API-KEY": cfg.megafon_ats_key}, timeout=30)
+                      headers={"X-API-KEY": k["ats_key"]}, timeout=30)
     except httpx.HTTPError as e:
         raise AtsError(f"АТС не ответила: {type(e).__name__}") from e
     if r.status_code == 401:

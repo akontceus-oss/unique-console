@@ -149,6 +149,62 @@ def _zayavki() -> str:
     return f"ok:заявок за 7 дней {len(leads)}, с тегом «Как узнали» {tagged}"
 
 
+def megafon_sync() -> dict:
+    """Передаёт ключи ВАТС МегаФон из «Подключений» в панель заявок и возвращает её ответ: состояние
+    подключения и статистику звонков за 7 дней. Звонки и записи принимает панель — там заявки и менеджеры."""
+    import httpx
+
+    s = get_settings()
+    if not (s.zayavki_url and s.zayavki_export_token):
+        raise LookupError("сначала подключите «Панель заявок»: ключи АТС консоль передаёт в неё")
+    if not (s.megafon_ats_url or s.megafon_ats_key or s.megafon_crm_key):
+        raise LookupError("впишите адрес АТС и два ключа из кабинета ВАТС")
+    r = httpx.post(s.zayavki_url.rstrip("/") + "/api/telephony/settings",
+                   json={"ats_url": s.megafon_ats_url, "ats_key": s.megafon_ats_key, "crm_token": s.megafon_crm_key},
+                   headers={"X-Export-Token": s.zayavki_export_token}, timeout=40)
+    if r.status_code in (404, 405):
+        raise RuntimeError("панель заявок ещё не обновлена: в ней нет приёма ключей АТС — выкатите панель")
+    if r.status_code == 403:
+        raise RuntimeError("панель заявок не приняла токен выгрузки")
+    if r.status_code == 422:
+        raise RuntimeError(str(r.json().get("detail") or "панель не приняла ключи"))
+    r.raise_for_status()
+    return r.json()
+
+
+def _megafon() -> str:
+    s = get_settings()
+    try:
+        st = megafon_sync()
+    except LookupError as e:
+        return f"skip:{e}"
+    except RuntimeError as e:
+        return f"error:{e}"
+    crm_url = s.zayavki_url.rstrip("/") + "/api/telephony/megafon"
+    problems, parts = [], ["ключи переданы в панель заявок"]
+    if not st.get("webhook"):
+        problems.append("не задан «Ключ для авторизации в вашей CRM» — панель не примет звонки")
+    if not st.get("ats"):
+        problems.append("нет адреса АТС или ключа АТС — не получится догружать прошлые звонки")
+    elif st.get("ats_check") == "ok":
+        parts.append(f"АТС {st.get('ats_domain', '')} отвечает")
+    elif st.get("ats_check"):
+        problems.append(str(st["ats_check"]))
+    stats = st.get("stats") or {}
+    if st.get("last_call_at"):
+        parts.append(f"звонков за 7 дней {stats.get('total', 0)} (пропущенных {stats.get('missed', 0)}, с записью {stats.get('with_record', 0)}), "
+                     f"последний {str(st['last_call_at'])[:16].replace('T', ' ')}")
+    else:
+        parts.append(f"звонков от АТС ещё не было — в кабинете ВАТС «Адрес вашей CRM» должен быть {crm_url}")
+    if not st.get("managers_with_login"):
+        parts.append("в панели ни у кого не вписан «Логин в АТС» (вкладка «Менеджеры»)")
+    elif st.get("unlinked_users"):
+        parts.append("логины АТС без менеджера: " + ", ".join(st["unlinked_users"][:8]))
+    if problems:
+        return "error:" + "; ".join(problems + parts[1:])
+    return "ok:" + "; ".join(parts)
+
+
 def _direct() -> str:
     from .collectors.direct import client_from_settings
 
@@ -232,7 +288,7 @@ CHECKS = {"Метрика": _metrika, "Метрика · статусы заяв
 # для кнопок «Проверить» на экране «Подключения»
 CHECK_BY_ID = {"direct": _direct, "metrika": _metrika, "callibri": _callibri, "bitrix": _bitrix, "telegram": _telegram,
                "sheets": _sheets, "topvisor": _topvisor, "yclients": _yclients,
-               "zayavki": _zayavki, "gsc": _gsc, "mentions": _mentions, "ybiz": _ybiz}
+               "zayavki": _zayavki, "megafon": _megafon, "gsc": _gsc, "mentions": _mentions, "ybiz": _ybiz}
 
 
 def run_checks() -> list[tuple[str, str, str]]:

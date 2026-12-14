@@ -1,10 +1,11 @@
+import hmac
 import json
 import re
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -1805,9 +1806,32 @@ def register(app: FastAPI) -> None:
         if not isinstance(raw, dict):
             raise HTTPException(422, "Ожидается объект")
         token = _str(raw.get("crm_token")) or request.headers.get("x-crm-token", "")
-        if not cfg.megafon_crm_token or token != cfg.megafon_crm_token:
+        crm_token = telephony.keys(s)["crm_token"]
+        if not crm_token or not hmac.compare_digest(token.encode(), crm_token.encode()):
             raise HTTPException(401, "Неверный ключ CRM")
         return telephony.handle(s, raw)
+
+    def need_export_token(token: str) -> None:
+        cfg = get_settings()
+        if not cfg.export_token or not hmac.compare_digest(token.encode(), cfg.export_token.encode()):
+            raise HTTPException(403, "Неверный токен")
+
+    @app.post("/api/telephony/settings")
+    def telephony_settings(body: dict, x_export_token: str = Header(""), s: Session = Depends(db)):
+        """Ключи ВАТС МегаФон передаёт консоль («Подключения → ВАТС МегаФон») — по токену выгрузки.
+        Пустые поля не трогаем. В ответ — состояние подключения и проверка, отвечает ли АТС."""
+        need_export_token(x_export_token)
+        try:
+            changed = telephony.save_keys(s, crm_token=_str(body.get("crm_token")), ats_url=_str(body.get("ats_url")),
+                                          ats_key=_str(body.get("ats_key")))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        return {"changed": changed, **telephony.status(s, probe=True, today=now().date())}
+
+    @app.get("/api/telephony/status")
+    def telephony_status(days: int = 7, x_export_token: str = Header(""), s: Session = Depends(db)):
+        need_export_token(x_export_token)
+        return telephony.status(s, days=max(1, min(days, 92)), today=now().date())
 
     @app.get("/api/leads/{lead_id}/calls")
     def lead_calls(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
@@ -1820,11 +1844,8 @@ def register(app: FastAPI) -> None:
     # --- «Записи разговоров»: вкладка разработчика и директора
 
     def telephony_setup(s: Session) -> dict:
-        cfg = get_settings()
-        return {"webhook": bool(cfg.megafon_crm_token), "ats": telephony.ats_configured(),
-                "last_call_at": (lambda d: d.isoformat() if d else None)(s.scalar(select(func.max(telephony.Call.started_at)))),
-                "unlinked_users": sorted({u for u in s.scalars(select(telephony.Call.ats_user).where(
-                    telephony.Call.manager_id.is_(None), telephony.Call.ats_user != "").distinct().limit(30))})}
+        st = telephony.status(s, today=now().date())
+        return {k: st[k] for k in ("webhook", "ats", "last_call_at", "unlinked_users")}
 
     @app.get("/api/calls")
     def calls_list(date_from: str | None = None, date_to: str | None = None, manager_id: int | None = None,
@@ -1847,10 +1868,11 @@ def register(app: FastAPI) -> None:
         if (d2 - d1).days > 31:
             raise HTTPException(422, "Не больше 31 дня за один раз")
         total = {"added": 0, "updated": 0, "seen": 0}
+        keys = telephony.keys(s)
         day = d1
         try:
             while day <= d2:        # по дням: у истории АТС нет постраничной выдачи
-                res = telephony.import_history(s, telephony.fetch_history(day, day))
+                res = telephony.import_history(s, telephony.fetch_history(day, day, k=keys))
                 for k in total:
                     total[k] += res[k]
                 day += timedelta(days=1)
@@ -1873,11 +1895,11 @@ def register(app: FastAPI) -> None:
                                                      Lead.phone_norm == (c.phone_norm or "-")))).all()
             if not any(can_see(user, l) for l in leads):
                 raise HTTPException(404, "Записи нет")
-        url, started = c.record_url, c.started_at
+        url, started, keys = c.record_url, c.started_at, telephony.keys(s)
         name = f"razgovor-{started:%Y-%m-%d-%H%M}-{c.phone_norm or c.id}"
         if not await run_in_threadpool(telephony.record_url_ok, url):
             raise HTTPException(502, "Адрес записи не подходит")
-        headers = telephony.record_auth_headers(url)
+        headers = telephony.record_auth_headers(url, keys)
         if request.headers.get("range"):
             headers["Range"] = request.headers["range"]
         client = httpx.AsyncClient(timeout=httpx.Timeout(20, read=60), follow_redirects=False)

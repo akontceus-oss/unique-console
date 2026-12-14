@@ -253,3 +253,54 @@ def test_history_sync_adds_and_does_not_duplicate(tel, monkeypatch):
     again = c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-05"}).json()
     assert again["added"] == 0 and again["updated"] == 0
     assert c.post("/api/calls/sync", json={"date_from": "2026-01-01", "date_to": "2026-11-05"}).status_code == 422
+
+
+# ---------------------------------------------------------------- ключи передаёт консоль
+
+def test_console_passes_keys_and_gets_status(tel, monkeypatch):
+    from app import telephony
+    c, liana, lead_id = seed_calls(tel)
+    api = TestClient(tel)
+    hdr = {"x-export-token": "out-tok"}
+    assert api.post("/api/telephony/settings", json={"crm_token": "new-crm-key-123"}).status_code == 403
+    assert api.get("/api/telephony/status", headers={"x-export-token": "bad"}).status_code == 403
+    bad = api.post("/api/telephony/settings", headers=hdr, json={"ats_url": "https://evil.example.com/crmapi/v1"})
+    assert bad.status_code == 422                       # ключ АТС уходит только на адрес МегаФона
+    assert api.post("/api/telephony/settings", headers=hdr, json={"crm_token": "short"}).status_code == 422
+    asked = []
+    monkeypatch.setattr(telephony, "fetch_history", lambda d1, d2, **kw: asked.append(kw["k"]) or [])
+    r = api.post("/api/telephony/settings", headers=hdr, json={
+        "crm_token": "new-crm-key-123", "ats_url": "https://vats134956.megapbx.ru/crmapi/v1", "ats_key": "ats-key-1"})
+    assert r.status_code == 200, r.text
+    st = r.json()
+    assert sorted(st["changed"]) == ["ats_domain", "ats_key", "crm_token"]
+    assert st["webhook"] and st["ats"] and st["ats_domain"] == "vats134956.megapbx.ru" and st["ats_check"] == "ok"
+    assert asked[0]["ats_key"] == "ats-key-1" and asked[0]["ats_domain"] == "vats134956.megapbx.ru"
+    assert "ats-key-1" not in r.text and "new-crm-key-123" not in r.text      # ключи обратно не отдаются
+    assert st["calls_total"] == 3 and st["managers_with_login"] == 1
+    # новый ключ CRM действует сразу, прежний (из .env) — больше нет
+    assert ats(tel, cmd="history", type="in", callid="z1", phone="79161112233", user="", start="20261105T120000Z",
+               duration="5", status="Success").status_code == 401
+    ok = TestClient(tel).post("/api/telephony/megafon", data={
+        "cmd": "history", "crm_token": "new-crm-key-123", "type": "in", "callid": "z1", "phone": "79161112233",
+        "user": "liana.m", "start": "20261105T120000Z", "duration": "5", "status": "Success"})
+    assert ok.status_code == 200
+    # пустые поля ключи не стирают; повтор ничего не меняет
+    again = api.post("/api/telephony/settings", headers=hdr, json={"crm_token": "", "ats_url": "vats134956.megapbx.ru"}).json()
+    assert again["changed"] == [] and again["webhook"] is True
+    assert c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()["setup"]["ats"] is True
+
+
+def test_status_counts_calls_by_manager(tel):
+    from app import clock
+    from datetime import datetime
+    c, liana, lead_id = seed_calls(tel)
+    clock.freeze(datetime(2026, 11, 6, 15, 0))
+    try:
+        st = TestClient(tel).get("/api/telephony/status?days=7", headers={"x-export-token": "out-tok"}).json()
+    finally:
+        clock.freeze(None)
+    assert st["stats"]["total"] == 3 and st["stats"]["missed"] == 1 and st["stats"]["talk_sec"] == 164
+    assert st["by_manager"][0] == {"manager": "Лиана", "calls": 2, "talk_sec": 164}
+    assert st["by_manager"][1]["manager"] == "Без менеджера"
+    assert "ats_check" not in st

@@ -2163,6 +2163,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
     if (b.id === 'bookings') card.append(historyBox());
     if (b.id === 'yclients') card.append(el('p', 'cx-msg', 'Без токенов брони можно загружать файлом: YCLIENTS → «Записи» → период → «Выгрузить в Excel». Повторная загрузка того же периода не создаёт дублей.'));
     if (b.id === 'zayavki') card.append(el('p', 'cx-msg', 'Адрес — https://zayavki.drozdgid.ru, токен — ZAYAVKI_EXPORT_TOKEN из файла .env панели на сервере. Консоль забирает заявки, теги «Как узнали» и статусы броней вместе с остальными заявками.'));
+    if (b.id === 'megafon') card.append(el('p', 'cx-msg', 'Всё берётся в кабинете ВАТС МегаФон: «Настройки → Интеграция с CRM → Ваша CRM / REST API». Туда же впишите «Адрес вашей CRM» — https://zayavki.drozdgid.ru/api/telephony/megafon — и придумайте длинный «Ключ для авторизации в вашей CRM». Здесь нажмите «Сохранить», потом «Проверить»: консоль передаст ключи в панель заявок. Слушать разговоры — в панели: вкладка «Записи разговоров» и карточка заявки.'));
     if (b.id === 'topvisor' && b.connected) card.append(scheduleBox());
     const last = lastLine(b);
     if (last) card.append(last);
