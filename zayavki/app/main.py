@@ -1451,6 +1451,8 @@ def register(app: FastAPI) -> None:
         for f in ("name", "phone", "telegram", "color", "ats_login"):
             if f in body:
                 setattr(u, f, _str(body[f])[:64] if f == "ats_login" else _str(body[f]))
+        if "ats_login" in body:
+            telephony.relink_manager(s, u)
         if "allow_table" in body:
             if user.role != "owner":
                 raise HTTPException(403, "Таблицу разрешает только разработчик")
@@ -1867,7 +1869,7 @@ def register(app: FastAPI) -> None:
             d1, d2 = d2, d1
         if (d2 - d1).days > 31:
             raise HTTPException(422, "Не больше 31 дня за один раз")
-        total = {"added": 0, "updated": 0, "seen": 0}
+        total = {"added": 0, "updated": 0, "skipped": 0, "seen": 0}
         keys = telephony.keys(s)
         day = d1
         try:
