@@ -219,7 +219,7 @@ function callsHelpHTML() {
     btn.disabled = true; btn.textContent = "Загружаю…";
     try {
       const r = await api("/api/calls/sync", { method: "POST", body: { date_from: callsUI.from, date_to: callsUI.to } });
-      toast(r.added || r.updated ? `Из АТС: новых звонков — ${r.added}, дополнено — ${r.updated}` : "Новых звонков в АТС за этот период нет");
+      toast((r.added || r.updated ? `Из АТС: новых звонков — ${r.added}, дополнено — ${r.updated}` : "Новых звонков в АТС за этот период нет") + (r.skipped ? `. Не записано: ${r.skipped}` : ""));
     } catch (err) { toast("Не получилось: " + esc(err.message)); }
     btn.disabled = false; btn.textContent = "Догрузить из АТС";
     renderCalls();

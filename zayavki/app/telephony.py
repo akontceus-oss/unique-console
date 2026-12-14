@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import ipaddress
+import logging
 import re
 import socket
 from datetime import date, datetime, time, timedelta, timezone
@@ -24,12 +25,16 @@ from .config import get_settings
 from .models import DELETED_STATUS, Call, Lead, User
 from .phones import format_phone, normalize_phone
 
+log = logging.getLogger("zayavki.telephony")
+
 STATUS_NAMES = {
     "success": "Success", "missed": "Missed", "cancel": "Cancel", "busy": "Busy",
     "notavailable": "NotAvailable", "notallowed": "NotAllowed", "notfound": "NotFound", "failed": "Failed",
+    "noanswer": "NoAnswer", "no_answer": "NoAnswer",
 }
 STATUS_RU = {"Success": "состоялся", "Missed": "пропущен", "Cancel": "сорвался", "Busy": "занято",
-             "NotAvailable": "недоступен", "NotAllowed": "запрещён", "NotFound": "нет номера", "Failed": "не состоялся"}
+             "NotAvailable": "недоступен", "NotAllowed": "запрещён", "NotFound": "нет номера", "Failed": "не состоялся",
+             "NoAnswer": "без ответа"}
 
 
 def _s(v) -> str:
@@ -82,10 +87,22 @@ def _call(s: Session, callid: str) -> Call:
     return c
 
 
+def relink_manager(s: Session, u: User) -> int:
+    """Менеджеру вписали «Логин в АТС» — его прежние звонки (уже загруженные) привязываем к нему."""
+    login = (u.ats_login or "").strip().lower()
+    if not login:
+        return 0
+    n = 0
+    for c in s.scalars(select(Call).where(Call.manager_id.is_(None), func.lower(Call.ats_user) == login)):
+        c.manager_id = u.id
+        n += 1
+    return n
+
+
 def _fill(s: Session, c: Call, data: dict) -> None:
     phone = _s(data.get("phone"))
     if phone:
-        c.phone, c.phone_norm = phone[:32], normalize_phone(phone)
+        c.phone, c.phone_norm = phone[:32], normalize_phone(phone)[:16]
     for field, key, size in (("diversion", "diversion", 32), ("ats_user", "user", 64), ("ext", "ext", 16),
                              ("group_name", "groupRealName", 128)):
         if _s(data.get(key)):
@@ -430,13 +447,14 @@ def fetch_history(day_from: date, day_to: date, *, k: dict | None = None, limit:
 def import_history(s: Session, items: list[dict]) -> dict:
     """Записывает звонки из истории АТС. Уже известный звонок (тот же id или тот же номер, направление
     и начало в пределах полутора минут) не дублируется — в нём дополняются пустые длительность и запись."""
-    added = updated = 0
-    for it in items:
+    added = updated = skipped = 0
+
+    def one(it: dict) -> str:
         uid = _s(it.get("uid") or it.get("callid"))
         phone = _s(it.get("client") or it.get("phone"))
         start = parse_start(it.get("start"))
         if not uid or not start:
-            continue
+            return ""
         norm = normalize_phone(phone)
         direction = "out" if _s(it.get("type")).lower() == "out" else "in"
         c = s.scalar(select(Call).where(Call.callid == uid))
@@ -455,8 +473,8 @@ def import_history(s: Session, items: list[dict]) -> dict:
         if fresh:
             c.started_at = start
         st = _s(it.get("status")).lower()
-        if st and (fresh or not c.status):
-            c.status = STATUS_NAMES.get(st, _s(it.get("status"))[:16])
+        if st and (fresh or not c.status or c.status.lower() in STATUS_NAMES):
+            c.status = STATUS_NAMES.get(st, _s(it.get("status"))[:16])   # заодно выправляет статусы прежних загрузок
         try:
             dur = int(float(_s(it.get("duration")) or 0))
         except ValueError:
@@ -471,8 +489,16 @@ def import_history(s: Session, items: list[dict]) -> dict:
         if _s(it.get("rating")) and c.rating is None:
             _set_rating(c, it.get("rating"))
         s.flush()
-        if fresh:
-            added += 1
-        elif before != (c.status, c.duration_sec, c.record_url):
-            updated += 1
-    return {"added": added, "updated": updated, "seen": len(items)}
+        return "added" if fresh else "updated" if before != (c.status, c.duration_sec, c.record_url) else ""
+
+    for it in items:
+        try:
+            with s.begin_nested():      # звонок с неожиданными данными пропускаем, остальные записываем
+                res = one(it)
+        except Exception:
+            log.exception("История АТС: звонок не записан")
+            skipped += 1
+            continue
+        added += res == "added"
+        updated += res == "updated"
+    return {"added": added, "updated": updated, "skipped": skipped, "seen": len(items)}

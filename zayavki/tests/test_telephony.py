@@ -242,7 +242,7 @@ def test_history_sync_adds_and_does_not_duplicate(tel, monkeypatch):
 
     monkeypatch.setattr(telephony, "fetch_history", fake_fetch)
     r = c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-06"})
-    assert r.status_code == 200 and r.json() == {"added": 1, "updated": 1, "seen": 4}
+    assert r.status_code == 200 and r.json() == {"added": 1, "updated": 1, "skipped": 0, "seen": 4}
     assert asked == [("2026-11-05", "2026-11-05"), ("2026-11-06", "2026-11-06")]
     calls = c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()
     assert [x["callid"] for x in calls["calls"]] == ["9003", "a2", "a1"]
@@ -304,3 +304,32 @@ def test_status_counts_calls_by_manager(tel):
     assert st["by_manager"][0] == {"manager": "Лиана", "calls": 2, "talk_sec": 164}
     assert st["by_manager"][1]["manager"] == "Без менеджера"
     assert "ats_check" not in st
+
+
+def test_history_real_ats_cases(tel, monkeypatch):
+    """По первой загрузке с настоящей АТС (14.12): статус noanswer, необычный номер, логин вписан позже."""
+    from app import config, telephony
+    c = login(tel)
+    liana = make_manager(c, "liana", "Лиана")
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_DOMAIN", "vats1.megapbx.ru")
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_KEY", "k")
+    config.get_settings.cache_clear()
+    items = [
+        {"uid": "n1", "type": "out", "status": "noanswer", "client": "79161112233", "user": "liana",
+         "start": "2026-11-01T09:00:00Z", "duration": 0},
+        {"uid": "n2", "type": "in", "status": "success", "client": "sip:0044770090012345678901234567890@gw.example", "user": "liana",
+         "start": "2026-11-01T10:00:00Z", "duration": 12},
+        {"uid": "n3", "type": "in", "status": "success", "client": "79161112233", "user": "LIANA",
+         "start": "2026-11-01T11:00:00Z", "duration": {"bad": 1}},
+    ]
+    monkeypatch.setattr(telephony, "fetch_history", lambda d1, d2, **kw: items)
+    r = c.post("/api/calls/sync", json={"date_from": "2026-11-01", "date_to": "2026-11-01"})
+    assert r.status_code == 200, r.text
+    assert r.json()["added"] + r.json()["skipped"] == 3 and r.json()["added"] >= 2
+    calls = {x["callid"]: x for x in c.get("/api/calls?date_from=2026-11-01&date_to=2026-11-01").json()["calls"]}
+    assert calls["n1"]["status"] == "NoAnswer" and calls["n1"]["status_text"] == "не дозвонились"
+    assert len(calls["n2"]["phone_norm"]) <= 16
+    assert calls["n1"]["manager"] == ""                   # логин ещё не вписан
+    c.patch(f"/api/users/{liana}", json={"ats_login": "Liana"})
+    after = c.get("/api/calls?date_from=2026-11-01&date_to=2026-11-01").json()
+    assert all(x["manager"] == "Лиана" for x in after["calls"]) and after["setup"]["unlinked_users"] == []
