@@ -88,7 +88,7 @@ async function boot() {
     $("#f-status").before(row);
     row.append($("#q-box"), $("#f-status"), $("#f-quick"), $(".period-box"));
   }
-  if (["owner", "director"].includes(state.me.role)) $('#tabs [data-tab="leads"]').after($('#tabs [data-tab="team"]'), $('#tabs [data-tab="salary"]'));
+  if (["owner", "director"].includes(state.me.role)) $('#tabs [data-tab="leads"]').after($('#tabs [data-tab="team"]'), $('#tabs [data-tab="salary"]'), $('#tabs [data-tab="calls"]'));
   $$(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   $$(".owner-only").forEach((el) => el.classList.toggle("hidden", !isOwner()));
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", state.me.role !== "owner"));
@@ -1770,7 +1770,7 @@ $$("#tabs .tab").forEach((b) => (b.onclick = () => {
   $$("#tabs .tab").forEach((x) => x.classList.toggle("active", x === b));
   document.body.dataset.tab = b.dataset.tab;            // поиск в шапке нужен только на «Заявках»
   $$(".tab-body").forEach((s) => s.classList.toggle("hidden", s.id !== "tab-" + b.dataset.tab));
-  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, salary: renderSalary, employees: renderEmployees, settings: renderSettings, tariffs: renderTariffs })[b.dataset.tab]();
+  ({ leads: loadLeads, journal: renderJournal, schedule: renderCalendar, users: renderUsers, sources: renderSources, team: renderTeam, salary: renderSalary, employees: renderEmployees, settings: renderSettings, tariffs: renderTariffs, calls: renderCalls })[b.dataset.tab]();
 }));
 
 // ------------------------------------------------------------ расписание
@@ -2464,23 +2464,6 @@ async function openNewLead(booking) {
 
 function warningsHTML(list) {
   return (list || []).map((w) => `<div class="bw ${w.level}">${w.level === "red" ? "⛔" : "⚠️"} ${esc(w.text)}</div>`).join("");
-}
-
-// звонки ВАТС МегаФон по заявке: блок появляется, только если звонки есть
-async function loadCalls(leadId) {
-  let calls = [];
-  try { calls = (await api(`/api/leads/${leadId}/calls`)).calls; } catch { return; }
-  const box = $("#l-calls");
-  if (!box || !calls.length) return;
-  const dur = (s) => s == null ? "" : s >= 60 ? `${Math.floor(s / 60)} мин ${s % 60} с` : `${s} с`;
-  box.innerHTML = `<section class="calls"><span class="f-cap">Звонки</span>${calls.map((c) => `
-    <div class="call-row${c.answered === false ? " missed" : ""}">
-      <span>${c.direction === "out" ? "↗ исходящий" : "↙ входящий"}</span>
-      <span>${fmtDate(c.started_at)} ${fmtTime(c.started_at)}</span>
-      <span>${esc(c.status_text || "")}${c.duration_sec ? " · " + dur(c.duration_sec) : ""}</span>
-      <span class="muted">${esc(c.manager || c.ats_user || "")}</span>
-      ${c.record_url ? `<audio controls preload="none" src="${esc(c.record_url)}"></audio>` : ""}
-    </div>`).join("")}</section>`;
 }
 
 function historyLine(h) {

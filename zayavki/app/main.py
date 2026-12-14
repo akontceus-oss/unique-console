@@ -5,7 +5,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, object_session
@@ -854,7 +855,7 @@ def register(app: FastAPI) -> None:
         # к style.css и app.js дописываем версию (время изменения файла): после обновления
         # панели браузер сразу берёт новые файлы, а не старые из кэша
         html = (STATIC / "index.html").read_text(encoding="utf-8")
-        for f in ("style.css", "sounds.js", "app.js"):
+        for f in ("style.css", "sounds.js", "app.js", "calls.js"):
             html = html.replace(f"/static/{f}\"", f"/static/{f}?v={int((STATIC / f).stat().st_mtime)}\"")
         return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
@@ -1810,10 +1811,107 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/leads/{lead_id}/calls")
     def lead_calls(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
+        """«История разговоров» в карточке: все звонки с номера клиента."""
         lead = s.get(Lead, lead_id)
         if not lead or not can_see(user, lead):
             raise HTTPException(404, "Заявка не найдена")
         return {"calls": telephony.calls_for_lead(s, lead)}
+
+    # --- «Записи разговоров»: вкладка разработчика и директора
+
+    def telephony_setup(s: Session) -> dict:
+        cfg = get_settings()
+        return {"webhook": bool(cfg.megafon_crm_token), "ats": telephony.ats_configured(),
+                "last_call_at": (lambda d: d.isoformat() if d else None)(s.scalar(select(func.max(telephony.Call.started_at)))),
+                "unlinked_users": sorted({u for u in s.scalars(select(telephony.Call.ats_user).where(
+                    telephony.Call.manager_id.is_(None), telephony.Call.ats_user != "").distinct().limit(30))})}
+
+    @app.get("/api/calls")
+    def calls_list(date_from: str | None = None, date_to: str | None = None, manager_id: int | None = None,
+                   direction: str = "", kind: str = "", q: str = "", limit: int = 200, offset: int = 0,
+                   user: User = Depends(owner), s: Session = Depends(db)):
+        d2 = parse_date(date_to) or now().date()
+        d1 = parse_date(date_from) or d2
+        out = telephony.list_calls(s, d1=d1, d2=d2, manager_id=manager_id, direction=direction, kind=kind, q=q,
+                                   limit=max(1, min(limit, 500)), offset=max(0, offset))
+        out.update(date_from=d1.isoformat(), date_to=d2.isoformat(), setup=telephony_setup(s))
+        return out
+
+    @app.post("/api/calls/sync")
+    def calls_sync(body: dict, user: User = Depends(owner), s: Session = Depends(db)):
+        """Догружает звонки из истории АТС за период (не больше 31 дня за раз)."""
+        d2 = parse_date(body.get("date_to")) or now().date()
+        d1 = parse_date(body.get("date_from")) or d2
+        if d1 > d2:
+            d1, d2 = d2, d1
+        if (d2 - d1).days > 31:
+            raise HTTPException(422, "Не больше 31 дня за один раз")
+        total = {"added": 0, "updated": 0, "seen": 0}
+        day = d1
+        try:
+            while day <= d2:        # по дням: у истории АТС нет постраничной выдачи
+                res = telephony.import_history(s, telephony.fetch_history(day, day))
+                for k in total:
+                    total[k] += res[k]
+                day += timedelta(days=1)
+        except telephony.AtsError as e:
+            raise HTTPException(502, str(e))
+        return total
+
+    @app.get("/api/calls/{call_id}/record")
+    async def call_record(call_id: int, request: Request, dl: int = 0, user: User = Depends(current_user),
+                          s: Session = Depends(db)):
+        """Запись разговора. Панель сама забирает файл у АТС и отдаёт его браузеру: запись играет прямо
+        на странице, с перемоткой, и доступна только вошедшим — руководителю или тому, кто видит заявку клиента."""
+        import httpx
+
+        c = s.get(telephony.Call, call_id)
+        if not c or not c.record_url:
+            raise HTTPException(404, "Записи нет")
+        if user.role not in TOP_ROLES:
+            leads = s.scalars(select(Lead).where(or_(Lead.id == (c.lead_id or 0),
+                                                     Lead.phone_norm == (c.phone_norm or "-")))).all()
+            if not any(can_see(user, l) for l in leads):
+                raise HTTPException(404, "Записи нет")
+        url, started = c.record_url, c.started_at
+        name = f"razgovor-{started:%Y-%m-%d-%H%M}-{c.phone_norm or c.id}"
+        if not await run_in_threadpool(telephony.record_url_ok, url):
+            raise HTTPException(502, "Адрес записи не подходит")
+        headers = telephony.record_auth_headers(url)
+        if request.headers.get("range"):
+            headers["Range"] = request.headers["range"]
+        client = httpx.AsyncClient(timeout=httpx.Timeout(20, read=60), follow_redirects=False)
+        try:
+            up = await client.send(client.build_request("GET", url, headers=headers), stream=True)
+        except httpx.HTTPError:
+            await client.aclose()
+            raise HTTPException(502, "АТС не отдала запись")
+        if up.status_code not in (200, 206):
+            code = up.status_code
+            await up.aclose()
+            await client.aclose()
+            raise HTTPException(404 if code in (404, 410) else 502,
+                                "Запись удалена в АТС" if code in (404, 410) else f"АТС не отдала запись ({code})")
+
+        async def body():
+            try:
+                async for chunk in up.aiter_raw(64 * 1024):
+                    yield chunk
+            finally:
+                await up.aclose()
+                await client.aclose()
+
+        ctype = up.headers.get("content-type", "")
+        if not ctype.startswith("audio/"):
+            ctype = "audio/wav" if url.lower().split("?")[0].endswith(".wav") else "audio/mpeg"
+        ext = "wav" if "wav" in ctype else "ogg" if "ogg" in ctype else "mp3"
+        out = {"Content-Disposition": f'{"attachment" if dl else "inline"}; filename="{name}.{ext}"',
+               "Accept-Ranges": up.headers.get("accept-ranges", "bytes" if up.status_code == 206 else "none"),
+               "Cache-Control": "private, max-age=3600"}
+        for h in ("content-length", "content-range"):
+            if up.headers.get(h):
+                out[h] = up.headers[h]
+        return StreamingResponse(body(), status_code=up.status_code, media_type=ctype, headers=out)
 
     # --- выгрузка для консоли
 
@@ -1834,7 +1932,7 @@ def register(app: FastAPI) -> None:
             q = q.where(telephony.Call.started_at >= datetime.combine(d1, datetime.min.time()))
         if d2:
             q = q.where(telephony.Call.started_at < datetime.combine(d2 + timedelta(days=1), datetime.min.time()))
-        return {"now": now().isoformat(), "calls": [telephony.call_out(c) for c in s.scalars(q.limit(5000))]}
+        return {"now": now().isoformat(), "calls": [telephony.call_out(c, export=True) for c in s.scalars(q.limit(5000))]}
 
 
     @app.get("/api/export/leads")

@@ -53,7 +53,8 @@ def test_event_then_history_one_call(tel):
     call = calls[0]
     assert call["lead_id"] == lead_id and call["manager"] == "Лиана"
     assert call["status"] == "Success" and call["answered"] is True and call["duration_sec"] == 124
-    assert call["record_url"].endswith("555.mp3")
+    assert call["has_record"] and call["record_src"] == f"/api/calls/{call['id']}/record"
+    assert "record_url" not in call        # ссылку АТС панель браузеру не отдаёт
     assert call["started_at"] == "2026-11-05T12:00:00"   # 09:00 UTC → 12:00 Москва
 
 
@@ -98,3 +99,157 @@ def test_rating_and_unknown_cmd(tel):
     assert ats(tel, cmd="something", callid="1").json()["ignored"] == "something"
     calls = TestClient(tel).get("/api/export/calls", headers={"x-export-token": "out-tok"}).json()["calls"]
     assert calls[0]["rating"] == 5
+
+
+# ---------------------------------------------------------------- «Записи разговоров»
+
+def seed_calls(tel):
+    c = login(tel)
+    liana = make_manager(c, "liana", "Лиана")
+    c.patch(f"/api/users/{liana}", json={"ats_login": "liana.m"})
+    lead_id = new_lead(c)
+    ats(tel, cmd="history", type="in", callid="a1", phone="79506993082", user="liana.m", start="20261105T090000Z",
+        duration="124", status="Success", link="https://records.example.com/a1.mp3")
+    ats(tel, cmd="history", type="in", callid="a2", phone="79161112233", user="", start="20261105T100000Z",
+        duration="0", status="Missed")
+    ats(tel, cmd="history", type="out", callid="a3", phone="79161112233", user="liana.m", start="20261106T100000Z",
+        duration="40", status="Success", link="https://records.example.com/a3.mp3")
+    return c, liana, lead_id
+
+
+def test_calls_page_filters_and_stats(tel):
+    c, liana, lead_id = seed_calls(tel)
+    r = c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-06").json()
+    assert [x["callid"] for x in r["calls"]] == ["a3", "a2", "a1"]
+    assert r["stats"] == {"total": 3, "talk_sec": 164, "incoming": 2, "outgoing": 1, "missed": 1, "with_record": 2}
+    assert r["setup"]["webhook"] is True and r["setup"]["ats"] is False
+    first = next(x for x in r["calls"] if x["callid"] == "a1")
+    assert first["client"] == "Ольга" and first["lead_id"] == lead_id and first["manager"] == "Лиана"
+    one_day = c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()
+    assert one_day["stats"]["total"] == 2
+    assert [x["callid"] for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-06&kind=missed").json()["calls"]] == ["a2"]
+    assert [x["callid"] for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-06&kind=record").json()["calls"]] == ["a3", "a1"]
+    assert [x["callid"] for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-06&direction=out").json()["calls"]] == ["a3"]
+    assert [x["callid"] for x in c.get(f"/api/calls?date_from=2026-11-05&date_to=2026-11-06&manager_id={liana}").json()["calls"]] == ["a3", "a1"]
+    assert [x["callid"] for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-06&manager_id=-1").json()["calls"]] == ["a2"]
+    assert [x["callid"] for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-06&q=8 (916) 111").json()["calls"]] == ["a3", "a2"]
+    assert [x["callid"] for x in c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-06&q=ольг").json()["calls"]] == ["a1"]
+
+
+def test_calls_page_only_for_owner_and_director(tel):
+    c, liana, _ = seed_calls(tel)
+    m = login(tel, "liana", "pass123")
+    assert m.get("/api/calls").status_code == 403
+    assert m.post("/api/calls/sync", json={}).status_code == 403
+
+
+class FakeAts:
+    """Подмена АТС: отдаёт «запись» и понимает Range."""
+    DATA = bytes(range(256)) * 4
+
+    def __init__(self):
+        self.seen = []
+
+    def handler(self, request):
+        import httpx
+        self.seen.append(request)
+        rng = request.headers.get("range")
+        if rng:
+            a, b = rng.removeprefix("bytes=").split("-")
+            a, b = int(a), int(b) if b else len(self.DATA) - 1
+            return httpx.Response(206, stream=httpx.ByteStream(self.DATA[a:b + 1]), headers={
+                "content-type": "audio/mpeg", "content-range": f"bytes {a}-{b}/{len(self.DATA)}", "accept-ranges": "bytes"})
+        return httpx.Response(200, stream=httpx.ByteStream(self.DATA), headers={"content-type": "application/octet-stream"})
+
+
+@pytest.fixture
+def fake_ats(monkeypatch):
+    import httpx
+    from app import telephony
+    fake = FakeAts()
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(fake.handler), **kw))
+    monkeypatch.setattr(telephony, "record_url_ok", lambda url: True)
+    return fake
+
+
+def test_record_plays_through_panel(tel, fake_ats):
+    c, liana, lead_id = seed_calls(tel)
+    call = c.get(f"/api/leads/{lead_id}/calls").json()["calls"][0]
+    r = c.get(call["record_src"])
+    assert r.status_code == 200 and r.content == FakeAts.DATA
+    assert r.headers["content-type"].startswith("audio/mpeg")
+    assert r.headers["content-disposition"].startswith("inline")       # играет на странице, не скачивается
+    part = c.get(call["record_src"], headers={"Range": "bytes=10-19"})   # перемотка
+    assert part.status_code == 206 and part.content == FakeAts.DATA[10:20]
+    assert part.headers["content-range"] == f"bytes 10-19/{len(FakeAts.DATA)}"
+    assert str(fake_ats.seen[0].url) == "https://records.example.com/a1.mp3"
+    assert c.get(call["record_src"] + "?dl=1").headers["content-disposition"].startswith("attachment")
+    assert TestClient(tel).get(call["record_src"]).status_code == 401    # без входа записи нет
+
+
+def test_record_access_for_manager(tel, fake_ats):
+    c, liana, lead_id = seed_calls(tel)
+    make_manager(c, "egor", "Егор")
+    c.patch(f"/api/leads/{lead_id}", json={"manager_id": liana})
+    r = c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-06").json()["calls"]
+    own = next(x for x in r if x["callid"] == "a1")
+    foreign = next(x for x in r if x["callid"] == "a3")
+    m = login(tel, "liana", "pass123")
+    assert m.get(own["record_src"]).status_code == 200          # звонок по своей заявке
+    assert m.get(foreign["record_src"]).status_code == 404      # номер без заявки менеджера
+    e = login(tel, "egor", "pass123")
+    assert e.get(own["record_src"]).status_code == 404
+
+
+def test_record_url_must_be_external(tel, monkeypatch):
+    from app import config, telephony
+    assert telephony.record_url_ok("http://127.0.0.1:8100/x.mp3") is False
+    assert telephony.record_url_ok("http://localhost/x.mp3") is False
+    assert telephony.record_url_ok("file:///etc/passwd") is False
+    assert telephony.record_url_ok("https://10.0.0.5/x.mp3") is False
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_RECORD_HOSTS", "megapbx.ru")
+    config.get_settings.cache_clear()
+    assert telephony.record_url_ok("https://8.8.8.8/x.mp3") is False     # не из списка доменов
+
+
+def test_history_sync_adds_and_does_not_duplicate(tel, monkeypatch):
+    from app import config, telephony
+    c, liana, lead_id = seed_calls(tel)
+    assert c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-05"}).status_code == 502
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_DOMAIN", "https://vats123.megapbx.ru/")
+    monkeypatch.setenv("ZAYAVKI_MEGAFON_ATS_KEY", "ats-key")
+    config.get_settings.cache_clear()
+    asked = []
+
+    def fake_fetch(d1, d2, **kw):
+        asked.append((d1.isoformat(), d2.isoformat()))
+        if d1.isoformat() != "2026-11-05":
+            return []
+        return [
+            # уже пришёл от АТС как a1 (другой id, то же начало) — не дублируем
+            {"uid": "9001", "type": "in", "status": "success", "client": "79506993082", "user": "liana.m",
+             "start": "2026-11-05T09:00:20Z", "duration": 124, "record": "https://records.example.com/9001.mp3"},
+            # пропущенный a2 — в истории у него нашлась запись автоответчика
+            {"uid": "a2", "type": "in", "status": "missed", "client": "79161112233", "user": "",
+             "start": "2026-11-05T10:00:00Z", "duration": 0, "record": "https://records.example.com/a2.mp3"},
+            # новый звонок, которого панель не видела
+            {"uid": "9003", "type": "out", "status": "success", "client": "79031234567", "user": "liana.m",
+             "start": "2026-11-05T11:30:00Z", "duration": 75, "record": "https://records.example.com/9003.mp3",
+             "group_name": "Продажи"},
+            {"uid": "", "start": "bad"},
+        ]
+
+    monkeypatch.setattr(telephony, "fetch_history", fake_fetch)
+    r = c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-06"})
+    assert r.status_code == 200 and r.json() == {"added": 1, "updated": 1, "seen": 4}
+    assert asked == [("2026-11-05", "2026-11-05"), ("2026-11-06", "2026-11-06")]
+    calls = c.get("/api/calls?date_from=2026-11-05&date_to=2026-11-05").json()
+    assert [x["callid"] for x in calls["calls"]] == ["9003", "a2", "a1"]
+    new = calls["calls"][0]
+    assert new["started_at"] == "2026-11-05T14:30:00" and new["manager"] == "Лиана" and new["duration_sec"] == 75
+    assert calls["calls"][1]["has_record"] is True
+    assert calls["setup"]["ats"] is True
+    again = c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-05"}).json()
+    assert again["added"] == 0 and again["updated"] == 0
+    assert c.post("/api/calls/sync", json={"date_from": "2026-01-01", "date_to": "2026-11-05"}).status_code == 422
