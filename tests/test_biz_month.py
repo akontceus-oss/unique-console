@@ -101,3 +101,18 @@ def test_month_forecast_caps_full_weekends(session):
     w = {x["date"]: x for x in m["weekends"]}
     assert w["2026-12-19"]["booked"] == 6 and w["2026-12-19"]["cap"] == 6
     assert m["capped"] >= 3  # на полную субботу 3 «обычных поздних» не добавились
+
+
+def test_bookings_by_day_has_leads_and_qualified(session):
+    """Андрей 15.12.2026: в «Бронях по дням» — заявки за день: все (без спама) и целевые."""
+    from datetime import datetime
+
+    from partyhub.models import Lead
+    from partyhub.pipeline.bookings_by_day import bookings_by_day
+
+    at = datetime(2026, 12, 5, 12)
+    for st, q in (("new", None), ("discussing", None), ("spam", None), ("discussing", False), ("new", True)):
+        session.add(Lead(first_touch_at=at, last_touch_at=at, channel="form", source_label="x", status=st, qualified=q))
+    session.flush()
+    r = {x["date"]: x for x in bookings_by_day(session, date(2026, 12, 15))["rows"]}["2026-12-05"]
+    assert (r["leads"], r["qualified"]) == (4, 2)
