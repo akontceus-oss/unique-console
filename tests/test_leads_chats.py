@@ -222,3 +222,20 @@ def test_live_sync_skips_unconfigured_and_is_not_morning_run(session, fixed_now,
         today = jobs.today_local()
         s.add(CollectorRun(started_at=jobs.now_local(), collector="direct", date_from=today, date_to=today, status="ok", rows=1))
     assert jobs._ran_today("daily") is False
+
+
+def test_fast_sync_takes_panel_leads_for_45_days(session, fixed_now, monkeypatch):
+    """Андрей 15.12.2026: бронь по заявке от 13-го, оплаченная 15-го, должна попасть в дашборд сразу, а не наутро."""
+    from datetime import date
+
+    import partyhub.jobs as jobs
+
+    calls = []
+    monkeypatch.setattr(jobs, "today_local", lambda: date(2026, 12, 15))
+    monkeypatch.setattr(jobs, "collect", lambda date_from=None, date_to=None, only=None, **k: calls.append((only, date_from, date_to)) or [])
+    monkeypatch.setattr(jobs, "rebuild_leads", lambda s: 0)
+    monkeypatch.setattr(jobs, "sync_sheet", lambda: None)
+    jobs.leads_sync()
+    panel = [c for c in calls if c[0] == ["zayavki"]]
+    assert panel and panel[0][1] == date(2026, 11, 1) and panel[0][2] == date(2026, 12, 15)
+    assert all("zayavki" not in (c[0] or []) for c in calls if c[0] != ["zayavki"])
