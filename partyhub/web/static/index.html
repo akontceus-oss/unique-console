@@ -658,8 +658,11 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
 .ph-bday-scroll svg { display: block; }
 .ph-bday-tick { font-size: 11px; fill: #8a8f98; }
 .ph-bday-grid { stroke: #eeece6; stroke-width: 1; }
-.ph-bday-target { stroke: #111114; stroke-width: 1.5; stroke-dasharray: 5 4; }
-.ph-bday-today { fill: #f3efe6; }
+.ph-bday-target { stroke: #111114; stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .7; }
+/* Андрей 15.12.2026: дни чередуются еле заметным голубым и кофейным; сегодня — зелёный пунктирный контур */
+.ph-bday-band.is-a { fill: #f2f6fc; }
+.ph-bday-band.is-b { fill: #faf6ee; }
+.ph-bday-today { fill: none; stroke: #4caf50; stroke-width: 1.6; stroke-dasharray: 5 4; }
 .ph-bday-val { font-size: 11px; font-weight: 600; fill: #111114; }
 .ph-bday-day { font-size: 12px; fill: #4a4a52; }
 .ph-bday-day.is-today { font-weight: 700; fill: #5b4be8; }
@@ -4451,6 +4454,7 @@ dash.calc('journal_counts', {
     const dayW = Math.max(isPhone ? scroll.clientWidth / 7 : 34, scroll.clientWidth / days);
     const W = dayW * days;
     const svg = d3.select(scroll).append('svg').attr('width', W).attr('height', H);
+    const bandG = svg.append('g');  // фон дней — под сеткой и столбиками
     for (let t = 0; t <= maxV; t += maxV > 12 ? 2 : 1) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(t)).attr('y2', y(t)).attr('class', 'ph-bday-grid');
     const thin = Math.min(5, Math.max(3, dayW * 0.1));
     // Андрей 12.12: промежуток между днями вдвое меньше; 15.12: слева от брони — столбик заявок вдвое уже
@@ -4463,7 +4467,10 @@ dash.calc('journal_counts', {
       const g = svg.append('g');
       const isToday = r.date === todayIso;
       const wd = new Date(r.date + 'T12:00:00').getDay();
-      if (isToday) { todayX = x0 + dayW / 2; g.append('rect').attr('x', x0 + 1).attr('y', top - 8).attr('width', dayW - 2).attr('height', H - top - 2).attr('rx', 10).attr('class', 'ph-bday-today'); }
+      // фон дня — до самого низа, чтобы число и день недели целиком были на нём
+      bandG.append('rect').attr('x', x0 + 1).attr('y', top - 8).attr('width', dayW - 2).attr('height', H - (top - 8) - 1).attr('rx', 10)
+        .attr('class', 'ph-bday-band ' + (i % 2 ? 'is-b' : 'is-a'));
+      if (isToday) { todayX = x0 + dayW / 2; bandG.append('rect').attr('x', x0 + 1.5).attr('y', top - 7.5).attr('width', dayW - 3).attr('height', H - (top - 8) - 2).attr('rx', 10).attr('class', 'ph-bday-today'); }
       const groupW = past.length * (thin + 2) + (leadW ? leadW + 2 : 0) + thick;
       let x = x0 + (dayW - groupW) / 2;
       for (const py of past) {
