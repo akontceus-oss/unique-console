@@ -186,65 +186,94 @@ def forecast(session: Session, today: date, weeks: int = 26) -> dict:
             "special": special_periods(), "history_from": s.first.isoformat() if s.first else None}
 
 
-def _pace(pairs, today: date, first: date | None) -> tuple[float | None, int, float]:
-    """Темп продаж сейчас против прошлых лет (Андрей 13.12.2026: «брони сейчас идут неактивно»):
-    сколько праздников на ближайшие 45 дней продали за последние 7 дней — против того же в прошлые годы."""
-    h2 = today + timedelta(days=PACE_HORIZON - 1)
-    now = sum(n for p, s_, n in pairs if today <= p <= h2 and today - timedelta(days=PACE_DAYS) < s_ <= today)
-    ly = wsum = 0.0
-    for k, w in PICKUP_WEIGHTS.items():
-        sh = timedelta(days=364 * k)
-        if not first or today - sh - timedelta(days=PACE_DAYS) < first:
-            continue
-        ly += w * sum(n for p, s_, n in pairs if today - sh <= p <= h2 - sh and today - sh - timedelta(days=PACE_DAYS) < s_ <= today - sh)
-        wsum += w
-    if not wsum or ly / wsum < 3:
-        return None, now, ly / wsum if wsum else 0.0
-    return max(0.5, min(1.5, now / (ly / wsum))), now, round(ly / wsum, 1)
+def _day_caps(pairs, today: date) -> dict[bool, int]:
+    """Сколько праздников максимум было в один день за последний год — отдельно выходные (сб, вс, праздники)
+    и будни. Больше этого в день не продать (Андрей 14.12.2026: выходные бронируются быстрее и заканчиваются)."""
+    per: Counter = Counter()
+    for p, s_, n in pairs:
+        if today - timedelta(days=365) <= p < today:
+            per[p] += n
+    caps = {True: 0, False: 0}
+    for d, n in per.items():
+        caps[_is_off(d)] = max(caps[_is_off(d)], n)
+    return caps
+
+
+def _is_off(d: date) -> bool:
+    sp = special_of(d)
+    return d.weekday() >= 5 or bool(sp and sp["kind"] == "holiday")
 
 
 def month_forecast(session: Session, today: date, season: "Season | None" = None, n_months: int = 12) -> list[dict]:
-    """Прогноз праздников по месяцам — «досчёт от записанного» (Андрей 13.12.2026).
+    """Прогноз праздников по месяцам — «досчёт от записанного» (Андрей 13–14.12.2026).
 
-    прогноз месяца = уже записано (прошедшие + брони на оставшиеся дни)
-                   + сколько в прошлые годы дозаписали на эти же оставшиеся дни ПОСЛЕ этого же числа
-                     (прошлый год — вес 0,7, позапрошлый — 0,3; тот же день недели, сдвиг 364 дня)
-                   × поправка: на ближайшие 45 дней — нынешний темп продаж против прошлых лет (за 7 дней),
-                     дальше — рост к прошлому году (тренд).
-    Так 13-го числа к декабрю прибавляется не «обычный декабрь», а только то, что обычно докупают в его
-    последние две недели, — и меньше, если брони сейчас идут медленнее, чем год назад.
+    Для каждого оставшегося дня месяца:
+      ещё допишут = сколько в прошлые годы дописали на этот же день (сдвиг 364 дня — тот же день недели)
+                    ПОСЛЕ этого же числа (прошлый год — вес 0,7, позапрошлый — 0,3)
+                    × темп продаж на этот месяц: сколько праздников на его оставшиеся дни продали за 7 дней —
+                      против того же год назад (сглажено, 0,6–1,4); дальние месяцы — рост к прошлому году
+                    но не больше свободных мест в этот день: максимум праздников в день за год
+                    (выходные и будни отдельно) минус уже записанные.
+    прогноз месяца = уже записано + сумма «ещё допишут».
+
+    Так в середине месяца к нему прибавляется только то, что обычно докупают в его последние дни (основные
+    брони на текущий месяц идут до 10–15-го, дальше уходят на следующий), выходные с полной записью ничего
+    не добавляют, а каникулы и праздники — столько, сколько докупали в эти же дни раньше.
     """
     s = season or Season(session, today)
-    pairs = party_pairs(session)
-    pairs = [(p, s_, n) for p, s_, n in pairs if s_ <= today or p < today]
+    pairs = [(p, s_, n) for p, s_, n in party_pairs(session) if s_ <= today or p < today]
     first = s.first
-    pace, pace_now, pace_ly = _pace(pairs, today, first)
+    caps = _day_caps(pairs, today)
+    booked_day: Counter = Counter()
+    for p, s_, n in pairs:
+        if p >= today and s_ <= today:
+            booked_day[p] += n
+    by_day: dict[date, list[tuple[date, int]]] = {}
+    for p, s_, n in pairs:
+        by_day.setdefault(p, []).append((s_, n))
+
+    def sold_after(d: date, cut: date) -> int:
+        return sum(n for s_, n in by_day.get(d, ()) if s_ > cut)
+
+    def sold_between(d: date, a: date, b: date) -> int:
+        return sum(n for s_, n in by_day.get(d, ()) if a < s_ <= b)
+
+    years = [(k, w, timedelta(days=364 * k)) for k, w in PICKUP_WEIGHTS.items()]
+    week = timedelta(days=PACE_DAYS)
     out = []
     for k in range(n_months):
         y, m = today.year + (today.month - 1 + k) // 12, (today.month - 1 + k) % 12 + 1
         m1, m2 = date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
         booked = sum(n for p, s_, n in pairs if m1 <= p <= m2 and s_ <= today)
         r1 = max(m1, today)
-        pick = wsum = 0.0
-        for yrs, w in PICKUP_WEIGHTS.items():
-            sh = timedelta(days=364 * yrs)
-            if not first or r1 - sh < first:
-                continue
-            pick += w * sum(n for p, s_, n in pairs if r1 - sh <= p <= m2 - sh and s_ > today - sh)
-            wsum += w
+        days = [r1 + timedelta(days=i) for i in range((m2 - r1).days + 1)]
+        use = [(yr, w, sh) for yr, w, sh in years if first and r1 - sh >= first]
+        wsum = sum(w for _, w, _ in use)
+        ly_pick = {d: sum(w * sold_after(d - sh, today - sh) for _, w, sh in use) / wsum for d in days} if wsum else {}
+        # темп продаж на ЭТОТ месяц: продано за 7 дней на его оставшиеся дни — против того же год назад
         near = r1 < today + timedelta(days=PACE_HORIZON)
-        factor = (pace if pace is not None else s.trend) if near else s.trend
-        if wsum:
-            add = pick / wsum * factor
-        else:  # нет прошлых лет — по норме дня и сроку записи
-            add = sum(s.norm(d) * (1 - s.share((d - today).days)) for d in (r1 + timedelta(days=i) for i in range((m2 - r1).days + 1)))
+        p_now = sum(sold_between(d, today - week, today) for d in days)
+        p_ly = sum(w * sum(sold_between(d - sh, today - sh - week, today - sh) for d in days) for _, w, sh in use) / wsum if wsum else 0.0
+        if near and wsum:
+            factor, kind = max(0.6, min(1.4, (p_now + 5) / (p_ly + 5))), "pace"
+        else:
+            factor, kind = s.trend, "trend"
+        add = cut = 0.0
+        for d in days:
+            want = ly_pick[d] * factor if wsum else s.norm(d) * (1 - s.share((d - today).days))
+            cap = caps[_is_off(d)]
+            free = max(0, cap - booked_day.get(d, 0)) if cap else want
+            add += min(want, free)
+            cut += max(0.0, want - free)
         ya1, ya2 = date(y - 1, m, 1), date(y - 1, m, calendar.monthrange(y - 1, m)[1])
-        out.append({"year": y, "month": m, "current": k == 0, "forecast": round(booked + add), "booked": booked,
-                    "pickup": round(add, 1), "pickup_ly": round(pick / wsum, 1) if wsum else None,
-                    "factor": round(factor, 2), "factor_kind": "pace" if near and pace is not None else "trend",
-                    "norm": round(s.norm_sum(m1, m2)),
-                    "year_ago": s._sum(ya1, ya2) if first and first <= ya1 else None,
-                    "special": [p["name"] for p in special_periods() if p["from"] <= m2.isoformat() and p["to"] >= m1.isoformat()]})
-    if out:
-        out[0]["pace_now"], out[0]["pace_ly"] = pace_now, pace_ly
+        row = {"year": y, "month": m, "current": k == 0, "forecast": round(booked + add), "booked": booked,
+               "pickup": round(add, 1), "pickup_ly": round(sum(ly_pick.values()), 1) if wsum else None,
+               "factor": round(factor, 2), "factor_kind": kind, "pace_now": p_now, "pace_ly": round(p_ly, 1),
+               "capped": round(cut, 1), "norm": round(s.norm_sum(m1, m2)),
+               "year_ago": s._sum(ya1, ya2) if first and first <= ya1 else None,
+               "special": [p["name"] for p in special_periods() if p["from"] <= m2.isoformat() and p["to"] >= m1.isoformat()]}
+        if k == 0:  # выходные до конца месяца: сколько записано из максимума
+            row["weekends"] = [{"date": d.isoformat(), "booked": booked_day.get(d, 0), "cap": caps[True]} for d in days if _is_off(d)]
+            row["cap_off"], row["cap_work"] = caps[True], caps[False]
+        out.append(row)
     return out

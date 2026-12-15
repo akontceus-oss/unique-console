@@ -21,6 +21,13 @@ class Settings:
     # смена менеджера на день D: заявки с 22:00 дня D-1 до 21:59 дня D
     shift_change_hour: int = 22
     cookie_secure: bool = False
+    # «ключ CRM» из кабинета ВАТС МегаФон: с ним АТС шлёт звонки в панель
+    megafon_crm_token: str = ""
+    # адрес АТС (vats….megapbx.ru) и «ключ АТС»: с ними панель сама запрашивает у АТС историю звонков
+    megafon_ats_domain: str = ""
+    megafon_ats_key: str = ""
+    # с каких доменов панель берёт записи разговоров; пусто — с любого внешнего адреса из сообщений АТС
+    megafon_record_hosts: tuple = ()
 
 
 @lru_cache
@@ -32,4 +39,9 @@ def get_settings() -> Settings:
         intake_token=os.environ.get("ZAYAVKI_INTAKE_TOKEN", ""),
         export_token=os.environ.get("ZAYAVKI_EXPORT_TOKEN", ""),
         cookie_secure=os.environ.get("ZAYAVKI_COOKIE_SECURE", "0") == "1",
+        megafon_crm_token=os.environ.get("ZAYAVKI_MEGAFON_CRM_TOKEN", ""),
+        megafon_ats_domain=os.environ.get("ZAYAVKI_MEGAFON_ATS_DOMAIN", "").strip().lower()
+        .removeprefix("https://").removeprefix("http://").strip("/"),
+        megafon_ats_key=os.environ.get("ZAYAVKI_MEGAFON_ATS_KEY", ""),
+        megafon_record_hosts=tuple(h.strip().lower() for h in os.environ.get("ZAYAVKI_MEGAFON_RECORD_HOSTS", "").split(",") if h.strip()),
     )

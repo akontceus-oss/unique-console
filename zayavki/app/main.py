@@ -1,11 +1,13 @@
+import hmac
 import json
 import re
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, object_session
@@ -14,7 +16,7 @@ from . import auth, booking
 from .assign import find_repeat, next_day_no, pick_manager, shift_day, shifts_now
 from .clock import now
 from .config import get_settings
-from .db import get_session, init_engine
+from .db import get_session, init_engine, session_scope
 from . import push, tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, period_stats, prev_month, salary
@@ -59,6 +61,7 @@ from .models import (
     User,
 )
 from .phones import format_phone, normalize_phone
+from . import telephony
 
 STATIC = Path(__file__).parent / "static"
 
@@ -298,6 +301,10 @@ def seed_sources(s: Session) -> None:
 
 
 def current_user(request: Request, s: Session = Depends(db)) -> User:
+    return user_from_cookie(request, s)
+
+
+def user_from_cookie(request: Request, s: Session) -> User:
     payload = auth.read_token(request.cookies.get(auth.COOKIE, ""))
     if not payload:
         raise HTTPException(401, "Нужно войти")
@@ -493,7 +500,7 @@ def _int(v) -> int | None:
 def user_out(u: User) -> dict:
     return {
         "id": u.id, "login": u.login, "name": u.name, "role": u.role, "phone": u.phone,
-        "telegram": u.telegram, "color": u.color, "active": u.active,
+        "telegram": u.telegram, "color": u.color, "active": u.active, "ats_login": u.ats_login or "",
         # разработчику таблица доступна, пока он сам её не выключил; остальным — если он разрешил
         "allow_table": (not u.hide_table) if u.role == "owner" else bool(u.allow_table),
         "sound_off": bool(u.sound_off) and u.role in STAFF_ROLES,
@@ -853,7 +860,7 @@ def register(app: FastAPI) -> None:
         # к style.css и app.js дописываем версию (время изменения файла): после обновления
         # панели браузер сразу берёт новые файлы, а не старые из кэша
         html = (STATIC / "index.html").read_text(encoding="utf-8")
-        for f in ("style.css", "sounds.js", "app.js"):
+        for f in ("style.css", "sounds.js", "app.js", "calls.js"):
             html = html.replace(f"/static/{f}\"", f"/static/{f}?v={int((STATIC / f).stat().st_mtime)}\"")
         return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
@@ -1432,7 +1439,8 @@ def register(app: FastAPI) -> None:
         if s.scalar(select(User).where(User.login == login_)):
             raise HTTPException(422, "Такой логин уже есть")
         u = User(login=login_, name=_str(body["name"]), role=role, password_hash=auth.hash_password(_str(body["password"])),
-                 phone=_str(body.get("phone")), telegram=_str(body.get("telegram")), color=_str(body.get("color")) or "#4f7cff")
+                 phone=_str(body.get("phone")), telegram=_str(body.get("telegram")), color=_str(body.get("color")) or "#4f7cff",
+                 ats_login=_str(body.get("ats_login"))[:64])
         s.add(u)
         s.flush()
         return user_out(u)
@@ -1444,9 +1452,11 @@ def register(app: FastAPI) -> None:
             raise HTTPException(404, "Не найден")
         if u.role in TOP_ROLES and user.role not in TOP_ROLES:
             raise HTTPException(403, "Владельца может менять только владелец")
-        for f in ("name", "phone", "telegram", "color"):
+        for f in ("name", "phone", "telegram", "color", "ats_login"):
             if f in body:
-                setattr(u, f, _str(body[f]))
+                setattr(u, f, _str(body[f])[:64] if f == "ats_login" else _str(body[f]))
+        if "ats_login" in body:
+            telephony.relink_manager(s, u)
         if "allow_table" in body:
             if user.role != "owner":
                 raise HTTPException(403, "Таблицу разрешает только разработчик")
@@ -1721,7 +1731,7 @@ def register(app: FastAPI) -> None:
     # --- приём заявок с сайтов
 
     @app.post("/api/intake")
-    async def intake(request: Request, s: Session = Depends(db)):
+    async def intake(request: Request):
         """Заявка с сайта. Тильда шлёт form-urlencoded, свои сайты и консоль могут слать JSON.
 
         Адрес: /api/intake?token=…&site=tilda-landing
@@ -1737,6 +1747,16 @@ def register(app: FastAPI) -> None:
         # Тильда при подключении вебхука присылает test=test
         if raw.get("test") == "test" and len(raw) <= 2:
             return {"ok": True, "test": True}
+        # База здесь синхронная: в асинхронном обработчике запрос к ней останавливал бы весь сервер
+        # (панель «висла» белым экраном, 15.12.2026). Поэтому дальше — в отдельном потоке.
+        qsite = request.query_params.get("site")
+        return await run_in_threadpool(_intake_db, raw, qsite)
+
+    def _intake_db(raw: dict, qsite: str | None):
+        with session_scope() as s:
+            return _intake_save(s, raw, qsite)
+
+    def _intake_save(s: Session, raw: dict, qsite: str | None):
         data = {k.lower(): v for k, v in raw.items()}
         for k, v in parse_cookies(data.get("cookies")).items():   # метки из cookies Тильды — если в полях их нет
             if k.startswith("utm_") and not data.get(k):
@@ -1746,7 +1766,7 @@ def register(app: FastAPI) -> None:
         if not normalize_phone(str(phone)):
             return JSONResponse({"ok": False, "error": "нет телефона"}, status_code=422)
         comment_parts = [str(data[k]) for k in ("comment", "comments", "message", "комментарий", "textarea") if data.get(k)]
-        site = request.query_params.get("site") or _str(data.get("site")) or "site"
+        site = qsite or _str(data.get("site")) or "site"
         payload = {
             "phone": phone,
             "name": _str(data.get("name") or data.get("имя")),
@@ -1788,7 +1808,180 @@ def register(app: FastAPI) -> None:
         push.lead(lead)
         return {"ok": True, "id": lead.id, "assignment": res}
 
+    # --- ВАТС МегаФон
+
+    @app.post("/api/telephony/megafon")
+    async def megafon(request: Request):
+        """Звонки от ВАТС МегаФон. В кабинете АТС: «Интеграция с CRM → Ваша CRM / REST API»,
+        адрес https://<панель>/api/telephony/megafon, ключ CRM = ZAYAVKI_MEGAFON_CRM_TOKEN."""
+        cfg = get_settings()
+        if "json" in request.headers.get("content-type", ""):
+            raw = await request.json()
+        else:
+            raw = dict((await request.form()).items())
+        if not isinstance(raw, dict):
+            raise HTTPException(422, "Ожидается объект")
+        token = _str(raw.get("crm_token")) or request.headers.get("x-crm-token", "")
+        return await run_in_threadpool(_megafon_db, raw, token)    # база — в отдельном потоке, см. intake
+
+    def _megafon_db(raw: dict, token: str):
+        with session_scope() as s:
+            crm_token = telephony.keys(s)["crm_token"]
+            if not crm_token or not hmac.compare_digest(token.encode(), crm_token.encode()):
+                raise HTTPException(401, "Неверный ключ CRM")
+            return telephony.handle(s, raw)
+
+    def need_export_token(token: str) -> None:
+        cfg = get_settings()
+        if not cfg.export_token or not hmac.compare_digest(token.encode(), cfg.export_token.encode()):
+            raise HTTPException(403, "Неверный токен")
+
+    @app.post("/api/telephony/settings")
+    def telephony_settings(body: dict, x_export_token: str = Header(""), s: Session = Depends(db)):
+        """Ключи ВАТС МегаФон передаёт консоль («Подключения → ВАТС МегаФон») — по токену выгрузки.
+        Пустые поля не трогаем. В ответ — состояние подключения и проверка, отвечает ли АТС."""
+        need_export_token(x_export_token)
+        try:
+            changed = telephony.save_keys(s, crm_token=_str(body.get("crm_token")), ats_url=_str(body.get("ats_url")),
+                                          ats_key=_str(body.get("ats_key")))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        return {"changed": changed, **telephony.status(s, probe=True, today=now().date())}
+
+    @app.get("/api/telephony/status")
+    def telephony_status(days: int = 7, x_export_token: str = Header(""), s: Session = Depends(db)):
+        need_export_token(x_export_token)
+        return telephony.status(s, days=max(1, min(days, 92)), today=now().date())
+
+    @app.get("/api/leads/{lead_id}/calls")
+    def lead_calls(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
+        """«История разговоров» в карточке: все звонки с номера клиента."""
+        lead = s.get(Lead, lead_id)
+        if not lead or not can_see(user, lead):
+            raise HTTPException(404, "Заявка не найдена")
+        return {"calls": telephony.calls_for_lead(s, lead)}
+
+    # --- «Записи разговоров»: вкладка разработчика и директора
+
+    def telephony_setup(s: Session) -> dict:
+        st = telephony.status(s, today=now().date())
+        return {k: st[k] for k in ("webhook", "ats", "last_call_at", "unlinked_users")}
+
+    @app.get("/api/calls")
+    def calls_list(date_from: str | None = None, date_to: str | None = None, manager_id: int | None = None,
+                   direction: str = "", kind: str = "", q: str = "", limit: int = 200, offset: int = 0,
+                   user: User = Depends(owner), s: Session = Depends(db)):
+        d2 = parse_date(date_to) or now().date()
+        d1 = parse_date(date_from) or d2
+        out = telephony.list_calls(s, d1=d1, d2=d2, manager_id=manager_id, direction=direction, kind=kind, q=q,
+                                   limit=max(1, min(limit, 500)), offset=max(0, offset))
+        out.update(date_from=d1.isoformat(), date_to=d2.isoformat(), setup=telephony_setup(s))
+        return out
+
+    @app.post("/api/calls/sync")
+    def calls_sync(body: dict, user: User = Depends(owner), s: Session = Depends(db)):
+        """Догружает звонки из истории АТС за период (не больше 31 дня за раз)."""
+        d2 = parse_date(body.get("date_to")) or now().date()
+        d1 = parse_date(body.get("date_from")) or d2
+        if d1 > d2:
+            d1, d2 = d2, d1
+        if (d2 - d1).days > 31:
+            raise HTTPException(422, "Не больше 31 дня за один раз")
+        total = {"added": 0, "updated": 0, "skipped": 0, "seen": 0}
+        keys = telephony.keys(s)
+        ats_users = telephony.sync_ats_users(s, keys)      # заодно имена сотрудников АТС
+        day = d1
+        try:
+            while day <= d2:        # по дням: у истории АТС нет постраничной выдачи
+                res = telephony.import_history(s, telephony.fetch_history(day, day, k=keys))
+                for k in total:
+                    total[k] += res[k]
+                day += timedelta(days=1)
+        except telephony.AtsError as e:
+            raise HTTPException(502, str(e))
+        return {**total, "ats_users": ats_users}
+
+    def _record_info(call_id: int, request: Request):
+        with session_scope() as s:
+            user = user_from_cookie(request, s)
+            c = s.get(telephony.Call, call_id)
+            if not c or not c.record_url:
+                raise HTTPException(404, "Записи нет")
+            if user.role not in TOP_ROLES:
+                leads = s.scalars(select(Lead).where(or_(Lead.id == (c.lead_id or 0),
+                                                         Lead.phone_norm == (c.phone_norm or "-")))).all()
+                if not any(can_see(user, l) for l in leads):
+                    raise HTTPException(404, "Записи нет")
+            name = f"razgovor-{c.started_at:%Y-%m-%d-%H%M}-{c.phone_norm or c.id}"
+            return c.record_url, name, telephony.keys(s)
+
+    @app.get("/api/calls/{call_id}/record")
+    async def call_record(call_id: int, request: Request, dl: int = 0):
+        """Запись разговора. Панель сама забирает файл у АТС и отдаёт его браузеру: запись играет прямо
+        на странице, с перемоткой, и доступна только вошедшим — руководителю или тому, кто видит заявку клиента."""
+        import httpx
+
+        # база — в отдельном потоке и только на время проверки: пока играет запись, соединение с базой не держим
+        url, name, keys = await run_in_threadpool(_record_info, call_id, request)
+        if not await run_in_threadpool(telephony.record_url_ok, url):
+            raise HTTPException(502, "Адрес записи не подходит")
+        headers = telephony.record_auth_headers(url, keys)
+        if request.headers.get("range"):
+            headers["Range"] = request.headers["range"]
+        client = httpx.AsyncClient(timeout=httpx.Timeout(20, read=60), follow_redirects=False)
+        try:
+            up = await client.send(client.build_request("GET", url, headers=headers), stream=True)
+        except httpx.HTTPError:
+            await client.aclose()
+            raise HTTPException(502, "АТС не отдала запись")
+        if up.status_code not in (200, 206):
+            code = up.status_code
+            await up.aclose()
+            await client.aclose()
+            raise HTTPException(404 if code in (404, 410) else 502,
+                                "Запись удалена в АТС" if code in (404, 410) else f"АТС не отдала запись ({code})")
+
+        async def body():
+            try:
+                async for chunk in up.aiter_raw(64 * 1024):
+                    yield chunk
+            finally:
+                await up.aclose()
+                await client.aclose()
+
+        ctype = up.headers.get("content-type", "")
+        if not ctype.startswith("audio/"):
+            ctype = "audio/wav" if url.lower().split("?")[0].endswith(".wav") else "audio/mpeg"
+        ext = "wav" if "wav" in ctype else "ogg" if "ogg" in ctype else "mp3"
+        out = {"Content-Disposition": f'{"attachment" if dl else "inline"}; filename="{name}.{ext}"',
+               "Accept-Ranges": up.headers.get("accept-ranges", "bytes" if up.status_code == 206 else "none"),
+               "Cache-Control": "private, max-age=3600"}
+        for h in ("content-length", "content-range"):
+            if up.headers.get(h):
+                out[h] = up.headers[h]
+        return StreamingResponse(body(), status_code=up.status_code, media_type=ctype, headers=out)
+
     # --- выгрузка для консоли
+
+    @app.get("/api/export/calls")
+    def export_calls(request: Request, updated_since: str | None = None, started_from: str | None = None,
+                     started_to: str | None = None, s: Session = Depends(db)):
+        """Звонки ВАТС для консоли: изменённые после updated_since или начатые в днях started_from…started_to."""
+        token = request.query_params.get("token") or request.headers.get("x-export-token", "")
+        cfg = get_settings()
+        if not cfg.export_token or token != cfg.export_token:
+            raise HTTPException(403, "Неверный токен")
+        q = select(telephony.Call).order_by(telephony.Call.updated_at)
+        since = parse_dt(updated_since)
+        if since:
+            q = q.where(telephony.Call.updated_at > since)
+        d1, d2 = parse_date(started_from), parse_date(started_to)
+        if d1:
+            q = q.where(telephony.Call.started_at >= datetime.combine(d1, datetime.min.time()))
+        if d2:
+            q = q.where(telephony.Call.started_at < datetime.combine(d2 + timedelta(days=1), datetime.min.time()))
+        return {"now": now().isoformat(), "calls": [telephony.call_out(c, export=True) for c in s.scalars(q.limit(5000))]}
+
 
     @app.get("/api/export/leads")
     def export_leads(request: Request, updated_since: str | None = None, created_from: str | None = None,

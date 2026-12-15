@@ -459,6 +459,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
 .ph-fc-num { font-size: 13px; font-weight: 700; fill: #4a3fb8; }
 .ph-bmonth-fc { stroke: #3d4658; stroke-width: 2; stroke-dasharray: 4 3; }
 .ph-bmonth-fc.is-in { stroke: #ffffff; }
+.ph-bmonth-in { font-size: 11px; font-weight: 700; fill: #0b3d2a; }
 .ph-bmonth-fct { font-size: 11px; font-weight: 600; fill: #3d4658; }
 .ph-fc-ago { font-size: 10px; fill: #8a8f98; }
 .ph-fc-in { font-size: 11px; font-weight: 700; fill: #fff; }
@@ -3455,8 +3456,11 @@ dash.calc('journal_counts', {
         } else if (h > 0) svg.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', b.w).attr('height', h).attr('rx', Math.min(6, b.w / 2)).attr('fill', b.color)
           .append('title').text(`${b.label}: ${v} ${plural(v, UNITS())}`);
         // число столбца не должно лежать на пунктире прогноза: если пунктир чуть выше — число над пунктиром
-        const lift = b.main && isNum(fc) && fc >= v && y(v) - y(fc) < 15 ? y(fc) - 4 : y(v) - 4;
-        if (v > 0) svg.append('text').attr('x', x + b.w / 2).attr('y', lift).attr('text-anchor', 'middle').attr('class', b.main ? 'ph-bday-val' : 'ph-bmonth-past').text(v);
+        // Андрей 14.12.2026: число над столбцом путали с прогнозом — если пунктир прогноза прямо над столбцом,
+        // число столбца — внутри столбца, а над пунктиром — «~прогноз»
+        const tight = b.main && isNum(fc) && fc >= v && y(v) - y(fc) < 15 && y(0) - y(v) > 22;
+        if (v > 0) svg.append('text').attr('x', x + b.w / 2).attr('y', tight ? y(v) + 14 : y(v) - 4).attr('text-anchor', 'middle')
+          .attr('class', tight ? 'ph-bmonth-in' : b.main ? 'ph-bday-val' : 'ph-bmonth-past').text(v);
         x += b.w + 3;
       }
       if (isNum(fc) && fc > 0 && mainX != null) {
@@ -3465,7 +3469,7 @@ dash.calc('journal_counts', {
         // только по ширине своего столбца; число — над пунктиром, если не налезает на число столбца
         svg.append('line').attr('x1', mainX).attr('x2', mainX + mainW).attr('y1', y(fc)).attr('y2', y(fc))
           .attr('class', 'ph-bmonth-fc' + (inside ? ' is-in' : '')).append('title').text(`${MS[m - 1]} ${yy}: прогноз ~${int(fc)}`);
-        if (!inside && y(mainV) - y(fc) >= 15) svg.append('text').attr('x', mainX + mainW / 2).attr('y', y(fc) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bmonth-fct').text('~' + int(fc));
+        if (!inside) svg.append('text').attr('x', mainX + mainW / 2).attr('y', y(fc) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bmonth-fct').text('~' + int(fc));
       }
       svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 20).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (isCur ? ' is-today' : '')).text(MS[m - 1]);
       svg.append('text').attr('x', x0 + gW / 2).attr('y', H - 6).attr('text-anchor', 'middle').attr('class', 'ph-bday-wd').text(yy);
@@ -3484,10 +3488,11 @@ dash.calc('journal_counts', {
     const meta = rowsOf('season_meta')[0] || {};
     const c = M_[0], MP = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
     document.getElementById('fc-sub').textContent = `В ${MP[c.month - 1]} ждём ~${int(c.forecast)} ${isHotel() ? 'заездов' : 'праздников'}, уже записано ${int(c.booked)}. `
-      + 'Прогноз = уже записано + сколько в прошлые годы дозаписали на оставшиеся дни после этого же числа'
-      + (c.factor_kind === 'pace' ? `, с поправкой на нынешний темп продаж: за 7 дней продали ${int(c.pace_now)} ${plural(num(c.pace_now), ['праздник', 'праздника', 'праздников'])} на ближайшие 45 дней, год назад — ~${int(c.pace_ly)} (×${String(c.factor).replace('.', ',')})`
-        : isNum(num(meta.trend)) ? `, с поправкой на рост к прошлому году (${meta.trend >= 1 ? '+' : '−'}${Math.abs(Math.round((meta.trend - 1) * 100))}%)` : '')
-      + '. Дальние месяцы — с поправкой на рост к прошлому году. Пунктир с числом — сколько праздников было в этом же месяце год назад.';
+      + 'Прогноз = уже записано + сколько в прошлые годы дописывали на каждый оставшийся день после этого же числа'
+      + (c.factor_kind === 'pace' ? `, × темп продаж на этот месяц: за 7 дней продали ${int(c.pace_now)} на его оставшиеся дни, год назад — ~${int(c.pace_ly)} (×${String(c.factor).replace('.', ',')})` : '')
+      + '; на день — не больше свободных мест (максимум праздников в день за год).'
+      + (c.weekends && c.weekends.length ? ' Выходные до конца месяца: ' + c.weekends.map((w) => `${dateRu(w.date)} — ${int(w.booked)} из ${int(w.cap)}`).join(', ') + '.' : '')
+      + ' Пунктир — сколько было в этом месяце год назад.';
     drawSeasonChart('fc', M_);
   }
 

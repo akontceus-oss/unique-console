@@ -454,6 +454,15 @@ async def api_project_settings(request: Request, user: str = Depends(auth), _: N
         await run_in_threadpool(P.update_settings, slug, body)
     except ValueError as e:
         raise HTTPException(422, str(e))
+    if any(k.startswith("megafon_") for k in body):
+        # ключи ВАТС сразу передаём в панель заявок; не получилось — причину покажет кнопка «Проверить»
+        from ..check import megafon_sync
+
+        try:
+            get_settings.cache_clear()
+            await run_in_threadpool(megafon_sync)
+        except Exception:
+            pass
     return {"ok": True}
 
 

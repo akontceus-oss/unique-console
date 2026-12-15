@@ -44,7 +44,7 @@ def _deliver(private: str, subs: list[tuple[int, dict]], payload: str) -> None:
     dead = []
     for sid, info in subs:
         try:
-            webpush(subscription_info=info, data=payload, vapid_private_key=private, ttl=6 * 3600,
+            webpush(subscription_info=info, data=payload, vapid_private_key=private, ttl=6 * 3600, timeout=15,
                     vapid_claims={"sub": os.environ.get("ZAYAVKI_PUSH_CONTACT", "mailto:push@zayavki.drozdgid.ru")})
         except WebPushException as e:
             code = getattr(e.response, "status_code", None)

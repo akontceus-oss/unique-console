@@ -185,6 +185,8 @@ class User(Base):
     sound_off: Mapped[bool] = mapped_column(Boolean, default=False)     # выключил себе звук (не у банкетных менеджеров)
     # Цвет менеджера в расписании.
     color: Mapped[str] = mapped_column(String(16), default="#4f7cff")
+    # логин сотрудника в ВАТС МегаФон (или внутренний номер): по нему звонок привязывается к менеджеру
+    ats_login: Mapped[str] = mapped_column(String(64), default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
@@ -389,3 +391,46 @@ class LeadEvent(Base):
     old: Mapped[str] = mapped_column(Text, default="")
     new: Mapped[str] = mapped_column(Text, default="")
     user: Mapped[User | None] = relationship()
+
+
+class AtsUser(Base):
+    """Сотрудник ВАТС МегаФон (справочник из АТС): чтобы у звонка было видно имя учётной записи АТС,
+    даже если она не закреплена за менеджером панели — например, общий телефон администраторов."""
+    __tablename__ = "ats_users"
+    login: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), default="")
+    ext: Mapped[str] = mapped_column(String(32), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class Call(Base):
+    """Звонок через ВАТС МегаФон. Строку создаёт событие (event) или итог звонка (history);
+    итог дописывает длительность, статус и ссылку на запись. Ключ — callid АТС."""
+
+    __tablename__ = "calls"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    callid: Mapped[str] = mapped_column(String(64), unique=True)
+    # hook — звонок пришёл сообщением АТС; пусто — из истории АТС. history_uid — id того же звонка в истории,
+    # если он отличается от id в сообщении (тогда звонок из сообщения и из истории сведены в одну строку).
+    source: Mapped[str] = mapped_column(String(8), default="")
+    history_uid: Mapped[str] = mapped_column(String(64), default="", index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    direction: Mapped[str] = mapped_column(String(8), default="in")        # in | out
+    # Success / Missed / Cancel / Busy / NotAvailable / NotAllowed / NotFound; пока звонок идёт — пусто
+    status: Mapped[str] = mapped_column(String(16), default="")
+    # последнее событие: INCOMING / ACCEPTED / COMPLETED / CANCELLED / OUTGOING / TRANSFERRED
+    state: Mapped[str] = mapped_column(String(16), default="")
+    phone: Mapped[str] = mapped_column(String(32), default="")
+    phone_norm: Mapped[str] = mapped_column(String(16), default="", index=True)
+    diversion: Mapped[str] = mapped_column(String(32), default="")         # номер АТС, на который звонили
+    ats_user: Mapped[str] = mapped_column(String(64), default="")
+    ext: Mapped[str] = mapped_column(String(16), default="")
+    group_name: Mapped[str] = mapped_column(String(128), default="")
+    duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    record_url: Mapped[str] = mapped_column(Text, default="")
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    manager_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    lead_id: Mapped[int | None] = mapped_column(ForeignKey("leads.id"), nullable=True, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now, index=True)
+
+    manager: Mapped[User | None] = relationship()

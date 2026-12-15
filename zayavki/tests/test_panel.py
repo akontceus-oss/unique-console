@@ -2002,3 +2002,30 @@ def test_booking_counts_in_payment_month(env):
     nov, dec = mine("2026-11"), mine("2026-12")
     assert (nov["leads"], nov["sold"], nov["booked"]) == (1, 0, 0)          # в ноябре — только заявка
     assert (dec["leads"], dec["sold"], dec["booked"], dec["sold_old"]) == (0, 1, 1, 1)   # бронь — в декабре
+def test_async_handlers_do_not_touch_db_on_event_loop():
+    """Асинхронный обработчик с синхронной базой останавливает весь сервер (белый экран 15.12.2026):
+    в async def — никаких Depends(db)/Depends(current_user), база только через run_in_threadpool."""
+    import ast
+    import pathlib
+    src = pathlib.Path(__file__).resolve().parents[1].joinpath("app", "main.py").read_text(encoding="utf-8")
+    bad = []
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, ast.AsyncFunctionDef):
+            args = ast.unparse(node.args)
+            if "Depends(" in args:
+                bad.append(node.name)
+    assert not bad, bad
+
+
+def test_watchdog_restarts_when_panel_hangs():
+    """Сторож: панель не отвечает несколько раз подряд — процесс завершается (Docker поднимает заново)."""
+    from app.__main__ import watchdog
+    codes, calls = [], []
+
+    def check():
+        calls.append(1)
+        if len(calls) == 2:
+            return                                    # один ответ посередине сбрасывает счёт
+        raise OSError("нет ответа")
+    watchdog(1, every=0, fails=3, delay=0, check=check, stop=codes.append).join(3)
+    assert codes == [1] and len(calls) == 5           # 1 ошибка, ответ, 3 ошибки подряд — перезапуск
