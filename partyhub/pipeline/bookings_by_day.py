@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import calendar
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -43,6 +43,21 @@ def bookings_by_day(session: Session, month_of: date) -> dict:
     rows = [{"year": y, "day": day, "date": date(y, month_of.month, day).isoformat(),
              "bookings": per.get(date(y, month_of.month, day), 0), "current": True}
             for day in range(1, calendar.monthrange(y, month_of.month)[1] + 1)]
+    # Андрей 15.12.2026: рядом с бронями — заявки за день: все (без спама) и целевые (как в «Сводке» панели)
+    from sqlalchemy import and_, case, func, or_
+
+    from ..models import Lead
+
+    m1 = date(y, month_of.month, 1)
+    m2 = date(y, month_of.month, calendar.monthrange(y, month_of.month)[1])
+    is_q = or_(Lead.qualified.is_(True), and_(Lead.qualified.is_(None), Lead.status.notin_(("new", "spam"))))
+    lead_rows = session.execute(select(func.date(Lead.first_touch_at), func.count(), func.sum(case((is_q, 1), else_=0)))
+                                .where(Lead.first_touch_at >= m1, Lead.first_touch_at < m2 + timedelta(days=1),
+                                       Lead.status != "spam").group_by(func.date(Lead.first_touch_at))).all()
+    per_lead = {(d if isinstance(d, date) else date.fromisoformat(str(d)[:10])): (int(n), int(q or 0)) for d, n, q in lead_rows}
+    for r in rows:
+        n, q = per_lead.get(date.fromisoformat(r["date"]), (0, 0))
+        r["leads"], r["qualified"] = n, q
     target = float((load_rules().get("economics") or {}).get("daily_bookings_target") or 4)
     return {"rows": rows, "target": target, "month": month_of.month, "year": month_of.year,
             "history_until": max(hist).isoformat() if hist else None}

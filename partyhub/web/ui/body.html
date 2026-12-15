@@ -459,6 +459,9 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
 .ph-fc-num { font-size: 13px; font-weight: 700; fill: #4a3fb8; }
 .ph-bmonth-fc { stroke: #3d4658; stroke-width: 2; stroke-dasharray: 4 3; }
 .ph-bmonth-fc.is-in { stroke: #ffffff; }
+.ph-bday-lead { font-size: 9px; fill: #8a8f98; }
+.ph-bday-leadq { font-size: 9px; font-weight: 600; fill: #55607a; }
+.ph-bday-leadq.is-in { fill: #fff; }
 .ph-bmonth-in { font-size: 11px; font-weight: 700; fill: #0b3d2a; }
 .ph-bmonth-fct { font-size: 11px; font-weight: 600; fill: #3d4658; }
 .ph-fc-ago { font-size: 10px; fill: #8a8f98; }
@@ -3272,6 +3275,7 @@ dash.calc('journal_counts', {
     if (r >= 1) return '#2e9e5b';
     return d3.interpolateRgbBasis(['#d63c3c', '#ee7a3b', '#f0b73c'])(Math.min(1, Math.max(0, (v - 1) / Math.max(1, target - 2))));
   }
+  const LEAD_ALL = '#dfe3ec', LEAD_Q = '#9fadc9';
   function dashBookingsByDay() {
     const card = document.getElementById('card-bday');
     const rows = rowsOf('bookings_by_day');
@@ -3298,7 +3302,7 @@ dash.calc('journal_counts', {
     rp.append(el('b', '', nf.format(Math.round(rate * 10) / 10)), document.createTextNode(' в день'));
     rp.title = `${int(sum)} ${plural(sum, ['бронь', 'брони', 'броней'])} за ${shown.length} ${plural(shown.length, ['день', 'дня', 'дней'])}; цель — ${int(target)} в день`;
     stat.append(rp);
-    document.getElementById('bday-sub').textContent = `Сколько броней продали в каждый день. Черта — цель ${int(target)} в день.`
+    document.getElementById('bday-sub').textContent = `Сколько броней продали в каждый день. Черта — цель ${int(target)} в день. Узкий столбик слева — заявки за день: все и целевые.`
       + (shown.length ? ` Цель выполнена в ${atTarget} из ${shown.length} ${plural(shown.length, ['дня', 'дней', 'дней'])}.` : '')
       ;
     const yc = {};
@@ -3310,11 +3314,16 @@ dash.calc('journal_counts', {
     a.append(ci, document.createTextNode('цвет по цели: мало — красный, цель — зелёный'));
     lg.append(a);
     const line = el('span'); const li = el('i', 'ph-bday-line'); line.append(li, document.createTextNode(`цель ${int(target)} в день`)); lg.append(line);
+    // Андрей 15.12.2026: слева от брони — узкий столбик заявок за день: все — блёкло, целевые — ярче
+    const hasLeads = curRows.some((r) => num(r.leads) > 0);
+    if (hasLeads) {
+      for (const [c, t] of [[LEAD_ALL, 'заявки за день'], [LEAD_Q, 'из них целевые']]) { const a2 = el('span'); const i2 = el('i'); i2.style.background = c; a2.append(i2, document.createTextNode(t)); lg.append(a2); }
+    }
 
     const days = curRows.length;
     const byYearDay = {};
     for (const r of rows) byYearDay[r.year + '-' + r.day] = num(r.bookings);
-    const maxV = Math.max(10, d3.max(rows, (r) => num(r.bookings)) || 0);
+    const maxV = Math.max(10, d3.max(rows, (r) => Math.max(num(r.bookings) || 0, num(r.leads) || 0)) || 0);
     const H = 230, top = 14, bottom = 40;
     const y = d3.scaleLinear().domain([0, maxV]).range([H - bottom, top]);
     // ось слева — отдельно, чтобы не уезжала при прокрутке
@@ -3329,7 +3338,9 @@ dash.calc('journal_counts', {
     const svg = d3.select(scroll).append('svg').attr('width', W).attr('height', H);
     for (let t = 0; t <= maxV; t += maxV > 12 ? 2 : 1) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', y(t)).attr('y2', y(t)).attr('class', 'ph-bday-grid');
     const thin = Math.min(5, Math.max(3, dayW * 0.1));
-    const thick = Math.min(36, dayW * 0.69);  // Андрей 12.12: промежуток между днями вдвое меньше
+    // Андрей 12.12: промежуток между днями вдвое меньше; 15.12: слева от брони — столбик заявок вдвое уже
+    const thick = Math.min(30, dayW * (hasLeads ? 0.44 : 0.69));
+    const leadW = hasLeads ? thick / 2 : 0;
     const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
     let todayX = null;
     curRows.forEach((r, i) => {
@@ -3338,7 +3349,7 @@ dash.calc('journal_counts', {
       const isToday = r.date === todayIso;
       const wd = new Date(r.date + 'T12:00:00').getDay();
       if (isToday) { todayX = x0 + dayW / 2; g.append('rect').attr('x', x0 + 1).attr('y', top - 8).attr('width', dayW - 2).attr('height', H - top - 2).attr('rx', 10).attr('class', 'ph-bday-today'); }
-      const groupW = past.length * (thin + 2) + thick;
+      const groupW = past.length * (thin + 2) + (leadW ? leadW + 2 : 0) + thick;
       let x = x0 + (dayW - groupW) / 2;
       for (const py of past) {
         const v = byYearDay[py + '-' + r.day];
@@ -3348,6 +3359,18 @@ dash.calc('journal_counts', {
       }
       const v = num(r.bookings);
       const future = r.date > todayIso;
+      if (leadW) {
+        const L = num(r.leads) || 0, Q = Math.min(L, num(r.qualified) || 0);
+        if (!future && L > 0) {
+          const tip = `${r.day} ${MONTHS_NOM[meta.month - 1].toLowerCase()}: ${L} ${plural(L, ['заявка', 'заявки', 'заявок'])}, целевых ${Q}`;
+          g.append('rect').attr('x', x).attr('y', y(L)).attr('width', leadW).attr('height', y(0) - y(L)).attr('rx', Math.min(4, leadW / 2)).attr('fill', LEAD_ALL).append('title').text(tip);
+          if (Q > 0) g.append('rect').attr('x', x).attr('y', y(Q)).attr('width', leadW).attr('height', y(0) - y(Q)).attr('rx', Math.min(4, leadW / 2)).attr('fill', LEAD_Q).append('title').text(tip);
+          g.append('text').attr('x', x + leadW / 2).attr('y', y(L) - 3).attr('text-anchor', 'middle').attr('class', 'ph-bday-lead').text(L);
+          if (Q > 0 && Q < L && y(Q) - y(L) >= 11) g.append('text').attr('x', x + leadW / 2).attr('y', y(Q) - 2).attr('text-anchor', 'middle').attr('class', 'ph-bday-leadq').text(Q);
+          else if (Q > 0 && y(0) - y(Q) >= 12) g.append('text').attr('x', x + leadW / 2).attr('y', y(Q) + 9).attr('text-anchor', 'middle').attr('class', 'ph-bday-leadq is-in').text(Q);
+        }
+        x += leadW + 2;
+      }
       if (!future) {
         const h = Math.max(v > 0 ? 3 : 2, y(0) - y(v));
         g.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', thick).attr('height', h).attr('rx', Math.min(6, thick / 2)).attr('fill', bdayColor(v, target))
