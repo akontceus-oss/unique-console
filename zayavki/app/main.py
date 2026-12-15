@@ -16,7 +16,7 @@ from . import auth, booking
 from .assign import find_repeat, next_day_no, pick_manager, shift_day, shifts_now
 from .clock import now
 from .config import get_settings
-from .db import get_session, init_engine
+from .db import get_session, init_engine, session_scope
 from . import push, tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, period_stats, prev_month, salary
@@ -301,6 +301,10 @@ def seed_sources(s: Session) -> None:
 
 
 def current_user(request: Request, s: Session = Depends(db)) -> User:
+    return user_from_cookie(request, s)
+
+
+def user_from_cookie(request: Request, s: Session) -> User:
     payload = auth.read_token(request.cookies.get(auth.COOKIE, ""))
     if not payload:
         raise HTTPException(401, "Нужно войти")
@@ -1727,7 +1731,7 @@ def register(app: FastAPI) -> None:
     # --- приём заявок с сайтов
 
     @app.post("/api/intake")
-    async def intake(request: Request, s: Session = Depends(db)):
+    async def intake(request: Request):
         """Заявка с сайта. Тильда шлёт form-urlencoded, свои сайты и консоль могут слать JSON.
 
         Адрес: /api/intake?token=…&site=tilda-landing
@@ -1743,6 +1747,16 @@ def register(app: FastAPI) -> None:
         # Тильда при подключении вебхука присылает test=test
         if raw.get("test") == "test" and len(raw) <= 2:
             return {"ok": True, "test": True}
+        # База здесь синхронная: в асинхронном обработчике запрос к ней останавливал бы весь сервер
+        # (панель «висла» белым экраном, 15.12.2026). Поэтому дальше — в отдельном потоке.
+        qsite = request.query_params.get("site")
+        return await run_in_threadpool(_intake_db, raw, qsite)
+
+    def _intake_db(raw: dict, qsite: str | None):
+        with session_scope() as s:
+            return _intake_save(s, raw, qsite)
+
+    def _intake_save(s: Session, raw: dict, qsite: str | None):
         data = {k.lower(): v for k, v in raw.items()}
         for k, v in parse_cookies(data.get("cookies")).items():   # метки из cookies Тильды — если в полях их нет
             if k.startswith("utm_") and not data.get(k):
@@ -1752,7 +1766,7 @@ def register(app: FastAPI) -> None:
         if not normalize_phone(str(phone)):
             return JSONResponse({"ok": False, "error": "нет телефона"}, status_code=422)
         comment_parts = [str(data[k]) for k in ("comment", "comments", "message", "комментарий", "textarea") if data.get(k)]
-        site = request.query_params.get("site") or _str(data.get("site")) or "site"
+        site = qsite or _str(data.get("site")) or "site"
         payload = {
             "phone": phone,
             "name": _str(data.get("name") or data.get("имя")),
@@ -1797,7 +1811,7 @@ def register(app: FastAPI) -> None:
     # --- ВАТС МегаФон
 
     @app.post("/api/telephony/megafon")
-    async def megafon(request: Request, s: Session = Depends(db)):
+    async def megafon(request: Request):
         """Звонки от ВАТС МегаФон. В кабинете АТС: «Интеграция с CRM → Ваша CRM / REST API»,
         адрес https://<панель>/api/telephony/megafon, ключ CRM = ZAYAVKI_MEGAFON_CRM_TOKEN."""
         cfg = get_settings()
@@ -1808,10 +1822,14 @@ def register(app: FastAPI) -> None:
         if not isinstance(raw, dict):
             raise HTTPException(422, "Ожидается объект")
         token = _str(raw.get("crm_token")) or request.headers.get("x-crm-token", "")
-        crm_token = telephony.keys(s)["crm_token"]
-        if not crm_token or not hmac.compare_digest(token.encode(), crm_token.encode()):
-            raise HTTPException(401, "Неверный ключ CRM")
-        return telephony.handle(s, raw)
+        return await run_in_threadpool(_megafon_db, raw, token)    # база — в отдельном потоке, см. intake
+
+    def _megafon_db(raw: dict, token: str):
+        with session_scope() as s:
+            crm_token = telephony.keys(s)["crm_token"]
+            if not crm_token or not hmac.compare_digest(token.encode(), crm_token.encode()):
+                raise HTTPException(401, "Неверный ключ CRM")
+            return telephony.handle(s, raw)
 
     def need_export_token(token: str) -> None:
         cfg = get_settings()
@@ -1883,23 +1901,28 @@ def register(app: FastAPI) -> None:
             raise HTTPException(502, str(e))
         return {**total, "ats_users": ats_users}
 
+    def _record_info(call_id: int, request: Request):
+        with session_scope() as s:
+            user = user_from_cookie(request, s)
+            c = s.get(telephony.Call, call_id)
+            if not c or not c.record_url:
+                raise HTTPException(404, "Записи нет")
+            if user.role not in TOP_ROLES:
+                leads = s.scalars(select(Lead).where(or_(Lead.id == (c.lead_id or 0),
+                                                         Lead.phone_norm == (c.phone_norm or "-")))).all()
+                if not any(can_see(user, l) for l in leads):
+                    raise HTTPException(404, "Записи нет")
+            name = f"razgovor-{c.started_at:%Y-%m-%d-%H%M}-{c.phone_norm or c.id}"
+            return c.record_url, name, telephony.keys(s)
+
     @app.get("/api/calls/{call_id}/record")
-    async def call_record(call_id: int, request: Request, dl: int = 0, user: User = Depends(current_user),
-                          s: Session = Depends(db)):
+    async def call_record(call_id: int, request: Request, dl: int = 0):
         """Запись разговора. Панель сама забирает файл у АТС и отдаёт его браузеру: запись играет прямо
         на странице, с перемоткой, и доступна только вошедшим — руководителю или тому, кто видит заявку клиента."""
         import httpx
 
-        c = s.get(telephony.Call, call_id)
-        if not c or not c.record_url:
-            raise HTTPException(404, "Записи нет")
-        if user.role not in TOP_ROLES:
-            leads = s.scalars(select(Lead).where(or_(Lead.id == (c.lead_id or 0),
-                                                     Lead.phone_norm == (c.phone_norm or "-")))).all()
-            if not any(can_see(user, l) for l in leads):
-                raise HTTPException(404, "Записи нет")
-        url, started, keys = c.record_url, c.started_at, telephony.keys(s)
-        name = f"razgovor-{started:%Y-%m-%d-%H%M}-{c.phone_norm or c.id}"
+        # база — в отдельном потоке и только на время проверки: пока играет запись, соединение с базой не держим
+        url, name, keys = await run_in_threadpool(_record_info, call_id, request)
         if not await run_in_threadpool(telephony.record_url_ok, url):
             raise HTTPException(502, "Адрес записи не подходит")
         headers = telephony.record_auth_headers(url, keys)
