@@ -51,6 +51,7 @@ COLLECTORS = {
 COLLECTOR_BLOCK = {"direct": "direct", "metrika": "metrika", "metrika_logs": "metrika", "callibri": "callibri",
                    "bitrix24": "bitrix", "bitrix_chat": "bitrix", "topvisor": "topvisor", "yclients": "yclients",
                    "zayavki": "zayavki", "weather": "weather", "gsc": "gsc", "mentions": "mentions", "ybiz": "ybiz"}
+PANEL_FAST_DAYS = 45  # быстрый сбор панели — заявки за 45 дней (статусы и предоплаты меняются у старых заявок)
 UP_TO_TODAY = {"topvisor", "weather", "mentions"}
 LOOKBACK = {"direct": 3, "metrika": 3, "metrika_logs": 3, "callibri": 3, "bitrix24": 45, "bitrix_chat": 3, "topvisor": 3, "yclients": 60,
             "zayavki": 60, "weather": 10, "gsc": 7, "mentions": 1, "ybiz": 3}
@@ -130,7 +131,13 @@ def crm_orders(force: bool = False) -> dict:
 def leads_sync() -> dict:
     """Каждые LEADS_SYNC_MINUTES минут: свежие обращения → склейка → Google-таблица."""
     today = today_local()
-    result = {"collect": collect(date_from=today - timedelta(days=1), date_to=today, only=list(FAST_SOURCES))}
+    fast = [n for n in FAST_SOURCES if n != "zayavki"]
+    result = {"collect": collect(date_from=today - timedelta(days=1), date_to=today, only=fast)}
+    if "zayavki" in FAST_SOURCES:
+        # Андрей 15.12.2026: бронь по заявке от 13-го, оплаченная 15-го, не попадала в дашборд до ночного сбора —
+        # быстрый сбор брал только заявки за вчера и сегодня. Панель отдаёт заявки по дате создания, поэтому
+        # берём заявки за PANEL_FAST_DAYS дней: так видны новые статусы и предоплаты по старым заявкам.
+        result["collect"] += collect(date_from=today - timedelta(days=PANEL_FAST_DAYS - 1), date_to=today, only=["zayavki"])
     with session_scope() as s:
         result["leads"] = rebuild_leads(s)
     result["sheet"] = sync_sheet()
