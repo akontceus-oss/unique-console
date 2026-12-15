@@ -1980,6 +1980,9 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #l-title .lt-sub.has-mgr .lt-dot { display: none; }
 }
 
+/* сводка: подписи двух частей карточки менеджера — заявки месяца и оплаты месяца (Андрей, 14.12.2026) */
+.t-card .t-cap { margin: 6px 0 0; font-size: 12px; color: #86868b; font-weight: 500; }
+.t-funnel .t-fb { background: #e3f5e8; border-radius: 10px; margin: -4px 0; padding: 4px 2px; }
 /* Записи разговоров (ВАТС МегаФон): вкладка и «История разговоров» в карточке (14.12) */
 .c-period { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .c-dates { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border-radius: 999px; padding: 4px 12px; }

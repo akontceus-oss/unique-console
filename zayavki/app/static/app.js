@@ -2605,8 +2605,7 @@ async function renderTeam() {
     <div class="t-kpis">
       ${kpi("Заявок", t.leads, pm(pt.leads))}
       ${kpi("Квалифицированных", t.qualified, `<small>${pctTxt(t.leads ? Math.round(t.qualified / t.leads * 100) : null)} от заявок</small>${pm(pt.qualified)}`)}
-      ${kpi("Стали бронью", t.booked, `<small>из заявок ${team.mode === "month" ? "этого месяца" : "этих дней"}</small>${pm(pt.booked)}`)}
-      ${kpi("Конверсия в бронь", pctTxt(t.conversion), pm(pctTxt(pt.conversion)))}
+      ${kpi("Конверсия в бронь", pctTxt(t.conversion), `<small>оплаченные брони ÷ квалиф.</small>${pm(pctTxt(pt.conversion))}`)}
       ${kpi("Обработка, медиана", minTxt(t.speed_median_min), pm(minTxt(pt.speed_median_min)))}
       ${kpi("Качество карточки", pctTxt(t.quality), pm(pctTxt(pt.quality)))}
       ${kpi("Отзывы", pctTxt(t.review_share), `<small>${t.reviews} из ${t.holidays_past} прошедших</small>`)}
@@ -2616,8 +2615,8 @@ async function renderTeam() {
       return `<article class="t-card">
         <header><i style="background:${esc(m.color)}"></i><h3>${esc(m.name)}</h3><span class="muted small">${m.leads} заяв.</span></header>
         <div class="t-hero"><b>${pctTxt(m.conversion)}</b><span>конверсия в бронь · ${prevName}: ${pctTxt(p.conversion)}</span></div>
-        <div class="t-funnel"><div><b>${m.leads}</b><span>заявок</span></div><div><b>${m.qualified}</b><span>квалиф.</span></div><div><b>${m.booked}</b><span>стали бронью</span></div></div>
-        <div class="t-funnel t-funnel-b"><div><b>${m.sold}</b><span>оформил броней</span>${pkgLine(m.packages)}</div><div><b>${m.party}${m.hold ? `<i> +${m.hold}</i>` : ""}</b><span>праздников ${monIn}</span></div></div>
+        <div class="t-funnel"><div><b>${m.leads}</b><span>заявок</span></div><div><b>${m.qualified}</b><span>квалиф.</span></div><div class="t-fb"><b>${m.sold}</b><span>${m.sold === 1 ? "бронь" : m.sold > 1 && m.sold < 5 ? "брони" : "броней"}</span>${pkgLine(m.packages)}</div></div>
+        <p class="t-cap">Брони — по дню оплаты ${team.mode === "month" ? monIn : "в эти дни"}${m.sold_old ? `, из них ${m.sold_old} по заявкам прошлых месяцев` : ""}</p>
         <dl>
           <dt>Скорость обработки</dt><dd>${minTxt(m.speed_median_min)} <span class="t-prev-i">${prevName}: ${minTxt(p.speed_median_min)}</span></dd>
           <dd class="t-sub">${m.processed} из ${m.leads} обработаны · ${pctTxt(m.fast_share)} за первый час</dd>
@@ -2635,7 +2634,7 @@ async function renderTeam() {
     <details class="t-rules"><summary>Как считается</summary>
       <p><b>Оформлено броней</b> — брони, предоплату по которым внесли в этом месяце, на праздник в любом месяце. <b>Праздников в месяце</b> — оплаченные брони с датой праздника в этом месяце, когда бы их ни оформили; «+N» — ещё держат время без предоплаты.</p>
       <p><b>Квалифицированная заявка</b> — все, кроме статусов: ${cur.rules.unqualified.map(esc).join(", ")}.</p>
-      <p><b>Конверсия</b> — брони (статус «бронь оплачена») ÷ квалифицированные заявки. Заявки берутся по дате поступления и относятся к менеджеру, который ведёт их сейчас.</p>
+      <p><b>Бронь засчитывается в месяце оплаты</b> — когда внесли предоплату, даже если заявка пришла раньше, а праздник позже. <b>Конверсия</b> — брони, оплаченные в этом месяце ÷ квалифицированные заявки этого месяца (заявки — по дате поступления, у менеджера, который ведёт их сейчас).</p>
       <p><b>Обработанная заявка</b> — заполнены ${cur.rules.processed.map(esc).join(", ")}. Скорость — сколько прошло от поступления до этого момента (медиана: половина заявок быстрее, половина медленнее).</p>
       <p><b>Качество карточки</b> — доля заполненных полей у квалифицированных заявок: ${cur.rules.quality.map(esc).join(", ")}; у броней ещё ${cur.rules.quality_booking.map(esc).join(", ")}.</p>
       <p><b>Отзывы</b> — у скольких броней с уже прошедшим праздником заполнен отзыв. Под цифрами — значение прошлого месяца.</p>
