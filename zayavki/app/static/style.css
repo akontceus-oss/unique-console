@@ -2058,3 +2058,7 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #tab-calls .period-quick { display: inline-flex; }
   #tab-calls .period-quick button { flex: none; padding: 8px 12px; }
 }
+
+/* запись разговора грузится (первый раз панель забирает файл у АТС) */
+.cr-player.loading .cr-play { animation: cr-wait 1s ease-in-out infinite; }
+@keyframes cr-wait { 50% { opacity: .35; } }

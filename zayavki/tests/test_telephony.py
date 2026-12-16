@@ -165,9 +165,10 @@ class FakeAts:
 
 
 @pytest.fixture
-def fake_ats(monkeypatch):
+def fake_ats(monkeypatch, tmp_path):
     import httpx
-    from app import telephony
+    from app import main, telephony
+    monkeypatch.setattr(main, "RECORD_CACHE", tmp_path / "records")     # у каждого теста свой кэш записей
     fake = FakeAts()
     real = httpx.AsyncClient
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(fake.handler), **kw))
@@ -445,3 +446,17 @@ def test_admin_calls_are_marked_and_ats_names_are_used(tel, monkeypatch):
     monkeypatch.setattr(telephony, "fetch_ats_users", boom)
     r = c.post("/api/calls/sync", json={"date_from": "2026-11-05", "date_to": "2026-11-05"})
     assert r.status_code == 200 and r.json()["ats_users"] is None
+
+
+def test_record_cached_after_first_play(tel, fake_ats):
+    """Запись скачивается у АТС один раз целиком, дальше — из кэша, с перемоткой (обрывалась на 5–7 с, 16.12.2026)."""
+    c, liana, lead_id = seed_calls(tel)
+    src = c.get(f"/api/leads/{lead_id}/calls").json()["calls"][0]["record_src"]
+    assert c.get(src).content == FakeAts.DATA
+    n = len(fake_ats.seen)
+    tail = c.get(src, headers={"Range": "bytes=-16"})
+    assert tail.status_code == 206 and tail.content == FakeAts.DATA[-16:]
+    mid = c.get(src, headers={"Range": "bytes=1000-"})
+    assert mid.status_code == 206 and mid.content == FakeAts.DATA[1000:]
+    assert c.get(src, headers={"Range": "bytes=5000-"}).status_code == 416
+    assert len(fake_ats.seen) == n                    # к АТС больше не ходили
