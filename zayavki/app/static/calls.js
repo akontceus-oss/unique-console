@@ -77,7 +77,11 @@ function callPlay(p, at) {
   }
   callAudio.play().catch(() => {});
   callPaint();
+  p.classList.toggle("loading", callAudio.readyState < 3);      // первый раз панель забирает файл у АТС — пара секунд
 }
+// пока запись грузится — кнопка мигает; заиграла — перестаёт
+["playing", "canplay", "error", "pause"].forEach((ev) => callAudio.addEventListener(ev, () => callNow?.classList.remove("loading")));
+callAudio.addEventListener("waiting", () => callNow?.classList.add("loading"));
 ["timeupdate", "loadedmetadata", "durationchange"].forEach((ev) => callAudio.addEventListener(ev, callTick));
 ["play", "pause", "ended"].forEach((ev) => callAudio.addEventListener(ev, callPaint));
 callAudio.addEventListener("error", () => {

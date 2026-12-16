@@ -2059,6 +2059,9 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #tab-calls .period-quick button { flex: none; padding: 8px 12px; }
 }
 
+/* запись разговора грузится (первый раз панель забирает файл у АТС) */
+.cr-player.loading .cr-play { animation: cr-wait 1s ease-in-out infinite; }
+@keyframes cr-wait { 50% { opacity: .35; } }
 /* сводка, карточка менеджера (Андрей 16.12.2026): слева «заявок | квалиф.» крупно по центру серого блока,
    справа зелёная часть — брони и пакеты столбиком */
 .t-fun2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); background: var(--bg, #f5f5f7); border-radius: 18px; overflow: hidden; }
