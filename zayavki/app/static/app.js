@@ -2556,6 +2556,12 @@ const pkgLine = (p) => {
   return s ? `<small class="t-pkg-line">${s}</small>` : "";
 };
 
+// пакеты столбиком справа от броней в карточке менеджера: «Премиум 3»
+const pkgList = (p) => {
+  const rows = Object.entries(p || {}).filter(([, n]) => n);
+  return rows.length ? `<div class="tf-pk">${rows.map(([k, n]) => `<div><span>${esc(k)}</span><b>${n}</b></div>`).join("")}</div>` : "";
+};
+
 // пакетов всего: бронь на две комнаты — 2 пакета
 const pkSum = (p) => Object.values(p || {}).reduce((a, b) => a + b, 0);
 
@@ -2615,8 +2621,10 @@ async function renderTeam() {
       return `<article class="t-card">
         <header><i style="background:${esc(m.color)}"></i><h3>${esc(m.name)}</h3><span class="muted small">${m.leads} заяв.</span></header>
         <div class="t-hero"><b>${pctTxt(m.conversion)}</b><span>конверсия в бронь · ${prevName}: ${pctTxt(p.conversion)}</span></div>
-        <div class="t-funnel"><div><b>${m.leads}</b><span>заявок</span></div><div><b>${m.qualified}</b><span>квалиф.</span></div><div class="t-fb"><b>${m.sold}</b><span>${m.sold === 1 ? "бронь" : m.sold > 1 && m.sold < 5 ? "брони" : "броней"}</span>${pkgLine(m.packages)}</div></div>
-        <p class="t-cap">Брони — по дню оплаты ${team.mode === "month" ? monIn : "в эти дни"}${m.sold_old ? `, из них ${m.sold_old} по заявкам прошлых месяцев` : ""}</p>
+        <div class="t-fun2">
+          <div class="tf-l"><b class="${String(m.leads).length + String(m.qualified).length >= 6 ? "is-xl" : String(m.leads).length + String(m.qualified).length >= 5 ? "is-l" : ""}"><i>${m.leads}</i><em>|</em>${m.qualified}</b><span>заявок | квалиф.</span></div>
+          <div class="tf-r"><div class="tf-bk"><b>${m.sold}</b><span>${m.sold === 1 ? "бронь" : m.sold > 1 && m.sold < 5 ? "брони" : "броней"}</span></div>${pkgList(m.packages)}</div>
+        </div>
         <dl>
           <dt>Скорость обработки</dt><dd>${minTxt(m.speed_median_min)} <span class="t-prev-i">${prevName}: ${minTxt(p.speed_median_min)}</span></dd>
           <dd class="t-sub">${m.processed} из ${m.leads} обработаны · ${pctTxt(m.fast_share)} за первый час</dd>
