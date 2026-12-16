@@ -28,6 +28,8 @@ class Settings:
     megafon_ats_key: str = ""
     # с каких доменов панель берёт записи разговоров; пусто — с любого внешнего адреса из сообщений АТС
     megafon_record_hosts: tuple = ()
+    # акции для карточки заявки — файл сайта (Андрей 16.12.2026); пусто — только встроенная «Экскурсия»
+    promos_url: str = ""
 
 
 @lru_cache
@@ -43,5 +45,6 @@ def get_settings() -> Settings:
         megafon_ats_domain=os.environ.get("ZAYAVKI_MEGAFON_ATS_DOMAIN", "").strip().lower()
         .removeprefix("https://").removeprefix("http://").strip("/"),
         megafon_ats_key=os.environ.get("ZAYAVKI_MEGAFON_ATS_KEY", ""),
+        promos_url=os.environ.get("ZAYAVKI_PROMOS_URL", "https://happy-birthday-msk.ru/api/promos.json"),
         megafon_record_hosts=tuple(h.strip().lower() for h in os.environ.get("ZAYAVKI_MEGAFON_RECORD_HOSTS", "").split(",") if h.strip()),
     )

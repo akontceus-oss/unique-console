@@ -2141,3 +2141,10 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 /* календарик быстрой брони: под кнопкой, по правому краю, на телефоне — почти во всю ширину карточки */
 #l-qd-pop.range-pop { position: absolute !important; top: calc(100% + 6px) !important; right: 0 !important; left: auto !important; width: 300px !important; z-index: 30; }
 @media (max-width: 760px) { #l-qd-pop.range-pop { width: min(320px, calc(100vw - 40px)) !important; } }
+
+/* окошко «Акции» в карточке (вместо постоянной экскурсии): по строке на акцию, пояснение мелко */
+.promo-box { display: grid; gap: 6px; }
+.promo-box > .f-cap { margin-bottom: 0; }
+.promo-tag .exc-txt { display: grid; gap: 1px; text-align: left; }
+.promo-tag .exc-txt small { font-size: 12px; font-weight: 400; color: var(--muted, #86868b); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.promo-tag.ended { opacity: .6; }
