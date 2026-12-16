@@ -123,6 +123,14 @@ def _season_sets(session) -> dict:
             "season_meta": [{"trend": f["trend"], "avg_week": f["avg_week"], "history_from": f["history_from"]}]}
 
 
+def _news_days(session) -> list[dict]:
+    """«Главное по дням»: лента за 3 недели, новое сверху; дни — строки таблицы, записи дня — в items."""
+    from .pipeline.news import daily_news
+    from .pipeline.normalize import today_local
+
+    return daily_news(session, today_local())
+
+
 def _weather_notes(session, d1, d2) -> list[dict]:
     """Погода и заявки в «Главном за период»: дни с заметной погодой, когда заявки или поиск заметно отличались."""
     from .pipeline.weather import weather_notes
@@ -270,6 +278,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         **_season_sets(session),
         "activities": _activities(session),
         "weather_notes": _weather_notes(session, d1, d2),
+        "news_days": _news_days(session),
         "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),
