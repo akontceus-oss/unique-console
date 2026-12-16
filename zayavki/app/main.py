@@ -1,5 +1,8 @@
+import asyncio
+import hashlib
 import hmac
 import json
+import os
 import re
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -298,6 +301,20 @@ def seed_sources(s: Session) -> None:
 
 
 # ---------------------------------------------------------------- доступ
+
+
+# кэш записей разговоров: последние ~300 МБ, старые удаляются сами
+RECORD_CACHE = Path(os.environ.get("ZAYAVKI_RECORD_CACHE", "/tmp/zayavki-records"))
+RECORD_CACHE_MB = 300
+
+
+def _record_cache_trim() -> None:
+    files = sorted((f for f in RECORD_CACHE.glob("*.*") if f.suffix != ".part"), key=lambda f: f.stat().st_mtime, reverse=True)
+    total = 0
+    for f in files:
+        total += f.stat().st_size
+        if total > RECORD_CACHE_MB * 1024 * 1024:
+            f.unlink(missing_ok=True)
 
 
 def current_user(request: Request, s: Session = Depends(db)) -> User:
@@ -1418,6 +1435,15 @@ def register(app: FastAPI) -> None:
             return {"slots": []}
         return {"slots": booking.slots(booking.day_bookings(s, day, exclude_id), day, room, max(3, hours) * 60)}
 
+    @app.get("/api/bookings/free")
+    def booking_free(date: str, exclude_id: int | None = None, user: User = Depends(current_user), s: Session = Depends(db)):
+        """Свободные 3-часовые слоты дня по комнатам — те же «+ 10:00», что журнал подсказывает (быстрая бронь из карточки)."""
+        day = parse_date(date)
+        if not day:
+            return {"rooms": {}}
+        books = booking.day_bookings(s, day, exclude_id)
+        return {"rooms": {r: [x["time"] for x in booking.slots(books, day, r) if x["hint"]] for r in ROOMS}}
+
     # --- менеджеры и пользователи
 
     @app.get("/api/users")
@@ -1925,41 +1951,63 @@ def register(app: FastAPI) -> None:
         url, name, keys = await run_in_threadpool(_record_info, call_id, request)
         if not await run_in_threadpool(telephony.record_url_ok, url):
             raise HTTPException(502, "Адрес записи не подходит")
-        headers = telephony.record_auth_headers(url, keys)
-        if request.headers.get("range"):
-            headers["Range"] = request.headers["range"]
-        client = httpx.AsyncClient(timeout=httpx.Timeout(20, read=60), follow_redirects=False)
-        try:
-            up = await client.send(client.build_request("GET", url, headers=headers), stream=True)
-        except httpx.HTTPError:
-            await client.aclose()
-            raise HTTPException(502, "АТС не отдала запись")
-        if up.status_code not in (200, 206):
-            code = up.status_code
-            await up.aclose()
-            await client.aclose()
-            raise HTTPException(404 if code in (404, 410) else 502,
-                                "Запись удалена в АТС" if code in (404, 410) else f"АТС не отдала запись ({code})")
-
-        async def body():
-            try:
-                async for chunk in up.aiter_raw(64 * 1024):
-                    yield chunk
-            finally:
-                await up.aclose()
-                await client.aclose()
-
-        ctype = up.headers.get("content-type", "")
-        if not ctype.startswith("audio/"):
-            ctype = "audio/wav" if url.lower().split("?")[0].endswith(".wav") else "audio/mpeg"
+        # Андрей 16.12.2026: запись играла 5–7 с и обрывалась, со второго раза — нормально. АТС отдаёт файл
+        # медленно и не всегда целиком, а мы пересылали поток как есть. Теперь панель сначала забирает файл
+        # целиком в кэш и отдаёт браузеру готовый — сразу полностью, с перемоткой; повторно — мгновенно.
+        path, ctype = await _record_file(call_id, url, keys)
         ext = "wav" if "wav" in ctype else "ogg" if "ogg" in ctype else "mp3"
         out = {"Content-Disposition": f'{"attachment" if dl else "inline"}; filename="{name}.{ext}"',
-               "Accept-Ranges": up.headers.get("accept-ranges", "bytes" if up.status_code == 206 else "none"),
-               "Cache-Control": "private, max-age=3600"}
-        for h in ("content-length", "content-range"):
-            if up.headers.get(h):
-                out[h] = up.headers[h]
-        return StreamingResponse(body(), status_code=up.status_code, media_type=ctype, headers=out)
+               "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=3600"}
+        size = path.stat().st_size
+        rng = re.fullmatch(r"bytes=(\d*)-(\d*)", (request.headers.get("range") or "").strip())
+        if rng and (rng[1] or rng[2]):
+            if rng[1]:
+                a0, b0 = int(rng[1]), int(rng[2]) if rng[2] else size - 1
+            else:                                   # bytes=-500 — последние 500 байт
+                a0, b0 = max(0, size - int(rng[2])), size - 1
+            b0 = min(b0, size - 1)
+            if a0 > b0:
+                return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+            with open(path, "rb") as f:
+                f.seek(a0)
+                data = f.read(b0 - a0 + 1)
+            return Response(data, status_code=206, media_type=ctype,
+                            headers={**out, "Content-Range": f"bytes {a0}-{b0}/{size}"})
+        return FileResponse(path, media_type=ctype, headers=out)
+
+    _record_locks: dict[int, asyncio.Lock] = {}
+
+    async def _record_file(call_id: int, url: str, keys: dict):
+        """Файл записи из кэша; нет в кэше — скачиваем у АТС целиком (по одному разу на запись)."""
+        import httpx
+
+        key = f"{call_id}-{hashlib.sha1(url.encode()).hexdigest()[:10]}"     # новая ссылка у звонка — новый файл
+        lock = _record_locks.setdefault(call_id, asyncio.Lock())
+        async with lock:
+            RECORD_CACHE.mkdir(parents=True, exist_ok=True)
+            cached = [f for f in RECORD_CACHE.glob(f"{key}.*") if f.suffix != ".part"]
+            if cached and cached[0].stat().st_size:
+                ext = cached[0].suffix[1:]
+                return cached[0], {"wav": "audio/wav", "ogg": "audio/ogg"}.get(ext, "audio/mpeg")
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(20, read=90), follow_redirects=False) as client:
+                    up = await client.get(url, headers=telephony.record_auth_headers(url, keys))
+            except httpx.HTTPError:
+                raise HTTPException(502, "АТС не отдала запись — попробуйте ещё раз")
+            if up.status_code != 200 or not up.content:
+                code = up.status_code
+                raise HTTPException(404 if code in (404, 410) else 502,
+                                    "Запись удалена в АТС" if code in (404, 410) else f"АТС не отдала запись ({code})")
+            ctype = up.headers.get("content-type", "")
+            if not ctype.startswith("audio/"):
+                ctype = "audio/wav" if url.lower().split("?")[0].endswith(".wav") else "audio/mpeg"
+            ext = "wav" if "wav" in ctype else "ogg" if "ogg" in ctype else "mp3"
+            path = RECORD_CACHE / f"{key}.{ext}"
+            tmp = path.with_suffix(".part")
+            tmp.write_bytes(up.content)
+            tmp.replace(path)
+            _record_cache_trim()
+            return path, ctype
 
     # --- выгрузка для консоли
 
