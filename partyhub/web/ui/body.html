@@ -172,7 +172,8 @@
 .ph-news li > .ph-trend { flex: none; font-size: 12px; padding: 3px 10px; }
 /* Андрей 16.12.2026: лента по дням — компактнее; пометка справа — тем же размером, что и текст */
 .ph-feed { display: grid; gap: 14px; }
-.ph-feed-date { margin: 0 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #8a8f98; }
+.ph-feed-d { display: inline-block; min-width: 3.6em; margin-right: 8px; font-size: 12px; color: #8a8f98; font-variant-numeric: tabular-nums; }
+.ph-news-feed li.is-good b { color: #2f6b0e; } .ph-news-feed li.is-bad b { color: #a0204f; }
 .ph-feed .ph-news li { padding: 5px 0; line-height: 1.35; }
 .ph-feed .ph-news li > .ph-trend { font-size: 13px; padding: 1px 8px; }
 .ph-feed-more { margin-top: 12px; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 0; background: #f1f0ec; color: #3d3d44; cursor: pointer; }
@@ -615,7 +616,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
       <div class="ph-biz-weeks" id="biz-weeks" hidden></div>
     </div>
     <div class="ph-card ph-block" id="card-news">
-      <h2>Главное по дням</h2>
+      <h2>Главное</h2>
       <p class="ph-sub" id="news-sub">Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться</p>
       <div class="ph-feed" id="dash-feed"></div>
       <button type="button" class="ph-feed-more" id="feed-more" hidden>Показать ещё</button>
@@ -2725,33 +2726,26 @@ dash.calc('journal_counts', {
       list.append(li);
     }
   }
-  // ---- «Главное по дням» (Андрей 16.12.2026): лента, которая пополняется каждый день; новое сверху
-  let feedShown = 5;
+  // ---- «Главное» (Андрей 16.12.2026): события за 3 дня, новое сверху; только то, что требует внимания или радует
   function dashFeed() {
     const box = document.getElementById('dash-feed');
-    const days = rowsOf('news_days');
-    document.getElementById('news-sub').textContent = 'Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться';
+    const rows = rowsOf('news_days');
+    document.getElementById('news-sub').textContent = 'События за 3 дня, новое сверху: позиции и заходы после проверок, Директ, брони и заявки, если перешли пороги, публикации, брони из 2ГИС, Ozon, Instagram, КП и Time Out. Зелёное — хорошо, малиновое — стоит присмотреться';
     box.replaceChildren();
     const MS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-    for (const d of days.slice(0, feedShown)) {
-      const sec = el('section', 'ph-feed-day');
-      const dt = new Date(d.date + 'T12:00:00');
-      sec.append(el('h3', 'ph-feed-date', `${dt.getDate()} ${MS[dt.getMonth()]}, ${d.weekday}` + (d.today ? ' · сегодня, пока' : '')));
-      const ul = el('ul', 'ph-news');
-      for (const it of d.items || []) {
-        const li = el('li', it.kind === 'act' ? 'is-act' : '');
-        const txt = el('span');
-        txt.append(el('b', '', it.title), document.createTextNode(it.text ? ' — ' + it.text : ''));
-        li.append(txt);
-        if (it.pill) { const p = el('span', 'ph-trend', it.pill); p.dataset.tone = it.tone || 'neutral'; li.append(p); }
-        ul.append(li);
-      }
-      sec.append(ul);
-      box.append(sec);
+    const ul = el('ul', 'ph-news ph-news-feed');
+    for (const it of rows) {
+      const li = el('li', [it.kind === 'act' ? 'is-act' : '', it.tone === 'good' ? 'is-good' : it.tone === 'bad' ? 'is-bad' : ''].filter(Boolean).join(' '));
+      const dt = new Date(it.date + 'T12:00:00');
+      const txt = el('span');
+      txt.append(el('span', 'ph-feed-d', `${dt.getDate()} ${MS[dt.getMonth()]}`), el('b', '', it.title), document.createTextNode(it.text ? ' — ' + it.text : ''));
+      li.append(txt);
+      if (it.pill) { const p = el('span', 'ph-trend', it.pill); p.dataset.tone = it.tone || 'neutral'; li.append(p); }
+      ul.append(li);
     }
-    const more = document.getElementById('feed-more');
-    more.hidden = days.length <= feedShown;
-    more.onclick = () => { feedShown += 7; dashFeed(); };
+    if (!rows.length) ul.append(el('li', 'ph-muted', 'За 3 дня ничего заметного — всё в пределах обычного'));
+    box.append(ul);
+    document.getElementById('feed-more').hidden = true;
   }
 
   function dashNews(K, regs, pd) {
