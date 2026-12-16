@@ -91,3 +91,4 @@ def test_stale_waiting_lead_pulses_after_14():
     l.status = "бронь оплачена"
     l.touched_at = datetime(2026, 11, 20, 9, 0)
     assert not is_stale(l, datetime(2026, 11, 25, 15, 0))    # не «жёлтый» статус
+

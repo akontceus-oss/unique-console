@@ -212,12 +212,12 @@ function renderRange() {
     <div class="rp-grid">${cells}</div>`;
 }
 // открыть календарь у кнопки btn: окно pop, начальный месяц — по дате from, выбор — в onPick(from, to)
-function openRange(btn, pop, from, onPick) {
+function openRange(btn, pop, from, onPick, single = false) {
   if (!pop.classList.contains("hidden")) return pop.classList.add("hidden");
   const n = serverNow();
   rng.month = from ? parseISO(from) : new Date(n.getFullYear(), n.getMonth(), 1);
   rng.month.setDate(1);
-  Object.assign(rng, { start: null, hover: null, pop, onPick });
+  Object.assign(rng, { start: null, hover: null, pop, onPick, single });
   renderRange();
   pop.classList.remove("hidden");
   // телефон: календарь по ширине экрана, прямо под кнопкой (кнопка узкая — привязка к ней уводила его вправо)
@@ -232,6 +232,7 @@ function bindRangePop(pop) {
     if (mb) { rng.month.setMonth(rng.month.getMonth() + +mb.dataset.m); return renderRange(); }
     const d = e.target.closest("[data-d]")?.dataset.d;
     if (!d) return;
+    if (rng.single) { pop.classList.add("hidden"); return rng.onPick(d, d); }   // одна дата — одним нажатием
     if (!rng.start) { rng.start = d; rng.hover = d; return renderRange(); }
     const [from, to] = [rng.start, d].sort();
     pop.classList.add("hidden");
@@ -876,7 +877,9 @@ async function openLead(id) {
     <section class="card-main">
       <div class="cm-row cm-2">${["name", "phone"].map((k) => field(DETAIL[k])).join("")}</div>
       <div class="cm-row cm-people">${["child_age", "kids", "adults"].map((k) => field(DETAIL[k])).join("")}</div>
+      <div class="cm-pkq-row"><div class="cm-pkq" id="l-pkq"></div><div class="qd-wrap"><button type="button" class="qd-btn" id="l-qd" title="Свободное время на дату">${CAL_ICON}</button><div class="range-pop hidden" id="l-qd-pop"></div></div></div>
       <div class="cm-row cm-book"><div class="cm-bk">${field(DETAIL.booking_date)}${field(DETAIL.booking_room)}${field(DETAIL.booking_hours)}${field(DETAIL.booking_time)}</div><div id="l-calc" class="calc"></div></div>
+      <div id="l-slots" class="qs hidden"></div>
       ${field(DETAIL.booking_show)}
       <div id="l-bwarn"></div>
     </section>
@@ -922,7 +925,7 @@ async function openLead(id) {
     const shows = $("#l-body [data-k=booking_show]");
     if (shows) shows.classList.toggle("hidden", !(v.date && (hasPk || l.package)) && !(shows.querySelector("input")?.value));
   };
-  bookBtn(); calcRender(l);
+  bookBtn(); calcRender(l); pkqRender(l);
   // комментарии видны целиком: высота поля — по тексту
   const grow = (ta) => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
   $$("#l-body textarea").forEach((ta) => { grow(ta); ta.addEventListener("input", () => grow(ta)); });
@@ -943,12 +946,14 @@ async function openLead(id) {
     $("#l-body [data-k=booking_hours] input").value = lead.booking_hours || 3;
   };
   // журнал сохраняет бронь сам — карточке остаётся показать новые значения
-  $("#l-bookdate").onclick = () => ro ? toast("Бронь другого менеджера: переносить её нельзя") : pickBooking(l, bval(), (lead) => {
+  const onBooked = (lead) => {
     Object.assign(l, lead); updateRow(lead);
     syncBooking(lead);
-    bookBtn(); bcheck(); calcRender(l);
+    bookBtn(); bcheck(); calcRender(l); pkqRender(l);
     $("#l-saved").textContent = "✓ Сохранено";
-  });
+  };
+  $("#l-bookdate").onclick = () => ro ? toast("Бронь другого менеджера: переносить её нельзя") : pickBooking(l, bval(), onBooked);
+  quickInit(l, ro ? null : onBooked);
   $$("#l-body [data-k=booking_date], #l-body [data-k=booking_room], #l-body [data-k=booking_time], #l-body [data-k=booking_hours]").forEach((el) => {
     el.addEventListener("change", bcheck);
     el.addEventListener("click", () => setTimeout(bcheck, 0));
@@ -1010,7 +1015,7 @@ async function openLead(id) {
         toast("Бронь снята: время в журнале освободилось. Вернуть — журнал → «Удалённые»");
         if (!$("#tab-journal").classList.contains("hidden")) renderJournal();
       }
-      bookBtn(); calcRender(l);
+      bookBtn(); calcRender(l); pkqRender(l);
       refreshCountersSoon();
       if ("prepaid_at" in body) {        // дату предоплаты ставит сервер — показываем её в поле
         const box = $("#l-body [data-k=prepaid_at] .dates"), v = r.lead.prepaid_at || "";
@@ -2386,8 +2391,10 @@ async function pickSave() {
     p.warnings = [];
     const r = await api(`/api/leads/${p.leadId}`, { method: "PATCH", body: { booking_date: sel.date, booking_time: sel.time, booking_room: room, booking_hours: maxH, booking_room_hours: rh,
       booking_room_packages: pk, ...(cnt.size ? { package: fmtPkg(cnt) } : {}) } });
+    const before = !Object.keys(p.lead.booking_room_packages || {}).length && p.lead.package;   // выбран кнопками до брони
     p.lead = r.lead; p.saved = true; p.onSaved(r.lead);
     const notes = warnings.map((w) => esc(w.text));
+    if (before && cnt.size && before !== fmtPkg(cnt)) notes.unshift(`Ранее был выбран пакет «${esc(before)}». В брони — «${esc(fmtPkg(cnt))}»`);
     if (p.mixedNow) notes.unshift("Выбраны разные пакеты. Требуется согласование с Татьяной");
     if (p.note) notes.unshift(p.note);
     p.note = null;
@@ -2715,16 +2722,20 @@ const NO_ADULT_FEE = "без доплаты за сопровождающих"; 
 function calcLead(l) {
   const P = state.meta.prices, pk = l.booking_room_packages || {}, rh = l.booking_room_hours || {};
   const rooms = splitMulti(l.booking_room).filter((r) => pk[r]);
-  if (!l.booking_date || !rooms.length) return null;
-  const weekend = isWeekendDay(l.booking_date), money = (x) => x.toLocaleString("ru-RU") + " ₽";
+  const quick = !(l.booking_date && rooms.length);                   // брони нет — считаем по пакету из кнопок
+  if (quick && !parsePkg(l.package).size) return null;
+  const day = quick ? quickDate(l) : l.booking_date;
+  const weekend = day ? isWeekendDay(day) : false, money = (x) => x.toLocaleString("ru-RU") + " ₽";
   const lines = [], add = (text, sum) => { lines.push([text, sum]); };
   // пакеты: 6 часов в комнате — два пакета; час сверх — продление
   const cnt = new Map(); let extraHours = 0;
-  rooms.forEach((r) => { const h = rh[r] || 3; cnt.set(pk[r], (cnt.get(pk[r]) || 0) + Math.floor(h / 3)); extraHours += h % 3; });
+  if (quick) parsePkg(l.package).forEach((n, name) => { if (state.meta.prices.packages[name]) cnt.set(name, n); });
+  else rooms.forEach((r) => { const h = rh[r] || 3; cnt.set(pk[r], (cnt.get(pk[r]) || 0) + Math.floor(h / 3)); extraHours += h % 3; });
+  if (!cnt.size) return null;
   let maxExtra = 0;
   for (const name of state.meta.packages) {
     const n = cnt.get(name); if (!n) continue;
-    const pr = P.packages[name], one = (weekend && pr.weekend) || pr.weekday;
+    const pr = P.packages[name], one = (weekend && pr.weekend) || pr.weekday;   // Мини в выходной — по будней цене, с пометкой
     add(`Пакет «${name}»${n > 1 ? " ×" + n : ""}, ${weekend ? "выходной" : "будни"}${n > 1 ? `: ${n} × ${money(one)}` : ""}`, n * one);
     maxExtra = Math.max(maxExtra, pr.extra);
   }
@@ -2742,9 +2753,101 @@ function calcLead(l) {
   if (other.length && free) lines.push([`Шоу в пакете: ${Math.min(other.length, free)} из ${free}`, 0]);
   if (paid) add(`Шоу сверх пакета: ${paid} × ${money(P.extra_show)}`, paid * P.extra_show);
   const notes = [];
+  if (quick) {
+    const one = [...cnt.keys()][0], pr = P.packages[one];
+    notes.push(day ? `Предварительно, на ${day.slice(8, 10)}.${day.slice(5, 7)} — дата и время ещё не в журнале`
+      : pr.weekend ? `Предварительно, будни. В выходные пакет «${one}» — ${money(pr.weekend)}` : "Предварительно, будни");
+    if (day && weekend && !pr.weekend) notes.push(`Пакет «${one}» — только по будням`);
+  }
   if (!l.kids || !l.adults) notes.push("Гости не указаны — считаю без доплат за гостей");
   if (adults > inc && waived) notes.push(`За ${adults - inc} сопровождающих сверх ${inc} не берём. Чтобы снова посчитать — измените число сопровождающих`);
   return { lines, total: lines.reduce((a, [, x]) => a + x, 0), notes, money };
+}
+// Быстрая бронь (Андрей 16.12.2026): календарик справа от пакетов → дата → свободные 3-часовые слоты
+// утро / обед / вечер под калькулятором → время → комната. Бронь сохраняется сразу, без журнала.
+const quick = { id: null, day: "", open: null, free: null, onBooked: null };
+const QS_PARTS = [["Утро", 0, 13 * 60], ["Обед", 13 * 60, 17 * 60], ["Вечер", 17 * 60, 24 * 60]];
+function quickInit(l, onBooked) {
+  Object.assign(quick, { id: l.id, day: "", open: null, free: null, onBooked });
+  const btn = $("#l-qd"), pop = $("#l-qd-pop");
+  if (!btn) return;
+  btn.closest(".qd-wrap").classList.toggle("hidden", !onBooked || !!l.booking_date);   // бронь уже есть — меняется в журнале
+  bindRangePop(pop);
+  btn.onclick = (e) => { e.stopPropagation(); openRange(btn, pop, quickDate(l) || isoDay(serverNow()), (d) => quickDay(l, d), true); };
+  $("#l-slots").onclick = (e) => quickClick(l, e);
+  quickSlots(l);
+}
+async function quickDay(l, d) {
+  Object.assign(quick, { day: d, open: null, free: null });
+  pkqRender(l); calcRender(l); quickSlots(l);
+  try { quick.free = (await api(`/api/bookings/free?date=${d}&exclude_id=${l.id}`)).rooms; }
+  catch (err) { quick.free = {}; toast(esc(err.message)); }
+  if (quick.id === l.id && quick.day === d) quickSlots(l);
+}
+function quickSlots(l) {
+  const box = $("#l-slots"); if (!box) return;
+  if (!quick.day || quick.id !== l.id || l.booking_date) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  const d = parseISO(quick.day), head = `<div class="qs-head"><b>${d.getDate()} ${MONTHS_GEN[d.getMonth()]}, ${WEEKDAYS_SHORT[d.getDay()]}</b><span>свободно, 3 часа</span></div>`;
+  if (!quick.free) { box.innerHTML = head + '<div class="qs-none">Смотрю журнал…</div>'; return; }
+  const byTime = new Map();
+  for (const [room, times] of Object.entries(quick.free)) for (const t of times) byTime.set(t, [...(byTime.get(t) || []), room]);
+  const times = [...byTime.keys()].sort();
+  const rows = QS_PARTS.map(([name, a, b]) => {
+    const ts = times.filter((t) => toMin(t) >= a && toMin(t) < b);
+    const chips = ts.map((t) => `<button type="button" class="qs-t ${quick.open === t ? "on" : ""}" data-t="${t}"><b>${t}–${fromMin(toMin(t) + 180)}</b><i>${byTime.get(t).map((r) => `<s style="background:${roomColor(r)}" title="${esc(r)}"></s>`).join("")}</i></button>`).join("");
+    const pick = ts.includes(quick.open) ? `<div class="qs-rooms">${byTime.get(quick.open).map((r) => `<button type="button" class="qs-r" data-room="${esc(r)}"><s style="background:${roomColor(r)}"></s>${esc(r)}</button>`).join("")}</div>` : "";
+    return `<div class="qs-row"><span class="qs-p">${name}</span><div class="qs-ch">${chips || '<span class="qs-none">занято</span>'}</div>${pick}</div>`;
+  }).join("");
+  box.innerHTML = head + rows;
+}
+async function quickClick(l, e) {
+  const t = e.target.closest("[data-t]")?.dataset.t;
+  if (t) { quick.open = quick.open === t ? null : t; return quickSlots(l); }
+  const room = e.target.closest("[data-room]")?.dataset.room;
+  if (!room || !quick.open) return;
+  const pkg = [...parsePkg(l.package).keys()][0];
+  if (!pkg) return toast("Сначала выберите пакет");
+  if (!pkgAllowed(quick.day).includes(pkg)) return toast(`Пакет «${pkg}» — только по будням. Выберите другой`);
+  const day = quick.day, time = quick.open;
+  try {
+    const { warnings } = await api(`/api/bookings/check?date=${day}&room=${encodeURIComponent(room)}&time=${time}&hours=${encodeURIComponent(room + ":3")}&exclude_id=${l.id}`);
+    const red = warnings.filter((w) => w.level === "red");
+    if (red.length) { toast(esc(red[0].text)); return quickDay(l, day); }
+    const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { booking_date: day, booking_time: time, booking_room: room, booking_hours: 3,
+      booking_room_hours: { [room]: 3 }, booking_room_packages: { [room]: pkg }, package: pkg } });
+    Object.assign(quick, { day: "", open: null, free: null });
+    quick.onBooked?.(r.lead);
+    $("#l-qd")?.closest(".qd-wrap").classList.add("hidden");
+    quickSlots(r.lead);
+    toast(`Забронировано: ${fmtDate(day)}, ${time}–${fromMin(toMin(time) + 180)}, ${esc(room)} · ${esc(pkg)}`
+      + (warnings.length ? ". " + esc(warnings[0].text) : ""));
+  } catch (err) { toast("Не сохранилось: " + esc(err.message)); }
+}
+
+// Быстрый расчёт (Андрей 16.12.2026): клиент приценивается — менеджер жмёт пакет, калькулятор считает сразу.
+// При брони в журнале пакет выбирают заново — он главнее; тогда кнопки только показывают пакет брони.
+const quickDate = (l) => l.booking_date || (quick.id === l.id && quick.day) || (l.holiday_dates || [])[0] || "";
+function pkqRender(l) {
+  const box = $("#l-pkq"); if (!box) return;
+  const P = state.meta.prices?.packages || {}, booked = Object.keys(l.booking_room_packages || {}).length > 0;
+  const cur = booked ? new Set(Object.values(l.booking_room_packages)) : new Set(parsePkg(l.package).keys());
+  const d = quickDate(l), wk = d ? isWeekendDay(d) : null, k = (x) => Math.round(x / 1000) + " т";
+  box.innerHTML = (state.meta.packages || []).map((name) => {
+    const pr = P[name] || {}, mini = !pr.weekend;
+    const price = wk == null ? (mini ? k(pr.weekday) + " будни" : `${k(pr.weekday)} / ${k(pr.weekend)}`)
+      : wk && mini ? "только будни" : k(wk ? pr.weekend : pr.weekday);
+    return `<button type="button" class="pkq ${cur.has(name) ? "on" : ""}" data-pkq="${esc(name)}" ${booked ? 'aria-disabled="true"' : ""}><b>${esc(name)}</b><span>${price}</span></button>`;
+  }).join("");
+  box.onclick = async (e) => {
+    const b = e.target.closest("[data-pkq]"); if (!b) return;
+    if (booked) return toast("Пакет брони меняется в журнале записи");
+    const name = b.dataset.pkq, next = cur.size === 1 && cur.has(name) ? "" : name;   // повторное нажатие — снять
+    try {
+      const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { package: next } });
+      Object.assign(l, r.lead); updateRow(r.lead); pkqRender(l); calcRender(l);
+    } catch (err) { toast("Не сохранилось: " + esc(err.message)); }
+  };
 }
 function calcRender(l) {
   const box = $("#l-calc"); if (!box) return;
@@ -2758,5 +2861,6 @@ function calcRender(l) {
   box.innerHTML = c
     ? `<div class="calc-lines">${c.lines.map(([t, x, key]) => `<div><span>${esc(t)}</span><b>${x ? c.money(x) : "включено"}${key === "adults" ? '<button type="button" class="calc-x" data-waive="adults" title="Не брать доплату за сопровождающих">✕</button>' : ""}</b></div>`).join("")}${c.notes.map((n) => `<small>${esc(n)}</small>`).join("")}</div>
        <div class="calc-total"><span>Итого</span><b>${c.money(c.total)}</b>${l.prepaid_amount ? `<small>предоплата ${c.money(+l.prepaid_amount)} · к доплате ${c.money(Math.max(0, c.total - l.prepaid_amount))}</small>` : ""}</div>`
-    : `<div class="calc-empty"><b>Калькулятор</b><span>Выберите в журнале дату и пакет — посчитаю стоимость с расшифровкой</span></div>`;
+    : quick.id === l.id && quick.day ? `<div class="calc-empty calc-pick"><span>Выберите пакет</span></div>`
+    : `<div class="calc-empty"><b>Калькулятор</b><span>Выберите пакет — посчитаю стоимость с расшифровкой</span></div>`;
 }
