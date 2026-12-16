@@ -2102,7 +2102,17 @@ async function renderJournalMonth() {
   $("#j-month").innerHTML = html;
 }
 
+// журнал из заявки (Андрей 16.12.2026): у брони — сразу её окно (комната и время), а не угол «Монако 10:00»
 async function renderJournalDay() {
+  await drawJournalDay();
+  const p = journal.pick;
+  if (!p?.scrollOnce) return;
+  const mine = $("#j-grid .j-b.mine");
+  if (!mine) return;
+  p.scrollOnce = false;
+  requestAnimationFrame(() => mine.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }));
+}
+async function drawJournalDay() {
   const d = journal.day, key = isoDay(d);
   $("#j-title").textContent = `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}, ${DOW[d.getDay()]}`;
   const j = await api(`/api/journal?date=${key}${journal.pick ? "&exclude_id=" + journal.pick.leadId : ""}`);
@@ -2323,7 +2333,7 @@ function pickBooking(lead, cur, onSaved) {
   const sel = pickFromLead(lead);
   const start = cur.date || (lead.holiday_dates || [])[0] || isoDay(serverNow());
   journal.day = parseISO(start); journal.month = new Date(journal.day.getFullYear(), journal.day.getMonth(), 1);
-  journal.pick = { leadId: lead.id, lead, sel, saved: true, warnings: [], onSaved };
+  journal.pick = { leadId: lead.id, lead, sel, saved: true, warnings: [], onSaved, scrollOnce: !!sel };
   $("#jpick-host").appendChild(j); j.classList.add("picking");
   dlg.addEventListener("close", () => { home.appendChild(j); journal.pick = null; j.classList.remove("picking"); }, { once: true });
   dlg.showModal();
