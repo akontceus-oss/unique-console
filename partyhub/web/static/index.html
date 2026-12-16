@@ -305,6 +305,15 @@ window.PH = {
 .ph-news { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); column-gap: 40px; }
 .ph-news li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #efeee8; font-size: 13px; line-height: 1.4; }
 .ph-news li > .ph-trend { flex: none; font-size: 12px; padding: 3px 10px; }
+/* Андрей 16.12.2026: лента по дням — компактнее; пометка справа — тем же размером, что и текст */
+.ph-feed { display: grid; gap: 14px; }
+.ph-feed-date { margin: 0 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #8a8f98; }
+.ph-feed .ph-news li { padding: 5px 0; line-height: 1.35; }
+.ph-feed .ph-news li > .ph-trend { font-size: 13px; padding: 1px 8px; }
+.ph-feed-more { margin-top: 12px; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 0; background: #f1f0ec; color: #3d3d44; cursor: pointer; }
+/* воздух между заголовком «Источников» и плитками — как у карточки Яндекс Бизнеса */
+#card-src .ph-src { margin-top: 20px; }
+#dash-news[hidden], .ph-feed-more[hidden] { display: none; }
 .ph-news li b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .ph-arrow { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; font-size: 13px; line-height: 1; background: color-mix(in srgb, var(--color-fg-muted) 14%, transparent); color: var(--color-fg-muted); }
 .ph-arrow[data-tone="good"] { background: color-mix(in srgb, var(--color-ok) 16%, transparent); color: var(--color-ok); }
@@ -741,9 +750,11 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
       <div class="ph-biz-weeks" id="biz-weeks" hidden></div>
     </div>
     <div class="ph-card ph-block" id="card-news">
-      <h2>Главное за период</h2>
-      <p class="ph-sub" id="news-sub">Сравниваем с таким же периодом до этого</p>
-      <ul class="ph-news" id="dash-news"></ul>
+      <h2>Главное по дням</h2>
+      <p class="ph-sub" id="news-sub">Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться</p>
+      <div class="ph-feed" id="dash-feed"></div>
+      <button type="button" class="ph-feed-more" id="feed-more" hidden>Показать ещё</button>
+      <ul class="ph-news" id="dash-news" hidden></ul>
     </div>
 
     <h3 class="ph-group" id="grp-sales">Брони и праздники</h3>
@@ -3829,6 +3840,35 @@ dash.calc('journal_counts', {
       list.append(li);
     }
   }
+  // ---- «Главное по дням» (Андрей 16.12.2026): лента, которая пополняется каждый день; новое сверху
+  let feedShown = 5;
+  function dashFeed() {
+    const box = document.getElementById('dash-feed');
+    const days = rowsOf('news_days');
+    document.getElementById('news-sub').textContent = 'Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться';
+    box.replaceChildren();
+    const MS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+    for (const d of days.slice(0, feedShown)) {
+      const sec = el('section', 'ph-feed-day');
+      const dt = new Date(d.date + 'T12:00:00');
+      sec.append(el('h3', 'ph-feed-date', `${dt.getDate()} ${MS[dt.getMonth()]}, ${d.weekday}` + (d.today ? ' · сегодня, пока' : '')));
+      const ul = el('ul', 'ph-news');
+      for (const it of d.items || []) {
+        const li = el('li', it.kind === 'act' ? 'is-act' : '');
+        const txt = el('span');
+        txt.append(el('b', '', it.title), document.createTextNode(it.text ? ' — ' + it.text : ''));
+        li.append(txt);
+        if (it.pill) { const p = el('span', 'ph-trend', it.pill); p.dataset.tone = it.tone || 'neutral'; li.append(p); }
+        ul.append(li);
+      }
+      sec.append(ul);
+      box.append(sec);
+    }
+    const more = document.getElementById('feed-more');
+    more.hidden = days.length <= feedShown;
+    more.onclick = () => { feedShown += 7; dashFeed(); };
+  }
+
   function dashNews(K, regs, pd) {
     const list = document.getElementById('dash-news');
     list.replaceChildren();
@@ -5023,6 +5063,7 @@ dash.calc('journal_counts', {
     const regs = state('seo_regions') === 'ok' ? rowsOf('seo_regions') : [];
     dashBiz();
     dashNews(K, regs, pd);
+    dashFeed();
     const daily = rowsOf('traffic_daily');
     document.querySelectorAll('#dash-hero > .ph-card[data-key]').forEach((c) => dashHero(c, K, daily, pd));
     dashYbiz(pd);
