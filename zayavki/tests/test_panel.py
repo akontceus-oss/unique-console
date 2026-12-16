@@ -2063,6 +2063,11 @@ def test_promos_from_site(env):
                json={"phone": "+79260007788", "formname": "Акция Лава-пол: первый экран"}).json()
     lead = c.get(f"/api/leads/{r['id']}").json()["lead"]
     assert "лава в подарок" in lead["tags"]
+    site["promos"][1]["match"].append("лава-пол в подарок")
+    promos.refresh(force=True, get=lambda url: site)
+    r2 = c.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"},
+                json={"phone": "+79260007799", "promo": "🎁 Лава-пол в подарок"}).json()       # отдельное поле promo сайта
+    assert "лава в подарок" in c.get(f"/api/leads/{r2['id']}").json()["lead"]["tags"]
     clock.freeze(datetime(2026, 12, 21, 12, 0))                                # акция прошла — в окошке её нет,
     meta = c.get("/api/meta").json()
     assert [p["tag"] for p in meta["promos"]] == ["экскурсия"]
