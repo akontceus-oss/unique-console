@@ -20,7 +20,7 @@ from .assign import find_repeat, next_day_no, pick_manager, shift_day, shifts_no
 from .clock import now
 from .config import get_settings
 from .db import get_session, init_engine, session_scope
-from . import push, tg_alerts, tg_booking
+from . import promos, push, tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, period_stats, prev_month, salary
 from .flags import NEXT_SHIFT, resolve_all_next_shift, resolve_next_shift
@@ -96,6 +96,8 @@ def create_app(database_url: str | None = None) -> FastAPI:
         backfill_first_touch(s)
         release_closed_bookings(s)
     tg_alerts.start()                   # напоминания в Telegram (если бот настроен)
+    if get_settings().promos_url:
+        promos.start()                  # акции для карточки — с сайта, раз в 15 минут
     app = FastAPI(title="Заявки CrazyDrift", docs_url=None, redoc_url=None)
     register(app)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -992,6 +994,8 @@ def register(app: FastAPI) -> None:
             "managers": [{"id": m.id, "name": m.name, "color": m.color, "active": m.active} for m in managers],
             "on_shift": [{"manager_id": sh.manager_id, "name": sh.manager.name} for sh in on_shift],
             "shift_change": f"{get_settings().shift_change_hour:02d}:00",
+            # акции: идут сейчас — в окошке карточки; все известные — чтобы у старой заявки была видна её акция
+            "promos": promos.active(at.date()), "promos_all": promos.all_promos(),
         }
 
     # --- заявки
@@ -1821,6 +1825,8 @@ def register(app: FastAPI) -> None:
             merge_into(s, recent, payload, site[:32], at, cid)
             if excursion:
                 add_tag(recent, EXCURSION_TAG)
+            for tag in promos.tags_for([payload.get("admin_comment", ""), payload.get("source_text", "")], at.date()):
+                add_tag(recent, tag)
             s.commit()
             tg_booking.site(recent, repeat=True, channel=site[:32], fresh=fresh)   # повтор: не взяли — дописываем в прежнее сообщение
             push.lead(recent, repeat=True)
@@ -1829,6 +1835,8 @@ def register(app: FastAPI) -> None:
         add_client_id(lead, cid)
         if excursion:
             add_tag(lead, EXCURSION_TAG)
+        for tag in promos.tags_for([payload.get("admin_comment", ""), payload.get("source_text", "")], at.date()):
+            add_tag(lead, tag)            # «Акция Лава-пол: …» с сайта — метка акции сама
         s.commit()                       # поток бота запишет id сообщения в уже сохранённую заявку
         tg_booking.site(lead)
         push.lead(lead)

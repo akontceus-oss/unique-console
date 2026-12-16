@@ -2043,3 +2043,30 @@ def test_free_slots_for_quick_booking(env):
     assert "10:00" not in again["Монако"] and again["Барселона"]
     mine = c.get(f"/api/bookings/free?date=2026-12-22&exclude_id={lid}").json()["rooms"]
     assert "10:00" in mine["Монако"]                      # своя бронь не мешает
+
+
+def test_promos_from_site(env):
+    """Акции с сайта (16.12.2026): в /api/meta — идущие сегодня; заявка «Акция Лава-пол: …» получает метку сама."""
+    from app import promos
+    clock.freeze(datetime(2026, 12, 16, 12, 0))
+    site = {"promos": [
+        {"id": "ekskursiya", "title": "Экскурсия + 10 минут катания", "tag": "экскурсия", "when": True, "match": ["экскурс"]},
+        {"id": "lava", "title": "Лава-пол в подарок", "tag": "лава в подарок", "from": "2026-12-16", "to": "2026-12-20",
+         "party_from": "2026-12-19", "party_to": "2026-12-20", "match": ["акция лава-пол"]},
+        {"title": "", "tag": "без названия"},                                  # битая — пропускаем
+    ]}
+    promos.refresh(force=True, get=lambda url: site)
+    c = login(env)
+    meta = c.get("/api/meta").json()
+    assert [p["tag"] for p in meta["promos"]] == ["экскурсия", "лава в подарок"]
+    r = c.post("/api/intake?site=crazydrift", headers={"x-intake-token": "in-tok"},
+               json={"phone": "+79260007788", "formname": "Акция Лава-пол: первый экран"}).json()
+    lead = c.get(f"/api/leads/{r['id']}").json()["lead"]
+    assert "лава в подарок" in lead["tags"]
+    clock.freeze(datetime(2026, 12, 21, 12, 0))                                # акция прошла — в окошке её нет,
+    meta = c.get("/api/meta").json()
+    assert [p["tag"] for p in meta["promos"]] == ["экскурсия"]
+    assert "лава в подарок" in [p["tag"] for p in meta["promos_all"]]          # но у старой заявки она видна
+    promos.refresh(force=True, get=lambda url: (_ for _ in ()).throw(OSError("сайт недоступен")))
+    assert len(promos.all_promos()) == 2                                       # сайт не ответил — список прежний
+    promos.reset()

@@ -871,8 +871,7 @@ async function openLead(id) {
       <div class="${REASON_ST.has(l.status) ? "" : "hidden"} ${l.status === "нецелевой лид" ? "nt" : ""}" id="l-refusal">${field(["refusal_reason", "Причина", "reason"])}
         </div>
       <div class="contact-row">${field(["contact_channel", "Связь", "contact"])}
-        <div class="exc-box"><label class="excursion-tag" title="Клиент просил экскурсию — назначается отдельно"><input type="checkbox" id="l-exc" ${(l.tags || []).includes("экскурсия") ? "checked" : ""}><span class="exc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span><span class="exc-txt">Экскурсия + 10 минут катания</span><i class="exc-sw"></i></label>
-        <div class="exc-when ${(l.tags || []).includes("экскурсия") ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "")}</div></div></div>
+        ${promoBox(l)}</div>
 </div>
     <section class="card-main">
       <div class="cm-row cm-2">${["name", "phone"].map((k) => field(DETAIL[k])).join("")}</div>
@@ -1139,16 +1138,19 @@ async function openLead(id) {
   // удаление заявки (тестовой, дубля): первое нажатие спрашивает, второе удаляет; вернуть — фильтр «Удалённые заявки»
   const pv = $("#l-prev");
   if (pv) pv.onclick = (e) => { e.preventDefault(); openLead(+pv.dataset.id); };
-  // экскурсия включена — появляется обязательное «Дата и время экскурсии», окно выбора открывается сразу
+  // акции: включили — метка заявки; у экскурсии появляется обязательное «Дата и время», окно выбора открывается сразу
   const excWhen = $("#l-body .exc-when");
-  excWhen.addEventListener("change", () => excWhen.classList.toggle("need", !excWhen.querySelector("input[type=hidden]").value));
-  $("#l-exc").onchange = async (e) => {
-    excWhen.classList.toggle("hidden", !e.target.checked);
-    if (e.target.checked && !excWhen.querySelector("input[type=hidden]").value) setTimeout(() => openDatesPop(excWhen.querySelector(".dates")), 0);
-    const tags = (l.tags || []).filter((t) => t !== "экскурсия").concat(e.target.checked ? ["экскурсия"] : []);
+  excWhen?.addEventListener("change", () => excWhen.classList.toggle("need", !excWhen.querySelector("input[type=hidden]").value));
+  $$("#l-body [data-ptag]").forEach((inp) => inp.onchange = async (e) => {
+    const tag = inp.dataset.ptag;
+    if (tag === EXC_TAG && excWhen) {
+      excWhen.classList.toggle("hidden", !e.target.checked);
+      if (e.target.checked && !excWhen.querySelector("input[type=hidden]").value) setTimeout(() => openDatesPop(excWhen.querySelector(".dates")), 0);
+    }
+    const tags = (l.tags || []).filter((t) => t !== tag).concat(e.target.checked ? [tag] : []);
     try { const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { tags: tags.join(",") } }); Object.assign(l, r.lead); updateRow(r.lead); $("#l-saved").textContent = "✓ Сохранено"; }
     catch (err) { $("#l-err").textContent = "Не сохранилось: " + err.message; }
-  };
+  });
   const dl = $("#l-dellead-1");
   if (dl) dl.onclick = () => {
     $("#l-dellead").innerHTML = `<div class="note">Удалить заявку <b>${esc(l.name || "без имени")} ${esc(l.phone)}</b>? Она пропадёт из таблицы, журнала и сводки. Вернуть можно: фильтр статусов → «Удалённые заявки».
@@ -2763,6 +2765,24 @@ function calcLead(l) {
   if (adults > inc && waived) notes.push(`За ${adults - inc} сопровождающих сверх ${inc} не берём. Чтобы снова посчитать — измените число сопровождающих`);
   return { lines, total: lines.reduce((a, [, x]) => a + x, 0), notes, money };
 }
+// Акции в карточке (Андрей 16.12.2026): вместо постоянной экскурсии — окошко с акциями, которые сейчас идут на
+// сайте (файл сайта /api/promos.json, панель забирает его сама). У старой заявки видна и её прошедшая акция.
+const EXC_TAG = "экскурсия";
+const GIFT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+function promoBox(l) {
+  const tags = l.tags || [], now = state.meta.promos || [{ tag: EXC_TAG, title: "Экскурсия + 10 минут катания", when: true }];
+  const old = (state.meta.promos_all || []).filter((p) => tags.includes(p.tag) && !now.some((x) => x.tag === p.tag));
+  const list = [...now, ...old];
+  if (!list.length) return "";
+  const dates = (p) => p.party_from ? `праздник ${p.party_from === p.party_to || !p.party_to ? fmtDate(p.party_from).slice(0, 5) : `${fmtDate(p.party_from).slice(0, 5)}–${fmtDate(p.party_to).slice(0, 5)}`}` : "";
+  return `<div class="exc-box promo-box"><span class="f-cap">Акции</span>${list.map((p) => {
+    const on = tags.includes(p.tag), ended = old.includes(p);
+    const sub = [ended ? "акция закончилась" : "", dates(p), p.text].filter(Boolean).join(" · ");
+    const row = `<label class="excursion-tag promo-tag ${ended ? "ended" : ""}" title="${esc(p.text || "")}"><input type="checkbox" data-ptag="${esc(p.tag)}" ${on ? "checked" : ""}><span class="exc-ico">${GIFT_ICON}</span><span class="exc-txt">${esc(p.title)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><i class="exc-sw"></i></label>`;
+    return row + (p.tag === EXC_TAG ? `<div class="exc-when ${on ? "" : "hidden"} ${l.excursion_at ? "" : "need"}" data-k="excursion_at" data-type="datetime"><span class="f-cap">Дата и время экскурсии</span>${contactPicker(l.excursion_at ? l.excursion_at.slice(0, 16) : "")}</div>` : "");
+  }).join("")}</div>`;
+}
+
 // Быстрая бронь (Андрей 16.12.2026): календарик справа от пакетов → дата → свободные 3-часовые слоты
 // утро / обед / вечер под калькулятором → время → комната. Бронь сохраняется сразу, без журнала.
 const quick = { id: null, day: "", open: null, free: null, onBooked: null };
