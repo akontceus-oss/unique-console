@@ -2029,3 +2029,17 @@ def test_watchdog_restarts_when_panel_hangs():
         raise OSError("нет ответа")
     watchdog(1, every=0, fails=3, delay=0, check=check, stop=codes.append).join(3)
     assert codes == [1] and len(calls) == 5           # 1 ошибка, ответ, 3 ошибки подряд — перезапуск
+
+
+def test_free_slots_for_quick_booking(env):
+    """Быстрая бронь из карточки: свободные слоты дня по комнатам, занятое время не предлагается."""
+    c = login(env)
+    free = c.get("/api/bookings/free?date=2026-12-22").json()["rooms"]
+    assert set(free) == {"Монако", "Барселона", "Сингапур"} and "10:00" in free["Монако"]
+    lid = c.post("/api/leads", json={"phone": "+79260001122"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"booking_date": "2026-12-22", "booking_time": "10:00", "booking_room": "Монако",
+                                       "booking_hours": 3, "booking_room_packages": {"Монако": "Стандарт"}})
+    again = c.get("/api/bookings/free?date=2026-12-22").json()["rooms"]
+    assert "10:00" not in again["Монако"] and again["Барселона"]
+    mine = c.get(f"/api/bookings/free?date=2026-12-22&exclude_id={lid}").json()["rooms"]
+    assert "10:00" in mine["Монако"]                      # своя бронь не мешает

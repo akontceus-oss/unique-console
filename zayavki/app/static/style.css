@@ -2088,3 +2088,49 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .cm-pkq .pkq[aria-disabled="true"] { cursor: default; }
 .cm-pkq .pkq[aria-disabled="true"]:not(.on) { opacity: .55; }
 @media (min-width: 700px) { .cm-pkq { max-width: 414px; } }
+
+/* быстрая бронь: календарик справа от пакетов и свободные слоты под калькулятором */
+.cm-pkq-row { display: flex; gap: 6px; align-items: stretch; margin: 2px 0 10px; }
+.cm-pkq-row .cm-pkq { flex: 1 1 auto; margin: 0; }
+.qd-wrap { position: relative; flex: none; display: flex; }
+.qd-btn { width: 46px; border: 1px solid #e5e5ea; border-radius: 14px; background: #fff; color: inherit; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.qd-btn svg { width: 20px; height: 20px; }
+.qd-wrap .range-pop { right: 0; }
+.qs { margin: 10px 0 4px; padding: 12px 12px 6px; border-radius: 18px; background: var(--bg, #f5f5f7); }
+.qs-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.qs-head b { font-size: 14px; }
+.qs-head span, .qs-none { font-size: 12px; color: var(--muted, #86868b); }
+.qs-row { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 6px; align-items: start; padding: 6px 0; border-top: 1px solid rgba(0,0,0,.05); }
+.qs-p { font-size: 12px; color: var(--muted, #86868b); padding-top: 8px; }
+.qs-ch { display: flex; flex-wrap: wrap; gap: 6px; }
+.qs-t { display: grid; justify-items: center; gap: 3px; padding: 6px 9px; border: 1px solid #e5e5ea; border-radius: 12px; background: #fff; font: inherit; color: inherit; cursor: pointer; }
+.qs-t b { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qs-t i, .qs-r s, .qs-t s { display: flex; gap: 3px; }
+.qs-t s, .qs-r s { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.qs-t.on { background: #d8cff1; border-color: #d8cff1; }
+.qs-rooms { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
+.qs-r { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; border: 0; background: #1d1d1f; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.calc-pick span { color: #b0b0b6; font-size: 15px; }
+/* телефон: 4 пакета + календарик в одну строку без обрезки, 3 слота в ряд */
+@media (max-width: 760px) {
+  .cm-pkq { gap: 4px; }
+  .cm-pkq .pkq { padding: 7px 2px; }
+  .cm-pkq .pkq b { font-size: 12px; overflow: visible; }
+  .cm-pkq .pkq span { font-size: 10.5px; }
+  .qd-btn { width: 40px; }
+  .qs { padding: 10px 10px 4px; }
+  .qs-row { grid-template-columns: 42px minmax(0, 1fr); gap: 4px; }
+  .qs-p { font-size: 11.5px; }
+  .qs-ch { gap: 5px; }
+  .qs-t { padding: 5px 6px; }
+  .qs-t b { font-size: 12px; letter-spacing: -.2px; }
+}
+@media (max-width: 760px) {
+  .qs-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .qs-ch { gap: 4px; }
+  .qs-t { padding: 5px 4px; min-width: 0; flex: 0 1 calc((100% - 8px) / 3); }
+  .qs-t b { font-size: 11.5px; letter-spacing: -.3px; }
+}
+/* календарик быстрой брони: под кнопкой, по правому краю, на телефоне — почти во всю ширину карточки */
+#l-qd-pop.range-pop { position: absolute !important; top: calc(100% + 6px) !important; right: 0 !important; left: auto !important; width: 300px !important; z-index: 30; }
+@media (max-width: 760px) { #l-qd-pop.range-pop { width: min(320px, calc(100vw - 40px)) !important; } }

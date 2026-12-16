@@ -1418,6 +1418,15 @@ def register(app: FastAPI) -> None:
             return {"slots": []}
         return {"slots": booking.slots(booking.day_bookings(s, day, exclude_id), day, room, max(3, hours) * 60)}
 
+    @app.get("/api/bookings/free")
+    def booking_free(date: str, exclude_id: int | None = None, user: User = Depends(current_user), s: Session = Depends(db)):
+        """Свободные 3-часовые слоты дня по комнатам — те же «+ 10:00», что журнал подсказывает (быстрая бронь из карточки)."""
+        day = parse_date(date)
+        if not day:
+            return {"rooms": {}}
+        books = booking.day_bookings(s, day, exclude_id)
+        return {"rooms": {r: [x["time"] for x in booking.slots(books, day, r) if x["hint"]] for r in ROOMS}}
+
     # --- менеджеры и пользователи
 
     @app.get("/api/users")
