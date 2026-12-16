@@ -2077,3 +2077,8 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .t-fun2 .tf-l b.is-l { font-size: 26px; }   /* 5 цифр — чуть мельче, чтобы влезло на телефоне */
 .t-fun2 .tf-l b.is-xl { font-size: 22px; }
 @media (max-width: 400px) { .t-fun2 .tf-l em { margin: 0 4px; } }
+
+/* «Скачать» запись: готовим файл — мигает, готов — зелёная */
+.cr-dl.busy { animation: cr-wait 1s ease-in-out infinite; }
+.cr-dl.ready { color: #1f8a4c; background: #e3f5e8; }
+@keyframes cr-wait { 50% { opacity: .35; } }

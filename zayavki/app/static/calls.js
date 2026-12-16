@@ -77,6 +77,7 @@ function callPlay(p, at) {
   }
   callAudio.play().catch(() => {});
   callPaint();
+  setTimeout(() => callFile(p.dataset.src).catch(() => {}), 1500);   // слушают — заодно готовим файл для «Скачать»
 }
 ["timeupdate", "loadedmetadata", "durationchange"].forEach((ev) => callAudio.addEventListener(ev, callTick));
 ["play", "pause", "ended"].forEach((ev) => callAudio.addEventListener(ev, callPaint));
@@ -87,7 +88,45 @@ callAudio.addEventListener("error", () => {
   callPaint();
 });
 
+// «Скачать» (Андрей 16.12.2026): ссылка на файл в приложении с экрана «Домой» открывала чёрный экран на весь
+// экран без «Назад», и с первого раза не срабатывала. Теперь файл забираем сами и отдаём в меню «Поделиться»
+// (Сохранить в Файлы, Telegram…) — оно закрывается; на компьютере — обычное скачивание без перехода.
+const callFiles = new Map();   // адрес записи → File, чтобы второй раз — мгновенно
+async function callFile(src) {
+  if (callFiles.has(src)) return callFiles.get(src);
+  const r = await fetch(src + "?dl=1", { credentials: "same-origin" });
+  if (!r.ok) throw new Error(r.status === 404 ? "Запись удалена в АТС" : "АТС не отдала запись — попробуйте ещё раз");
+  const name = (/filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "") || [])[1] || "razgovor.mp3";
+  const f = new File([await r.blob()], name, { type: r.headers.get("content-type") || "audio/mpeg" });
+  callFiles.set(src, f);
+  return f;
+}
+async function callDownload(a) {
+  const src = a.closest(".cr-player").dataset.src;
+  if (a.classList.contains("busy")) return;
+  const had = callFiles.has(src);
+  a.classList.add("busy");
+  try {
+    const f = await callFile(src);
+    if (navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f] }); }
+      catch (err) {
+        // пока файл качался, телефон «забыл» нажатие — файл уже готов, второе нажатие откроет меню сразу
+        if (err.name === "NotAllowedError" && !had) { a.classList.add("ready"); toast("Запись готова — нажмите «Скачать» ещё раз"); }
+        else if (err.name !== "AbortError") toast(esc(err.message));
+      }
+    } else {
+      const url = URL.createObjectURL(f), link = Object.assign(document.createElement("a"), { href: url, download: f.name });
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  } catch (err) { toast(esc(err.message)); }
+  finally { a.classList.remove("busy"); if (had) a.classList.remove("ready"); }
+}
+
 document.addEventListener("click", (e) => {
+  const dl = e.target.closest(".cr-dl");
+  if (dl) { e.preventDefault(); return callDownload(dl); }
   const p = e.target.closest(".cr-player[data-src]");
   if (p) {
     if (e.target.closest(".cr-play")) {
