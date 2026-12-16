@@ -2077,3 +2077,14 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .t-fun2 .tf-l b.is-l { font-size: 26px; }   /* 5 цифр — чуть мельче, чтобы влезло на телефоне */
 .t-fun2 .tf-l b.is-xl { font-size: 22px; }
 @media (max-width: 400px) { .t-fun2 .tf-l em { margin: 0 4px; } }
+
+/* быстрый расчёт: 4 пакета в ряд под гостями (Андрей 16.12.2026) */
+.cm-pkq { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 2px 0 10px; }
+.cm-pkq .pkq { display: grid; gap: 1px; justify-items: center; padding: 7px 4px; border: 1px solid #e5e5ea; border-radius: 14px; background: #fff; font: inherit; color: inherit; cursor: pointer; min-width: 0; }
+.cm-pkq .pkq b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cm-pkq .pkq span { font-size: 11px; color: var(--muted, #86868b); white-space: nowrap; }
+.cm-pkq .pkq.on { background: #d8cff1; border-color: #d8cff1; }
+.cm-pkq .pkq.on span { color: #4a3d7a; }
+.cm-pkq .pkq[aria-disabled="true"] { cursor: default; }
+.cm-pkq .pkq[aria-disabled="true"]:not(.on) { opacity: .55; }
+@media (min-width: 700px) { .cm-pkq { max-width: 414px; } }

@@ -876,6 +876,7 @@ async function openLead(id) {
     <section class="card-main">
       <div class="cm-row cm-2">${["name", "phone"].map((k) => field(DETAIL[k])).join("")}</div>
       <div class="cm-row cm-people">${["child_age", "kids", "adults"].map((k) => field(DETAIL[k])).join("")}</div>
+      <div class="cm-pkq" id="l-pkq"></div>
       <div class="cm-row cm-book"><div class="cm-bk">${field(DETAIL.booking_date)}${field(DETAIL.booking_room)}${field(DETAIL.booking_hours)}${field(DETAIL.booking_time)}</div><div id="l-calc" class="calc"></div></div>
       ${field(DETAIL.booking_show)}
       <div id="l-bwarn"></div>
@@ -922,7 +923,7 @@ async function openLead(id) {
     const shows = $("#l-body [data-k=booking_show]");
     if (shows) shows.classList.toggle("hidden", !(v.date && (hasPk || l.package)) && !(shows.querySelector("input")?.value));
   };
-  bookBtn(); calcRender(l);
+  bookBtn(); calcRender(l); pkqRender(l);
   // комментарии видны целиком: высота поля — по тексту
   const grow = (ta) => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
   $$("#l-body textarea").forEach((ta) => { grow(ta); ta.addEventListener("input", () => grow(ta)); });
@@ -946,7 +947,7 @@ async function openLead(id) {
   $("#l-bookdate").onclick = () => ro ? toast("Бронь другого менеджера: переносить её нельзя") : pickBooking(l, bval(), (lead) => {
     Object.assign(l, lead); updateRow(lead);
     syncBooking(lead);
-    bookBtn(); bcheck(); calcRender(l);
+    bookBtn(); bcheck(); calcRender(l); pkqRender(l);
     $("#l-saved").textContent = "✓ Сохранено";
   });
   $$("#l-body [data-k=booking_date], #l-body [data-k=booking_room], #l-body [data-k=booking_time], #l-body [data-k=booking_hours]").forEach((el) => {
@@ -1010,7 +1011,7 @@ async function openLead(id) {
         toast("Бронь снята: время в журнале освободилось. Вернуть — журнал → «Удалённые»");
         if (!$("#tab-journal").classList.contains("hidden")) renderJournal();
       }
-      bookBtn(); calcRender(l);
+      bookBtn(); calcRender(l); pkqRender(l);
       refreshCountersSoon();
       if ("prepaid_at" in body) {        // дату предоплаты ставит сервер — показываем её в поле
         const box = $("#l-body [data-k=prepaid_at] .dates"), v = r.lead.prepaid_at || "";
@@ -2386,8 +2387,10 @@ async function pickSave() {
     p.warnings = [];
     const r = await api(`/api/leads/${p.leadId}`, { method: "PATCH", body: { booking_date: sel.date, booking_time: sel.time, booking_room: room, booking_hours: maxH, booking_room_hours: rh,
       booking_room_packages: pk, ...(cnt.size ? { package: fmtPkg(cnt) } : {}) } });
+    const before = !Object.keys(p.lead.booking_room_packages || {}).length && p.lead.package;   // выбран кнопками до брони
     p.lead = r.lead; p.saved = true; p.onSaved(r.lead);
     const notes = warnings.map((w) => esc(w.text));
+    if (before && cnt.size && before !== fmtPkg(cnt)) notes.unshift(`Ранее был выбран пакет «${esc(before)}». В брони — «${esc(fmtPkg(cnt))}»`);
     if (p.mixedNow) notes.unshift("Выбраны разные пакеты. Требуется согласование с Татьяной");
     if (p.note) notes.unshift(p.note);
     p.note = null;
@@ -2715,16 +2718,20 @@ const NO_ADULT_FEE = "без доплаты за сопровождающих"; 
 function calcLead(l) {
   const P = state.meta.prices, pk = l.booking_room_packages || {}, rh = l.booking_room_hours || {};
   const rooms = splitMulti(l.booking_room).filter((r) => pk[r]);
-  if (!l.booking_date || !rooms.length) return null;
-  const weekend = isWeekendDay(l.booking_date), money = (x) => x.toLocaleString("ru-RU") + " ₽";
+  const quick = !(l.booking_date && rooms.length);                   // брони нет — считаем по пакету из кнопок
+  if (quick && !parsePkg(l.package).size) return null;
+  const day = quick ? quickDate(l) : l.booking_date;
+  const weekend = day ? isWeekendDay(day) : false, money = (x) => x.toLocaleString("ru-RU") + " ₽";
   const lines = [], add = (text, sum) => { lines.push([text, sum]); };
   // пакеты: 6 часов в комнате — два пакета; час сверх — продление
   const cnt = new Map(); let extraHours = 0;
-  rooms.forEach((r) => { const h = rh[r] || 3; cnt.set(pk[r], (cnt.get(pk[r]) || 0) + Math.floor(h / 3)); extraHours += h % 3; });
+  if (quick) parsePkg(l.package).forEach((n, name) => { if (state.meta.prices.packages[name]) cnt.set(name, n); });
+  else rooms.forEach((r) => { const h = rh[r] || 3; cnt.set(pk[r], (cnt.get(pk[r]) || 0) + Math.floor(h / 3)); extraHours += h % 3; });
+  if (!cnt.size) return null;
   let maxExtra = 0;
   for (const name of state.meta.packages) {
     const n = cnt.get(name); if (!n) continue;
-    const pr = P.packages[name], one = (weekend && pr.weekend) || pr.weekday;
+    const pr = P.packages[name], one = (weekend && pr.weekend) || pr.weekday;   // Мини в выходной — по будней цене, с пометкой
     add(`Пакет «${name}»${n > 1 ? " ×" + n : ""}, ${weekend ? "выходной" : "будни"}${n > 1 ? `: ${n} × ${money(one)}` : ""}`, n * one);
     maxExtra = Math.max(maxExtra, pr.extra);
   }
@@ -2742,9 +2749,39 @@ function calcLead(l) {
   if (other.length && free) lines.push([`Шоу в пакете: ${Math.min(other.length, free)} из ${free}`, 0]);
   if (paid) add(`Шоу сверх пакета: ${paid} × ${money(P.extra_show)}`, paid * P.extra_show);
   const notes = [];
+  if (quick) {
+    const one = [...cnt.keys()][0], pr = P.packages[one];
+    notes.push(day ? `Предварительно, на ${day.slice(8, 10)}.${day.slice(5, 7)} — дата и время ещё не в журнале`
+      : pr.weekend ? `Предварительно, будни. В выходные пакет «${one}» — ${money(pr.weekend)}` : "Предварительно, будни");
+    if (day && weekend && !pr.weekend) notes.push(`Пакет «${one}» — только по будням`);
+  }
   if (!l.kids || !l.adults) notes.push("Гости не указаны — считаю без доплат за гостей");
   if (adults > inc && waived) notes.push(`За ${adults - inc} сопровождающих сверх ${inc} не берём. Чтобы снова посчитать — измените число сопровождающих`);
   return { lines, total: lines.reduce((a, [, x]) => a + x, 0), notes, money };
+}
+// Быстрый расчёт (Андрей 16.12.2026): клиент приценивается — менеджер жмёт пакет, калькулятор считает сразу.
+// При брони в журнале пакет выбирают заново — он главнее; тогда кнопки только показывают пакет брони.
+const quickDate = (l) => l.booking_date || (l.holiday_dates || [])[0] || "";
+function pkqRender(l) {
+  const box = $("#l-pkq"); if (!box) return;
+  const P = state.meta.prices?.packages || {}, booked = Object.keys(l.booking_room_packages || {}).length > 0;
+  const cur = booked ? new Set(Object.values(l.booking_room_packages)) : new Set(parsePkg(l.package).keys());
+  const d = quickDate(l), wk = d ? isWeekendDay(d) : null, k = (x) => Math.round(x / 1000) + " т";
+  box.innerHTML = (state.meta.packages || []).map((name) => {
+    const pr = P[name] || {}, mini = !pr.weekend;
+    const price = wk == null ? (mini ? k(pr.weekday) + " будни" : `${k(pr.weekday)} / ${k(pr.weekend)}`)
+      : wk && mini ? "только будни" : k(wk ? pr.weekend : pr.weekday);
+    return `<button type="button" class="pkq ${cur.has(name) ? "on" : ""}" data-pkq="${esc(name)}" ${booked ? 'aria-disabled="true"' : ""}><b>${esc(name)}</b><span>${price}</span></button>`;
+  }).join("");
+  box.onclick = async (e) => {
+    const b = e.target.closest("[data-pkq]"); if (!b) return;
+    if (booked) return toast("Пакет брони меняется в журнале записи");
+    const name = b.dataset.pkq, next = cur.size === 1 && cur.has(name) ? "" : name;   // повторное нажатие — снять
+    try {
+      const r = await api(`/api/leads/${l.id}`, { method: "PATCH", body: { package: next } });
+      Object.assign(l, r.lead); updateRow(r.lead); pkqRender(l); calcRender(l);
+    } catch (err) { toast("Не сохранилось: " + esc(err.message)); }
+  };
 }
 function calcRender(l) {
   const box = $("#l-calc"); if (!box) return;
