@@ -2857,7 +2857,9 @@ function pkqRender(l) {
     const pr = P[name] || {}, mini = !pr.weekend;
     const price = wk == null ? (mini ? k(pr.weekday) + " будни" : `${k(pr.weekday)} / ${k(pr.weekend)}`)
       : wk && mini ? "только будни" : k(wk ? pr.weekend : pr.weekday);
-    return `<button type="button" class="pkq ${cur.has(name) ? "on" : ""}" data-pkq="${esc(name)}" ${booked ? 'aria-disabled="true"' : ""}><b>${esc(name)}</b><span>${price}</span></button>`;
+    // Андрей 16.12.2026: цены на кнопках не нужны — их показывает калькулятор; Мини в выходной — бледный
+    const off = wk && mini;
+    return `<button type="button" class="pkq ${cur.has(name) ? "on" : ""} ${off ? "off" : ""}" data-pkq="${esc(name)}" title="${esc(price)}" ${booked ? 'aria-disabled="true"' : ""}><b>${esc(name)}</b></button>`;
   }).join("");
   box.onclick = async (e) => {
     const b = e.target.closest("[data-pkq]"); if (!b) return;
