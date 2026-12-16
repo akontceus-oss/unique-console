@@ -1825,7 +1825,7 @@ def register(app: FastAPI) -> None:
             merge_into(s, recent, payload, site[:32], at, cid)
             if excursion:
                 add_tag(recent, EXCURSION_TAG)
-            for tag in promos.tags_for([payload.get("admin_comment", ""), payload.get("source_text", "")], at.date()):
+            for tag in promos.tags_for([payload.get("admin_comment", ""), payload.get("source_text", ""), _str(data.get("promo"))], at.date()):
                 add_tag(recent, tag)
             s.commit()
             tg_booking.site(recent, repeat=True, channel=site[:32], fresh=fresh)   # повтор: не взяли — дописываем в прежнее сообщение
@@ -1835,7 +1835,7 @@ def register(app: FastAPI) -> None:
         add_client_id(lead, cid)
         if excursion:
             add_tag(lead, EXCURSION_TAG)
-        for tag in promos.tags_for([payload.get("admin_comment", ""), payload.get("source_text", "")], at.date()):
+        for tag in promos.tags_for([payload.get("admin_comment", ""), payload.get("source_text", ""), _str(data.get("promo"))], at.date()):
             add_tag(lead, tag)            # «Акция Лава-пол: …» с сайта — метка акции сама
         s.commit()                       # поток бота запишет id сообщения в уже сохранённую заявку
         tg_booking.site(lead)
