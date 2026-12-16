@@ -2791,11 +2791,34 @@ function quickInit(l, onBooked) {
   Object.assign(quick, { id: l.id, day: "", open: null, free: null, onBooked });
   const btn = $("#l-qd"), pop = $("#l-qd-pop");
   if (!btn) return;
-  btn.closest(".qd-wrap").classList.toggle("hidden", !onBooked || !!l.booking_date);   // бронь уже есть — меняется в журнале
+  // Андрей 16.12.2026: календарик всегда на месте. Та же дата ещё раз — снять: бронь (если есть) или выбранную дату;
+  // другая дата — свободное время на неё (у брони — перенос: время → комната).
+  btn.closest(".qd-wrap").classList.toggle("hidden", !onBooked);
   bindRangePop(pop);
-  btn.onclick = (e) => { e.stopPropagation(); openRange(btn, pop, quickDate(l) || isoDay(serverNow()), (d) => quickDay(l, d), true); };
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    const sel = quick.day || l.booking_date || "";
+    openRange(btn, pop, sel || quickDate(l) || isoDay(serverNow()), (d) => d === sel ? quickClear(l) : quickDay(l, d), true);
+    if (!pop.classList.contains("hidden") && sel) { rng.start = sel; renderRange(); }      // выбранная дата обведена
+  };
   $("#l-slots").onclick = (e) => quickClick(l, e);
   quickSlots(l);
+}
+async function quickClear(l) {
+  if (quick.day && quick.day !== l.booking_date || !l.booking_date) {          // просто выбранная дата — убрать
+    Object.assign(quick, { day: "", open: null, free: null });
+    pkqRender(l); calcRender(l); return quickSlots(l);
+  }
+  const drop = async () => {
+    try {
+      const r = await api(`/api/leads/${l.id}/booking/delete`, { method: "POST" });
+      Object.assign(quick, { day: "", open: null, free: null });
+      quick.onBooked?.(r.lead); quickSlots(r.lead);
+      toast("Бронь снята — вернуть можно в журнале, «Удалённые»");
+    } catch (err) { toast("Не снялась: " + esc(err.message)); }
+  };
+  if (l.status === "бронь оплачена" || l.prepaid_amount) return toast("Бронь с предоплатой. Чтобы снять — нажмите сюда", drop);
+  drop();
 }
 async function quickDay(l, d) {
   Object.assign(quick, { day: d, open: null, free: null });
@@ -2806,9 +2829,9 @@ async function quickDay(l, d) {
 }
 function quickSlots(l) {
   const box = $("#l-slots"); if (!box) return;
-  if (!quick.day || quick.id !== l.id || l.booking_date) { box.classList.add("hidden"); return; }
+  if (!quick.day || quick.id !== l.id || quick.day === l.booking_date) { box.classList.add("hidden"); return; }
   box.classList.remove("hidden");
-  const d = parseISO(quick.day), head = `<div class="qs-head"><b>${d.getDate()} ${MONTHS_GEN[d.getMonth()]}, ${WEEKDAYS_SHORT[d.getDay()]}</b><span>свободно, 3 часа</span></div>`;
+  const d = parseISO(quick.day), head = `<div class="qs-head"><b>${d.getDate()} ${MONTHS_GEN[d.getMonth()]}, ${WEEKDAYS_SHORT[d.getDay()]}</b><span>${l.booking_date ? "перенос брони" : "свободно, 3 часа"}</span></div>`;
   if (!quick.free) { box.innerHTML = head + '<div class="qs-none">Смотрю журнал…</div>'; return; }
   const byTime = new Map();
   for (const [room, times] of Object.entries(quick.free)) for (const t of times) byTime.set(t, [...(byTime.get(t) || []), room]);
@@ -2826,7 +2849,9 @@ async function quickClick(l, e) {
   if (t) { quick.open = quick.open === t ? null : t; return quickSlots(l); }
   const room = e.target.closest("[data-room]")?.dataset.room;
   if (!room || !quick.open) return;
-  const pkg = [...parsePkg(l.package).keys()][0];
+  const bp = Object.values(l.booking_room_packages || {});
+  if (l.booking_date && splitMulti(l.booking_room).length > 1) return toast("Бронь на несколько комнат — переносится в журнале");
+  const pkg = l.booking_date && bp[0] ? bp[0] : [...parsePkg(l.package).keys()][0];      // перенос — с пакетом брони
   if (!pkg) return toast("Сначала выберите пакет");
   if (!pkgAllowed(quick.day).includes(pkg)) return toast(`Пакет «${pkg}» — только по будням. Выберите другой`);
   const day = quick.day, time = quick.open;
@@ -2838,7 +2863,6 @@ async function quickClick(l, e) {
       booking_room_hours: { [room]: 3 }, booking_room_packages: { [room]: pkg }, package: pkg } });
     Object.assign(quick, { day: "", open: null, free: null });
     quick.onBooked?.(r.lead);
-    $("#l-qd")?.closest(".qd-wrap").classList.add("hidden");
     quickSlots(r.lead);
     toast(`Забронировано: ${fmtDate(day)}, ${time}–${fromMin(toMin(time) + 180)}, ${esc(room)} · ${esc(pkg)}`
       + (warnings.length ? ". " + esc(warnings[0].text) : ""));
