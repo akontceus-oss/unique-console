@@ -2477,15 +2477,23 @@ dash.calc('journal_counts', {
   const metaRow = () => { const d = dash.data('meta'); return d && d.status === 'ok' && Array.isArray(d.data) ? d.data[0] || {} : {}; };
   const isHotel = () => metaRow().kind === 'hotel';
   const isSeo = () => metaRow().kind === 'seo';
-  const UNITS = () => (isHotel() ? ['заезд', 'заезда', 'заездов'] : metaRow().kind === 'seo' ? ['заявка', 'заявки', 'заявок'] : ['праздник', 'праздника', 'праздников']);
+  // слова под направление бизнеса: формы для plural, «Праздники», «Праздник», «праздники», «праздников», «праздника»
+  const KIND_WORDS = {
+    party: [['праздник', 'праздника', 'праздников'], 'Праздники', 'Праздник', 'праздники', 'праздников', 'праздника'],
+    hotel: [['заезд', 'заезда', 'заездов'], 'Заезды', 'Заезд', 'заезды', 'заездов', 'заезда'],
+    seo: [['заявка', 'заявки', 'заявок'], 'Заявки', 'Заявка', 'заявки', 'заявок', 'заявки'],
+    dental: [['приём', 'приёма', 'приёмов'], 'Приёмы', 'Приём', 'приёмы', 'приёмов', 'приёма'],
+  };
+  const KW = () => { const w = KIND_WORDS[metaRow().kind] || KIND_WORDS.party; return { forms: w[0], Pl: w[1], One: w[2], pl: w[3], gen: w[4], of: w[5] }; };
+  const UNITS = () => KW().forms;
   const modOn = (m) => !(metaRow().off || []).includes(m);
   function applyModules() {
     // блок прячется, если выключены все его источники (у вкладки SEO — и Топвизор, и Search Console)
     document.querySelectorAll('[data-mod]').forEach((n) => {
       if (n.dataset.mod.split(' ').some(modOn)) n.removeAttribute('data-mod-off'); else n.setAttribute('data-mod-off', '');
     });
-    const t = document.getElementById('bmonth-title'); if (t) t.textContent = isHotel() ? 'Заезды по месяцам' : 'Праздники по месяцам';
-    const th = document.getElementById('th-party'); if (th) th.textContent = isHotel() ? 'Заезд' : 'Праздник';
+    const t = document.getElementById('bmonth-title'); if (t) t.textContent = KW().Pl + ' по месяцам';
+    const th = document.getElementById('th-party'); if (th) th.textContent = KW().One;
     // Андрей 17.12.2026: у SEO-проекта (Дрозд) нет броней, праздников и заявок в работе — свой набор блоков
     const kind = metaRow().kind || 'party';
     document.querySelectorAll('[data-hide-kind]').forEach((n) => {
@@ -4597,7 +4605,7 @@ dash.calc('journal_counts', {
       p.title = `На ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} было записано ${int(base)}, всего прошло ${int(prev.parties)}`;
       stat.append(p);
     }
-    document.getElementById('bmonth-sub').textContent = (isHotel() ? 'Сколько заездов в месяце — по дате заезда: прошедшие и брони на оставшиеся дни.' : 'Сколько праздников в месяце — по дате праздника: прошедшие (праздники) и брони на оставшиеся дни. Пунктир — прогноз на месяц.')
+    document.getElementById('bmonth-sub').textContent = (isHotel() ? 'Сколько заездов в месяце — по дате заезда: прошедшие и брони на оставшиеся дни.' : `Сколько ${KW().gen} в месяце — по дате ${KW().of}: прошедшие (${KW().pl}) и брони на оставшиеся дни. Пунктир — прогноз на месяц.`)
       + (prev ? ` Сравнение текущего месяца — с тем, сколько было записано на ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} (${int(prev.sold_by_today)}, а всего прошло ${int(prev.parties)}).` : '');
     // Андрей 13.12: ось — время: январь текущего года … декабрь следующего, листается вправо.
     // У каждого месяца жирный столбик — сам этот месяц, рядом тонкие — тот же месяц год и два года назад
@@ -4609,8 +4617,8 @@ dash.calc('journal_counts', {
     const lgItem = (color, text) => { const a = el('span'); const i = el('i'); i.style.background = color; a.append(i, document.createTextNode(text)); lg.append(a); };
     // Андрей 13.12.2026: праздник — уже прошёл, бронь — праздник впереди; пунктир — прогноз на месяц
     const GREEN = '#1aa37a', LIGHT = '#a6e1cd';
-    lgItem(GREEN, isHotel() ? 'заезды (прошли)' : 'праздники (прошли)');
-    lgItem(LIGHT, isHotel() ? 'брони — заезды впереди' : 'брони — праздники впереди');
+    lgItem(GREEN, KW().pl + ' (прошли)');
+    lgItem(LIGHT, 'брони — ' + KW().pl + ' впереди');
     const fcBy = {}; for (const r of rowsOf('season_months')) fcBy[r.year + '-' + r.month] = num(r.forecast);
     if (Object.keys(fcBy).length) { const a = el('span'); const i = el('i', 'ph-bday-line'); i.style.borderTopColor = '#3d4658'; a.append(i, document.createTextNode('прогноз на месяц (на столбце — белый)')); lg.append(a); }
     for (const a of AGO.slice().reverse()) lgItem(a.color, 'тот же месяц ' + a.name);
@@ -4689,7 +4697,7 @@ dash.calc('journal_counts', {
     if (!M_.length) return;
     const meta = rowsOf('season_meta')[0] || {};
     const c = M_[0], MP = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
-    document.getElementById('fc-sub').textContent = `В ${MP[c.month - 1]} ждём ~${int(c.forecast)} ${isHotel() ? 'заездов' : 'праздников'}, уже записано ${int(c.booked)}. `
+    document.getElementById('fc-sub').textContent = `В ${MP[c.month - 1]} ждём ~${int(c.forecast)} ${KW().gen}, уже записано ${int(c.booked)}. `
       + 'Прогноз = уже записано + сколько в прошлые годы дописывали на каждый оставшийся день после этого же числа'
       + (c.factor_kind === 'pace' ? `, × темп продаж на этот месяц: за 7 дней продали ${int(c.pace_now)} на его оставшиеся дни, год назад — ~${int(c.pace_ly)} (×${String(c.factor).replace('.', ',')})` : '')
       + '; на день — не больше свободных мест (максимум праздников в день за год).'
@@ -4869,7 +4877,7 @@ dash.calc('journal_counts', {
     const meta = rowsOf('season_meta')[0] || {};
     const U = UNITS();
     const short = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${RU_MONTHS[d.getMonth()]}`; };
-    document.getElementById('cal-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' по месяцам';
+    document.getElementById('cal-title').textContent = ('Прогноз ' + KW().gen) + ' по месяцам';
     const M_ = rowsOf('season_months');
     document.getElementById('cal-sub').textContent = M_.length
       ? `Прогноз месяца = уже записано + сколько обычно ещё дозаписывают к этому сроку. «Обычно» — те же дни прошлого года (вес 0,7) и позапрошлого (0,3), тот же день недели, умноженные на нашу тенденцию: сейчас ${meta.trend >= 1 ? '+' : ''}${Math.round((meta.trend - 1) * 100)}% к прошлому году. История — с ${dateRu(meta.history_from)}.`

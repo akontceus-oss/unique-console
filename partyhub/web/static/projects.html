@@ -48,6 +48,8 @@ h1 { font-family: var(--serif); font-weight: 400; font-size: 28px; margin: 0 0 4
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
 .chip { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--ok); }
 form.card { display: flex; flex-direction: column; gap: 8px; }
+#create select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-width: 0; }
+.kind { font-size: 13px; color: var(--muted); margin: -4px 0 8px; }
 input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-width: 0; }
 button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--ok); color: var(--ok); background: var(--bg); cursor: pointer; align-self: flex-start; }
 button:disabled { opacity: .5; }
@@ -76,6 +78,10 @@ button:disabled { opacity: .5; }
     <form class="card" id="create">
       <label for="name" class="msg">Название</label>
       <input id="name" name="name" placeholder="Например, Crazy Drift" required maxlength="200">
+      <label for="kind" class="msg">Направление бизнеса</label>
+      <select id="kind" name="business_kind" required>
+        <option value="" disabled selected>Выберите из списка</option>
+      </select>
       <label for="slug" class="msg">Адрес в ссылке (необязательно)</label>
       <input id="slug" name="slug" placeholder="crazy-drift" pattern="[a-z0-9][a-z0-9-]{1,38}">
       <button type="submit">Создать проект</button>
@@ -103,6 +109,7 @@ button:disabled { opacity: .5; }
     const c = el('div', archived ? 'card project archived' : 'card project');
     const h = el('h2'), a = el('a', '', p.name);
     a.href = p.url; h.append(a); c.append(h);
+    if (p.kind_title) c.append(el('div', 'kind', p.kind_title));
     if (archived) {
       const left = Math.max(0, Math.ceil((new Date(p.purge_at) - Date.now()) / 864e5));
       c.append(el('p', '', 'Сбор данных и отчёты остановлены.'));
@@ -131,8 +138,9 @@ button:disabled { opacity: .5; }
     try {
       const r = await fetch('api/projects?status=' + view.value, { credentials: 'same-origin' });
       if (!r.ok) throw new Error(r.statusText);
-      const { projects, archive_days } = await r.json();
+      const { projects, archive_days, kinds } = await r.json();
       days = archive_days || days;
+      fillKinds(kinds);
       sub.textContent = archived ? `Проекты в архиве удаляются через ${days} дней вместе с данными. До этого их можно восстановить.` : SUB;
       if (!projects.length) {
         list.replaceChildren(el('p', 'empty', archived ? 'В архиве пусто.' : 'Активных проектов нет. Создайте новый ниже или загляните в архив.'));
@@ -140,6 +148,11 @@ button:disabled { opacity: .5; }
       }
       list.replaceChildren(...projects.map((p) => card(p, archived)));
     } catch (e) { list.replaceChildren(el('p', 'empty', 'Не удалось загрузить проекты: ' + e.message)); }
+  }
+  const kindSel = document.getElementById('kind');
+  function fillKinds(kinds) {
+    if (!kinds || kindSel.options.length > 1) return;
+    for (const [v, t] of Object.entries(kinds)) { const o = el('option', '', t); o.value = v; kindSel.append(o); }
   }
   view.addEventListener('change', load);
   document.getElementById('create').addEventListener('submit', async (ev) => {
@@ -150,7 +163,8 @@ button:disabled { opacity: .5; }
     try {
       const r = await fetch('api/projects', { method: 'POST', credentials: 'same-origin',
         headers: { 'X-Requested-With': 'partyhub', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: document.getElementById('name').value, slug: document.getElementById('slug').value || null }) });
+        body: JSON.stringify({ name: document.getElementById('name').value, slug: document.getElementById('slug').value || null,
+          business_kind: kindSel.value }) });
       const body = await r.json();
       if (!r.ok) throw new Error(body.detail || r.statusText);
       location.href = body.url + '#connections';

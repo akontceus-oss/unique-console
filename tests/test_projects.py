@@ -532,3 +532,20 @@ def test_megafon_keys_go_from_console_to_panel(client, monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda *a, **k: Old({}))
     old = client.post(f"{base}/check/megafon", auth=AUTH, headers=H).json()
     assert old["status"] == "error" and "ещё не обновлена" in old["message"]
+
+
+def test_create_with_business_kind(client):
+    """Андрей 17.12.2026: направление бизнеса выбирается из списка при создании проекта."""
+    lst = client.get("/api/projects", auth=AUTH).json()
+    assert lst["kinds"] == {"party": "Детские дни рождения", "hotel": "Гостиницы и отели", "seo": "SEO-проект", "dental": "Стоматологии"}
+    assert client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Зубы", "business_kind": "x"}).status_code == 422
+    assert client.get("/api/projects", auth=AUTH).json()["projects"] == []  # с неверным направлением проект не создан
+    r = client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Зубы", "slug": "zuby", "business_kind": "dental"})
+    assert r.status_code == 200
+    v = client.get("/p/zuby/api/project", auth=AUTH).json()
+    assert v["business_kind"] == "dental" and v["goal_fields"]["average_check"]["label"].startswith("Средний чек приёма")
+    p = client.get("/api/projects", auth=AUTH).json()["projects"][0]
+    assert p["kind"] == "dental" and p["kind_title"] == "Стоматологии"
+    # без направления — как раньше, детские дни рождения
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    assert client.get("/p/crazy-drift/api/project", auth=AUTH).json()["business_kind"] == "party"

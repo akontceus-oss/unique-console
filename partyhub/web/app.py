@@ -291,9 +291,10 @@ def api_projects(status: str = "active", user: str = Depends(auth)) -> dict:
     for p in P.list_projects(archived=status == "archived"):
         view = P.public_view(p)
         out.append({"slug": p.slug, "name": p.name, "url": f"/p/{p.slug}/",
+                    "kind": view["business_kind"], "kind_title": P.BUSINESS_KINDS.get(view["business_kind"], ""),
                     "connected": [b["title"] for b in view["blocks"] if b["connected"]],
                     "archived_at": view["archived_at"], "purge_at": view["purge_at"]})
-    return {"projects": out, "archive_days": P.ARCHIVE_DAYS}
+    return {"projects": out, "archive_days": P.ARCHIVE_DAYS, "kinds": P.BUSINESS_KINDS}
 
 
 @app.post("/api/projects/{slug}/{action}")
@@ -317,7 +318,9 @@ async def api_project_create(request: Request, user: str = Depends(auth), _: Non
         raise HTTPException(400, "Проект создаётся из списка проектов")
     body = await request.json()
     try:
-        p = await run_in_threadpool(P.create_project, str((body or {}).get("name") or ""), (body or {}).get("slug") or None)
+        body = body or {}
+        p = await run_in_threadpool(P.create_project, str(body.get("name") or ""), body.get("slug") or None,
+                                    None, str(body.get("business_kind") or ""))
     except ValueError as e:
         raise HTTPException(422, str(e))
     return {"slug": p.slug, "url": f"/p/{p.slug}/"}
@@ -354,7 +357,7 @@ GOAL_LABELS = {"target_cpl": "Цена заявки из Директа, {cur}",
 
 
 def _unit(kind: str) -> str:
-    return {"hotel": "брони", "seo": "заявки"}.get(kind, "праздника")
+    return {"hotel": "брони", "seo": "заявки", "dental": "приёма"}.get(kind, "праздника")
 
 
 @app.post("/api/project/modules")
