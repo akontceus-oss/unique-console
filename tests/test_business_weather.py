@@ -97,3 +97,20 @@ def test_gauges_have_real_scales(session):
     assert g["parties_month"]["scale"] == 135
     assert g["cpb"]["mark"] == 18000 and g["cpb"]["scale"] == 36000 and g["cpb"]["tone"] == "bad"
     assert g["cpl"]["tone"] == "good" and g["conversion"]["mark"] is None
+
+
+def test_seo_project_keeps_only_top10(session, monkeypatch):
+    """Андрей 17.12.2026: у SEO-проекта (Дрозд) в погоде только «Запросы в топ-10», без броней по неделям."""
+    from partyhub import config
+
+    monkeypatch.setenv("BUSINESS_KIND", "seo")
+    config.get_settings.cache_clear()
+    today = date(2026, 12, 1)
+    _lead(session, datetime(2026, 11, 20, 12), "booked", today + timedelta(days=3))
+    session.flush()
+    regions = [{"top10": 7, "prev_top10": 5, "total": 12}]
+    b = business_weather(session, today, {"cpl": 500, "cpb": 2000}, regions)
+    assert [g["key"] for g in b["gauges"]] == ["seo"]
+    assert b["gauges"][0]["text"] == "7 из 12" and b["summary"]["score"] == b["gauges"][0]["score"]
+    assert b["weeks"] == [] and all(d["bookings"] == 0 for d in b["weekdays"])
+    config.get_settings.cache_clear()

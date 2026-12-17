@@ -18,6 +18,7 @@ from statistics import median
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..models import AdStat, Lead, SeoPosition
 
 NOTICE = 0.20
@@ -106,6 +107,7 @@ def daily_news(session: Session, today: date, days: int = 21) -> list[dict]:
         vals = [v for v in vals if v is not None]
         return float(median(vals)) if len(vals) >= 2 else None
 
+    seo_only = get_settings().business_kind == "seo"
     out = []
     for i in range(days):
         d = today - timedelta(days=i)
@@ -116,8 +118,9 @@ def daily_news(session: Session, today: date, days: int = 21) -> list[dict]:
         n, q, dr = leads.get(d, (0, 0, 0))
         b_avg = avg7(lambda x: per.get(x, 0), d)
         ch = None if partial else _pct(b, b_avg)
-        items.append({"title": f"Брони: {b}", "text": f"заявок {n}, целевых {q}" + (f" · обычно ~{b_avg:.1f} брони в день".replace(".", ",") if b_avg else ""),
-                      "pill": _pill(ch), "tone": _tone(ch)})
+        if not seo_only:  # Андрей 17.12.2026: у SEO-проекта броней нет — строку «Брони» не пишем
+            items.append({"title": f"Брони: {b}", "text": f"заявок {n}, целевых {q}" + (f" · обычно ~{b_avg:.1f} брони в день".replace(".", ",") if b_avg else ""),
+                          "pill": _pill(ch), "tone": _tone(ch)})
         # 2. Директ
         c = cost.get(d)
         if c:
