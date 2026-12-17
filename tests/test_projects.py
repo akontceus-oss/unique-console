@@ -549,3 +549,17 @@ def test_create_with_business_kind(client):
     # без направления — как раньше, детские дни рождения
     client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
     assert client.get("/p/crazy-drift/api/project", auth=AUTH).json()["business_kind"] == "party"
+
+
+def test_hotel_gauges_and_gbp_tile():
+    """Андрей 17.12.2026: у гостиниц «Погода в бизнесе» без праздников месяца, целевых в работе и цен Директа;
+    переходы из Google Бизнес-профиля — отдельная плитка."""
+    from partyhub.pipeline.business_weather import KIND_HIDE_GAUGES
+    from partyhub.pipeline.channels import TILE_NAMES, traffic_tile
+
+    assert KIND_HIDE_GAUGES["hotel"] == {"parties_month", "in_work", "cpb", "cpl"}
+    assert TILE_NAMES["gbp"] == "Google Бизнес-профиль"
+    assert traffic_tile("organic", "Google", "", "", "gbp") == "gbp"
+    assert traffic_tile("referral", "", "", "maps.google.com") == "gbp"
+    assert traffic_tile("referral", "", "", "Яндекс Карты") == "maps"
+    assert traffic_tile("organic", "Google", "") == "search_google"
