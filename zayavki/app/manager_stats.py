@@ -201,6 +201,7 @@ def pkg_counts(leads: list[Lead]) -> dict[str, int]:
 # Зарплата банкетного менеджера (Андрей, 09.12.2026): выход на смену — 1 000 ₽; оформленные брони по дню оформления:
 # первые 2 брони дня — по 500 ₽, с 3-й брони дня — по 3 000 ₽. Бронь считается по пакетам: «Премиум + Медиум»
 # (две комнаты) — 2 брони, три комнаты — 3; без пакета — 1.
+# Андрей 18.12.2026: по 500 ₽ — первые 2 брони на каждую смену месяца (3 смены — 6 броней), остальные — по 3000 ₽
 SALARY = {"shift": 1000, "cheap": 500, "cheap_per_day": 2, "rich": 3000}
 
 
@@ -227,8 +228,9 @@ def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
         n_sh, per = shifts.get(m.id, 0), days.get(m.id, {})
         if not (m.active or n_sh or per):
             continue
-        cheap = sum(min(c, SALARY["cheap_per_day"]) for c in per.values())
-        rich = sum(max(0, c - SALARY["cheap_per_day"]) for c in per.values())
+        sold = sum(per.values())
+        cheap = min(sold, SALARY["cheap_per_day"] * n_sh)       # лимит «по 500» — 2 × смены за период, а не по дням
+        rich = sold - cheap
         st = by_id.get(m.id, {})
         rows.append({"id": m.id, "name": m.name, "color": m.color, "shifts": n_sh, "sold": cheap + rich,
                      "packages": pkg_counts(pk.get(m.id, [])), "no_package": sum(1 for l in pk.get(m.id, []) if not sum(pkg_counts([l]).values())),

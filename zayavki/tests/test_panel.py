@@ -1908,12 +1908,12 @@ def test_salary_and_packages(env):
     booking(2, 0, "Стандарт")                                       # 2 декабря — 1 бронь по 500
     r = c.get("/api/salary?month=2026-12").json()
     m = next(x for x in r["managers"] if x["id"] == mid)
-    assert (m["shifts"], m["sold"], m["cheap"], m["rich"]) == (3, 5, 3, 2)
-    assert (m["pay_shifts"], m["pay_cheap"], m["pay_rich"], m["total"]) == (3000, 1500, 6000, 10500)
+    assert (m["shifts"], m["sold"], m["cheap"], m["rich"]) == (3, 5, 5, 0)        # 3 смены — до 6 броней по 500
+    assert (m["pay_shifts"], m["pay_cheap"], m["pay_rich"], m["total"]) == (3000, 2500, 0, 5500)
     assert m["packages"] == {"Премиум": 2, "Медиум": 1, "Стандарт": 1, "Мини": 1}
     booking(3, 0, "Премиум + Медиум")                               # две комнаты — 2 брони (по пакетам)
     m = next(x for x in c.get("/api/salary?month=2026-12").json()["managers"] if x["id"] == mid)
-    assert (m["sold"], m["cheap"], m["rich"]) == (7, 5, 2) and m["packages"]["Премиум"] == 3
+    assert (m["sold"], m["cheap"], m["rich"]) == (7, 6, 1) and m["packages"]["Премиум"] == 3
     st = c.get("/api/manager-stats?month=2026-12").json()["cur"]
     assert st["total"]["packages"] == {"Премиум": 3, "Медиум": 2, "Стандарт": 1, "Мини": 1}
     assert next(x for x in st["managers"] if x["id"] == mid)["packages"]["Премиум"] == 3
