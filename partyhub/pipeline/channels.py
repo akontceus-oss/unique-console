@@ -146,6 +146,7 @@ TILES = [
     ("search_yandex", "Яндекс Поиск"),
     ("search_google", "Google Поиск"),
     ("maps", "Яндекс Карты"),
+    ("gbp", "Google Бизнес-профиль"),  # Андрей 17.12.2026: гостиницы. Метрика видит его по метке utm_source=gbp на ссылке сайта в профиле
     ("instagram", "Instagram"),
     ("timeout", "Time Out"),
     ("gis", "2ГИС"),
@@ -198,6 +199,9 @@ def detail(touches, channel: str, tag: str | None = None) -> str:
     return next((k for k in found if k in ("kp", "timeout")), "")
 
 
+GBP_UTM = {"gbp", "google_business", "googlebusiness", "gmb", "google_my_business", "googlemybusiness", "google_maps"}
+
+
 def traffic_tile(source: str, engine: str = "", network: str = "", detail_: str = "", utm_source: str = "") -> str | None:
     """Строка посещаемости Метрики → ключ плитки или None.
 
@@ -207,6 +211,9 @@ def traffic_tile(source: str, engine: str = "", network: str = "", detail_: str 
     src = (source or "").lower()
     low = " ".join((engine or "", network or "", detail_ or "")).lower().replace("ё", "е")
     utm = (utm_source or "").strip().lower()
+    # Google Бизнес-профиль (карточка в Google Картах): ссылка на сайт с меткой utm_source=gbp или переход с Google Карт
+    if utm in GBP_UTM or any(w in low for w in ("google maps", "maps.google", "google.com/maps", "google карты", "business.google")):
+        return "gbp"
     for key, words in (("kp", ("kp.ru", "комсомольск")), ("timeout", ("timeout.ru", "time out", "timeout")),
                        ("ozon", ("ozon",)), ("gis", ("2gis", "2гис")),
                        ("maps", ("карты", "maps")),

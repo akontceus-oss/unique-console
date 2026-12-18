@@ -364,7 +364,6 @@ body { -webkit-font-smoothing: antialiased; }
 .ph-acts-del, .ph-acts-edit { padding: 4px 10px; background: #f1f0ec; color: #3d3d44; }
 .ph-acts-msg { font-size: 13px; min-height: 1.2em; }
 /* Андрей 13.12.2026: строка «Директ дал…» и «Режим…» на дашборде не нужны; «На экран Домой» — только на телефоне */
-body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { display: none !important; }
 @media (min-width: 900px) and (hover: hover) { .ph-install { display: none !important; } }
 .ph-acts-dates { position: relative; display: grid; gap: 4px; font-size: 12px; color: #6a6a72; }
 .ph-acts-dbtn { font: inherit; font-size: 14px; text-align: left; padding: 8px 10px; border: 1px solid #dcdad2; border-radius: 10px; background: #fff; color: var(--color-fg); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -438,7 +437,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
   .ph-src-name { font-size: 13px; }
 }
 /* ---------- страница директора (Андрей 11.12.2026): только смотреть, с телефона, коротко ---------- */
-[data-role=director] .ph-tabs, [data-role=director] #ph-note, [data-role=director] #takeaway,
+[data-role=director] .ph-tabs,
 [data-role=director] #grp-wx, [data-role=director] #card-quality, [data-role=director] #card-sites, [data-role=director] #card-weather,
 [data-role=director] #card-weeks, [data-role=director] #card-dash-ig, [data-role=director] #card-traffic,
 [data-role=director] #dash-movers,
@@ -566,8 +565,6 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
   <div class="ph-topline" id="dash-topline" hidden></div>
   <header class="ph-head" id="top">
     <h1 class="ph-title">Unique console</h1>
-    <p class="ph-takeaway" id="takeaway" data-mod="direct"><span id="takeaway-period">За период</span> Директ дал <b data-source="kpi" data-field="value" data-where="metric=leads_direct" class="dash-skeleton">—</b> <span data-plural="leads_direct" data-forms="заявку|заявки|заявок"></span> и <b data-source="kpi" data-field="value" data-where="metric=bookings_direct" class="dash-skeleton">—</b> <span data-plural="bookings_direct" data-forms="бронь|брони|броней"></span>. Бронь обошлась в <b data-source="kpi" data-field="value" data-where="metric=cpb" class="dash-skeleton">—</b> — <span id="cpb-verdict"></span> <span data-source="kpi" data-field="value" data-where="metric=target_cpb" class="dash-skeleton">—</span>.</p>
-    <p class="ph-note" id="ph-note">Демо-данные: вымышленный детский центр в Ереване, период <span data-source="kpi" data-field="label" data-where="metric=period_days" class="dash-skeleton">—</span>. Все цифры сгенерированы платформой; живые появятся после подключения кабинета клиента.</p>
     <div class="ph-period" id="seg-period" hidden>
       <div class="ph-seg" id="period-quick" role="group" aria-label="Период">
         <button type="button" data-q="today" aria-pressed="false">Сегодня</button>
@@ -583,15 +580,15 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
 
   <nav class="ph-tabs" role="tablist" aria-label="Разделы">
     <button class="ph-tab" role="tab" data-tab="dashboard" aria-selected="true">Дашборд</button>
-    <button class="ph-tab" role="tab" data-tab="calendar" aria-selected="false">Календарь</button>
+    <button class="ph-tab" role="tab" data-tab="calendar" data-hide-kind="seo hotel" aria-selected="false">Календарь</button>
     <button class="ph-tab" role="tab" data-tab="activities" aria-selected="false">Активности</button>
     <button class="ph-tab" role="tab" data-tab="summary" aria-selected="false">Сводка</button>
-    <button class="ph-tab" role="tab" data-tab="placements" data-mod="direct" aria-selected="false">Площадки РСЯ</button>
-    <button class="ph-tab" role="tab" data-tab="campaigns" data-mod="direct" aria-selected="false">Кампании</button>
-    <button class="ph-tab" role="tab" data-tab="direct" data-mod="direct" aria-selected="false">Директ</button>
-    <button class="ph-tab" role="tab" data-tab="leads" aria-selected="false">Заявки</button>
-    <button class="ph-tab" role="tab" data-tab="journey" data-mod="metrika" aria-selected="false">Путь клиента</button>
-    <button class="ph-tab" role="tab" data-tab="processing" aria-selected="false">Обработка</button>
+    <button class="ph-tab" role="tab" data-tab="placements" data-hide-kind="hotel" data-mod="direct" aria-selected="false">Площадки РСЯ</button>
+    <button class="ph-tab" role="tab" data-tab="campaigns" data-hide-kind="hotel" data-mod="direct" aria-selected="false">Кампании</button>
+    <button class="ph-tab" role="tab" data-tab="direct" data-hide-kind="hotel" data-mod="direct" aria-selected="false">Директ</button>
+    <button class="ph-tab" role="tab" data-tab="leads" data-hide-kind="seo hotel" aria-selected="false">Заявки</button>
+    <button class="ph-tab" role="tab" data-tab="journey" data-hide-kind="seo hotel" data-mod="metrika" aria-selected="false">Путь клиента</button>
+    <button class="ph-tab" role="tab" data-tab="processing" data-hide-kind="seo hotel" aria-selected="false">Обработка</button>
     <button class="ph-tab" role="tab" data-tab="seo" data-mod="topvisor gsc" aria-selected="false">SEO</button>
     <button class="ph-tab" role="tab" data-tab="journal" data-mod="direct" aria-selected="false">Журнал правок<span class="ph-badge" id="journal-badge" data-source="journal_counts" data-field="count" data-where="status_code=proposed" hidden>—</span></button>
     <!--CONNECTIONS-TAB-->
@@ -714,7 +711,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
         <p class="ph-empty" id="e-traffic" hidden>Заходов по источникам пока нет. Они появятся после ближайшего сбора Метрики: в первый раз консоль заберёт историю за полгода.</p>
       </div>
     </div>
-    <div class="ph-card ph-block" id="card-dash-ig" data-hide-kind="seo">
+    <div class="ph-card ph-block" id="card-dash-ig" data-hide-kind="seo hotel">
       <h2>Instagram</h2>
       <p class="ph-sub">Заходы на сайт из Instagram — по Метрике; заявки и брони — те, у которых источник «Instagram» (колтрекинг, UTM-метка или тег администратора)</p>
       <div class="ph-mini" id="dash-ig"></div>
@@ -743,8 +740,8 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
       </div>
     </div>
 
-    <h3 class="ph-group" id="grp-wx" data-hide-kind="seo">Погода</h3>
-    <div class="ph-card ph-block" id="card-weather" data-mod="weather" data-hide-kind="seo">
+    <h3 class="ph-group" id="grp-wx" data-hide-kind="seo hotel">Погода</h3>
+    <div class="ph-card ph-block" id="card-weather" data-mod="weather" data-hide-kind="seo hotel">
       <h2>Погода и заявки</h2>
       <p class="ph-sub" id="wx-sub">Погода по Open-Meteo. Сравниваем с тем, насколько день отличался от обычного для этого дня недели</p>
       <div class="ph-wx-days" id="wx-forecast"></div>
@@ -1354,15 +1351,25 @@ dash.calc('journal_counts', {
   const metaRow = () => { const d = dash.data('meta'); return d && d.status === 'ok' && Array.isArray(d.data) ? d.data[0] || {} : {}; };
   const isHotel = () => metaRow().kind === 'hotel';
   const isSeo = () => metaRow().kind === 'seo';
-  const UNITS = () => (isHotel() ? ['заезд', 'заезда', 'заездов'] : metaRow().kind === 'seo' ? ['заявка', 'заявки', 'заявок'] : ['праздник', 'праздника', 'праздников']);
+  // слова под направление бизнеса: формы для plural, «Праздники», «Праздник», «праздники», «праздников», «праздника»
+  const KIND_WORDS = {
+    party: [['праздник', 'праздника', 'праздников'], 'Праздники', 'Праздник', 'праздники', 'праздников', 'праздника'],
+    hotel: [['заезд', 'заезда', 'заездов'], 'Заезды', 'Заезд', 'заезды', 'заездов', 'заезда'],
+    seo: [['заявка', 'заявки', 'заявок'], 'Заявки', 'Заявка', 'заявки', 'заявок', 'заявки'],
+    dental: [['приём', 'приёма', 'приёмов'], 'Приёмы', 'Приём', 'приёмы', 'приёмов', 'приёма'],
+  };
+  const KW = () => { const w = KIND_WORDS[metaRow().kind] || KIND_WORDS.party; return { forms: w[0], Pl: w[1], One: w[2], pl: w[3], gen: w[4], of: w[5] }; };
+  const UNITS = () => KW().forms;
   const modOn = (m) => !(metaRow().off || []).includes(m);
+  // Андрей 17.12.2026: плитки «Источники» по направлению — только эти и в этом порядке (что скрыть — атрибут data-hide-kind)
+  const KIND_TILES = { seo: ['direct', 'search_yandex', 'search_google', 'maps'], hotel: ['instagram', 'search_yandex', 'search_google', 'maps', 'gbp'] };
   function applyModules() {
     // блок прячется, если выключены все его источники (у вкладки SEO — и Топвизор, и Search Console)
     document.querySelectorAll('[data-mod]').forEach((n) => {
       if (n.dataset.mod.split(' ').some(modOn)) n.removeAttribute('data-mod-off'); else n.setAttribute('data-mod-off', '');
     });
-    const t = document.getElementById('bmonth-title'); if (t) t.textContent = isHotel() ? 'Заезды по месяцам' : 'Праздники по месяцам';
-    const th = document.getElementById('th-party'); if (th) th.textContent = isHotel() ? 'Заезд' : 'Праздник';
+    const t = document.getElementById('bmonth-title'); if (t) t.textContent = KW().Pl + ' по месяцам';
+    const th = document.getElementById('th-party'); if (th) th.textContent = KW().One;
     // Андрей 17.12.2026: у SEO-проекта (Дрозд) нет броней, праздников и заявок в работе — свой набор блоков
     const kind = metaRow().kind || 'party';
     document.querySelectorAll('[data-hide-kind]').forEach((n) => {
@@ -1370,12 +1377,18 @@ dash.calc('journal_counts', {
     });
     const seo = isSeo();
     const txt = (id, a, b) => { const n = document.getElementById(id); if (n) n.textContent = seo ? a : b; };
-    txt('grp-sales', 'Заходы из поиска', 'Брони и праздники');
+    const grp = document.getElementById('grp-sales');
+    if (grp) grp.textContent = { seo: 'Заходы из поиска', hotel: 'Брони' }[kind] || 'Брони и праздники';
+    const gsrc = document.getElementById('grp-src');
+    if (gsrc) gsrc.textContent = kind === 'hotel' ? 'Источники переходов' : 'Откуда заявки';
+    // у гостиниц первым — Google Поиск, вторым — Яндекс Поиск
+    const hero = document.getElementById('dash-hero'), hy = document.getElementById('hero-yandex'), hg = document.getElementById('hero-google');
+    if (hero && hy && hg) { if (kind === 'hotel') hero.insertBefore(hg, hy); else hero.insertBefore(hy, hg); }
     txt('src-title', 'Заявки и продажи', 'Источники: переходы и брони');
     txt('news-sub', 'Каждый день — новое сверху: заметные скачки заходов, позиции, Директ, активности. Зелёное — хорошо, малиновое — стоит присмотреться',
       'Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться');
     const at = document.querySelector('.ph-tab[aria-selected="true"]');
-    if (at && at.hasAttribute('data-mod-off')) show('dashboard', true);
+    if (at && (at.hasAttribute('data-mod-off') || at.hasAttribute('data-kind-off'))) show('dashboard', true);
   }
   const curSign = () => { const d = dash.data('meta'); const m = d.status === 'ok' && Array.isArray(d.data) ? d.data[0] : null; return ' ' + ((m && m.currency) || '֏'); };
   const isNum = (v) => typeof v === 'number' && isFinite(v);
@@ -1449,9 +1462,6 @@ dash.calc('journal_counts', {
     });
     const pd = k.period_days ? num(k.period_days.value) : null;
     if (isNum(pd)) document.querySelectorAll('.ph-prev').forEach((n) => { n.textContent = `к прошлым ${nf.format(pd)} ${plural(pd, ['дню', 'дням', 'дням'])}`; });
-    const verdict = document.getElementById('cpb-verdict');
-    if (k.cpb && k.target_cpb && isNum(num(k.cpb.value))) verdict.textContent = num(k.cpb.value) <= num(k.target_cpb.value) ? 'в пределах цели' : 'выше цели';
-    else verdict.textContent = 'цель';
     const badge = document.getElementById('journal-badge');
     const pend = rowsOf('journal_counts').find((r) => r.status_code === 'proposed');
     badge.hidden = !(pend && pend.count > 0);
@@ -3457,7 +3467,7 @@ dash.calc('journal_counts', {
       p.title = `На ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} было записано ${int(base)}, всего прошло ${int(prev.parties)}`;
       stat.append(p);
     }
-    document.getElementById('bmonth-sub').textContent = (isHotel() ? 'Сколько заездов в месяце — по дате заезда: прошедшие и брони на оставшиеся дни.' : 'Сколько праздников в месяце — по дате праздника: прошедшие (праздники) и брони на оставшиеся дни. Пунктир — прогноз на месяц.')
+    document.getElementById('bmonth-sub').textContent = (isHotel() ? 'Сколько заездов в месяце — по дате заезда: прошедшие и брони на оставшиеся дни.' : `Сколько ${KW().gen} в месяце — по дате ${KW().of}: прошедшие (${KW().pl}) и брони на оставшиеся дни. Пунктир — прогноз на месяц.`)
       + (prev ? ` Сравнение текущего месяца — с тем, сколько было записано на ${MS[curRow.month - 1]} ${prev.year} к ${today.getDate()} ${MGEN[today.getMonth()]} (${int(prev.sold_by_today)}, а всего прошло ${int(prev.parties)}).` : '');
     // Андрей 13.12: ось — время: январь текущего года … декабрь следующего, листается вправо.
     // У каждого месяца жирный столбик — сам этот месяц, рядом тонкие — тот же месяц год и два года назад
@@ -3469,8 +3479,8 @@ dash.calc('journal_counts', {
     const lgItem = (color, text) => { const a = el('span'); const i = el('i'); i.style.background = color; a.append(i, document.createTextNode(text)); lg.append(a); };
     // Андрей 13.12.2026: праздник — уже прошёл, бронь — праздник впереди; пунктир — прогноз на месяц
     const GREEN = '#1aa37a', LIGHT = '#a6e1cd';
-    lgItem(GREEN, isHotel() ? 'заезды (прошли)' : 'праздники (прошли)');
-    lgItem(LIGHT, isHotel() ? 'брони — заезды впереди' : 'брони — праздники впереди');
+    lgItem(GREEN, KW().pl + ' (прошли)');
+    lgItem(LIGHT, 'брони — ' + KW().pl + ' впереди');
     const fcBy = {}; for (const r of rowsOf('season_months')) fcBy[r.year + '-' + r.month] = num(r.forecast);
     if (Object.keys(fcBy).length) { const a = el('span'); const i = el('i', 'ph-bday-line'); i.style.borderTopColor = '#3d4658'; a.append(i, document.createTextNode('прогноз на месяц (на столбце — белый)')); lg.append(a); }
     for (const a of AGO.slice().reverse()) lgItem(a.color, 'тот же месяц ' + a.name);
@@ -3549,7 +3559,7 @@ dash.calc('journal_counts', {
     if (!M_.length) return;
     const meta = rowsOf('season_meta')[0] || {};
     const c = M_[0], MP = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
-    document.getElementById('fc-sub').textContent = `В ${MP[c.month - 1]} ждём ~${int(c.forecast)} ${isHotel() ? 'заездов' : 'праздников'}, уже записано ${int(c.booked)}. `
+    document.getElementById('fc-sub').textContent = `В ${MP[c.month - 1]} ждём ~${int(c.forecast)} ${KW().gen}, уже записано ${int(c.booked)}. `
       + 'Прогноз = уже записано + сколько в прошлые годы дописывали на каждый оставшийся день после этого же числа'
       + (c.factor_kind === 'pace' ? `, × темп продаж на этот месяц: за 7 дней продали ${int(c.pace_now)} на его оставшиеся дни, год назад — ~${int(c.pace_ly)} (×${String(c.factor).replace('.', ',')})` : '')
       + '; на день — не больше свободных мест (максимум праздников в день за год).'
@@ -3729,7 +3739,7 @@ dash.calc('journal_counts', {
     const meta = rowsOf('season_meta')[0] || {};
     const U = UNITS();
     const short = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${d.getDate()} ${RU_MONTHS[d.getMonth()]}`; };
-    document.getElementById('cal-title').textContent = (isHotel() ? 'Прогноз заездов' : 'Прогноз праздников') + ' по месяцам';
+    document.getElementById('cal-title').textContent = ('Прогноз ' + KW().gen) + ' по месяцам';
     const M_ = rowsOf('season_months');
     document.getElementById('cal-sub').textContent = M_.length
       ? `Прогноз месяца = уже записано + сколько обычно ещё дозаписывают к этому сроку. «Обычно» — те же дни прошлого года (вес 0,7) и позапрошлого (0,3), тот же день недели, умноженные на нашу тенденцию: сейчас ${meta.trend >= 1 ? '+' : ''}${Math.round((meta.trend - 1) * 100)}% к прошлому году. История — с ${dateRu(meta.history_from)}.`
@@ -3796,9 +3806,9 @@ dash.calc('journal_counts', {
       if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(box); return; }
       rows = rowsOf('source_tiles');
     }
-    // Андрей 17.12.2026: у SEO-проекта — только Директ, Яндекс Поиск, Google Поиск и Яндекс Карты
-    const SEO_KEYS = ['direct', 'search_yandex', 'search_google', 'maps'];
-    if (isSeo()) rows = rows.filter((x) => SEO_KEYS.includes(x.key) && (x.key !== 'direct' || modOn('direct')));
+    const only = KIND_TILES[metaRow().kind];
+    rows = only ? only.map((k) => rows.find((x) => x.key === k)).filter((x) => x && (x.key !== 'direct' || modOn('direct')))
+      : rows.filter((x) => x.key !== 'gbp');
     for (const r of rows.filter((x) => x.key !== 'search')) {
       const t = srcTile(SEARCH_SAID[r.key] && !isSeo() ? { ...r, name: r.name + ' (со слов клиента)' } : r, today);
       t.dataset.key = r.key;
@@ -3953,13 +3963,6 @@ dash.calc('journal_counts', {
     kp.replaceChildren();
     const pl = (rowsOf('kpi').find((r) => r.metric === 'period_days') || {}).label || '';
     const [pf, pt] = pl.split(' — ');
-    // Андрей 13.12: не «за последние 13 дней», а календарными датами — «С 1 по 13 декабря»
-    if (pf && pt) {
-      const GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-      const d1 = +pf.slice(8, 10), d2 = +pt.slice(8, 10), m1 = +pf.slice(5, 7), m2 = +pt.slice(5, 7);
-      document.getElementById('takeaway-period').textContent = pf === pt ? `${d2} ${GEN[m2 - 1]}`.replace(/^/, 'За ')
-        : m1 === m2 ? `С ${d1} по ${d2} ${GEN[m2 - 1]}` : `С ${d1} ${GEN[m1 - 1]} по ${d2} ${GEN[m2 - 1]}`;
-    }
     const MONTHS_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
     const inMonth = pf && pt && pf.slice(8, 10) === '01' && pf.slice(0, 7) === pt.slice(0, 7);
     const bookLabel = inMonth ? 'Брони, сделанные в ' + MONTHS_IN[Number(pf.slice(5, 7)) - 1] : 'Брони, сделанные за период';
