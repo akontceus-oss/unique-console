@@ -2154,3 +2154,26 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .cm-pkq .pkq span { display: none; }
 .cm-pkq .pkq.off:not(.on) { opacity: .4; }
 .cm-pkq-row .qd-btn { min-height: 40px; }
+
+/* «Менеджеры» на телефоне (Андрей 18.12.2026): форма компактно — имя | логин, пароль | телефон,
+   роль · цвет · «+»; таблица листается вбок */
+.users-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 28px; }
+@media (max-width: 760px) {
+  #user-form { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: center; }
+  #user-form > * { min-width: 0; width: 100%; margin: 0; }
+  #user-form strong { grid-column: 1 / -1; }
+  #user-form [name=name], #user-form [name=login], #user-form [name=password], #user-form [name=phone] { grid-column: span 3; }
+  #user-form [name=name] { order: 1; } #user-form [name=login] { order: 2; }
+  #user-form [name=password] { order: 3; } #user-form [name=phone] { order: 4; }
+  #user-form [name=role] { order: 5; grid-column: span 4; }
+  #user-form [name=color] { order: 6; grid-column: span 1; justify-self: center; }
+  #user-form button { order: 7; grid-column: span 1; padding: 0; height: 44px; font-size: 0; border-radius: 50%; width: 44px; justify-self: end; }
+  #user-form button::before { content: "+"; font-size: 26px; font-weight: 400; line-height: 1; }
+  .users-scroll #users-table { min-width: 720px; }
+  .users-scroll #users-table td, .users-scroll #users-table th { white-space: nowrap; }
+}
+@media (max-width: 760px) {
+  .users-scroll #users-table { width: max-content; min-width: 100%; }
+  #user-form button { display: grid; place-items: center; }
+  #user-form [name=color] { width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+}
