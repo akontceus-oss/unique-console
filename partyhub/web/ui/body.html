@@ -540,6 +540,8 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
 .ph-bday-wd.is-we { fill: #b02a35; }
 /* блок выключен в «Подключениях» проекта (Андрей 13.12.2026) */
 [data-mod-off] { display: none !important; }
+/* блок не нужен этому типу бизнеса: data-hide-kind="seo" (Андрей 17.12.2026: у SEO-проекта нет броней и праздников) */
+[data-kind-off] { display: none !important; }
 /* ---- загрузка дашборда (Андрей 13.12.2026): не пустой экран, а «идёт сбор данных» ---- */
 .ph-loader { display: flex; align-items: center; gap: 18px; background: #fff; border-radius: 24px; padding: 22px 24px; margin-bottom: 16px; }
 .ph-loader[hidden] { display: none; }
@@ -620,7 +622,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
 
     <h3 class="ph-group" id="grp-sales">Брони и праздники</h3>
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
-    <div class="ph-card ph-block" id="card-bday">
+    <div class="ph-card ph-block" id="card-bday" data-hide-kind="seo">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bday-stat"></div>
         <div class="ph-bday-titles"><h2 id="bday-title">Брони по дням</h2><p class="ph-sub" id="bday-sub"></p></div>
@@ -629,7 +631,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bday-axis"></svg><div class="ph-bday-scroll" id="bday-scroll"></div></div>
     </div>
 
-    <div class="ph-card ph-block" id="card-bmonth">
+    <div class="ph-card ph-block" id="card-bmonth" data-hide-kind="seo">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bmonth-stat"></div>
         <div class="ph-bday-titles"><h2 id="bmonth-title">Праздники по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
@@ -637,13 +639,13 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
       <div class="ph-bday-legend" id="bmonth-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
     </div>
-    <div class="ph-card ph-block" id="card-forecast">
+    <div class="ph-card ph-block" id="card-forecast" data-hide-kind="seo">
       <h2 id="fc-title">Прогноз</h2>
       <p class="ph-sub" id="fc-sub"></p>
       <div class="ph-bday-legend" id="fc-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="fc-axis"></svg><div class="ph-bday-scroll" id="fc-scroll"></div></div>
     </div>
-    <h3 class="ph-group" id="grp-src">Откуда заявки</h3>
+    <h3 class="ph-group" id="grp-src" data-hide-kind="seo">Откуда заявки</h3>
     <div class="ph-hero" id="dash-hero" data-mod="metrika ybiz">
       <div class="ph-card" id="hero-yandex" data-key="search_yandex" data-mod="metrika"></div>
       <div class="ph-card" id="hero-google" data-key="search_google" data-mod="metrika"></div>
@@ -652,7 +654,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
     </div>
     <div class="ph-card ph-block" id="card-src">
       <div class="ph-src-head">
-        <h2>Источники: переходы и брони</h2>
+        <h2 id="src-title">Источники: переходы и брони</h2>
       </div>
       <p class="ph-sub" id="src-sub">Слева — заявки, справа зелёным — брони за период. Снизу — переходы на сайт с ресурса по Яндекс Метрике (у Директа — клики) и конверсия заявки в бронь</p>
       <p class="ph-src-live" id="src-live" hidden></p>
@@ -660,7 +662,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
       <p class="ph-note" id="src-note" hidden></p>
     </div>
 
-    <div class="ph-grid" id="dash-mix" style="align-items:start">
+    <div class="ph-grid" id="dash-mix" style="align-items:start" data-hide-kind="seo">
       <div class="ph-card" style="display:flex;flex-direction:column;gap:12px">
         <div><h2>Откуда заявки</h2><p class="ph-sub" id="donut-sub" style="margin:0">Доли источников за период. Чем больше доля, тем толще сектор</p></div>
         <div id="ch-donut" style="display:flex;justify-content:center"></div>
@@ -712,7 +714,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
         <p class="ph-empty" id="e-traffic" hidden>Заходов по источникам пока нет. Они появятся после ближайшего сбора Метрики: в первый раз консоль заберёт историю за полгода.</p>
       </div>
     </div>
-    <div class="ph-card ph-block" id="card-dash-ig">
+    <div class="ph-card ph-block" id="card-dash-ig" data-hide-kind="seo">
       <h2>Instagram</h2>
       <p class="ph-sub">Заходы на сайт из Instagram — по Метрике; заявки и брони — те, у которых источник «Instagram» (колтрекинг, UTM-метка или тег администратора)</p>
       <div class="ph-mini" id="dash-ig"></div>
@@ -741,8 +743,8 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
       </div>
     </div>
 
-    <h3 class="ph-group" id="grp-wx">Погода</h3>
-    <div class="ph-card ph-block" id="card-weather" data-mod="weather">
+    <h3 class="ph-group" id="grp-wx" data-hide-kind="seo">Погода</h3>
+    <div class="ph-card ph-block" id="card-weather" data-mod="weather" data-hide-kind="seo">
       <h2>Погода и заявки</h2>
       <p class="ph-sub" id="wx-sub">Погода по Open-Meteo. Сравниваем с тем, насколько день отличался от обычного для этого дня недели</p>
       <div class="ph-wx-days" id="wx-forecast"></div>
@@ -1351,6 +1353,7 @@ dash.calc('journal_counts', {
   // тип бизнеса и выключенные блоки — из настроек проекта (meta.kind, meta.off)
   const metaRow = () => { const d = dash.data('meta'); return d && d.status === 'ok' && Array.isArray(d.data) ? d.data[0] || {} : {}; };
   const isHotel = () => metaRow().kind === 'hotel';
+  const isSeo = () => metaRow().kind === 'seo';
   const UNITS = () => (isHotel() ? ['заезд', 'заезда', 'заездов'] : metaRow().kind === 'seo' ? ['заявка', 'заявки', 'заявок'] : ['праздник', 'праздника', 'праздников']);
   const modOn = (m) => !(metaRow().off || []).includes(m);
   function applyModules() {
@@ -1360,6 +1363,17 @@ dash.calc('journal_counts', {
     });
     const t = document.getElementById('bmonth-title'); if (t) t.textContent = isHotel() ? 'Заезды по месяцам' : 'Праздники по месяцам';
     const th = document.getElementById('th-party'); if (th) th.textContent = isHotel() ? 'Заезд' : 'Праздник';
+    // Андрей 17.12.2026: у SEO-проекта (Дрозд) нет броней, праздников и заявок в работе — свой набор блоков
+    const kind = metaRow().kind || 'party';
+    document.querySelectorAll('[data-hide-kind]').forEach((n) => {
+      if (n.dataset.hideKind.split(' ').includes(kind)) n.setAttribute('data-kind-off', ''); else n.removeAttribute('data-kind-off');
+    });
+    const seo = isSeo();
+    const txt = (id, a, b) => { const n = document.getElementById(id); if (n) n.textContent = seo ? a : b; };
+    txt('grp-sales', 'Заходы из поиска', 'Брони и праздники');
+    txt('src-title', 'Заявки и продажи', 'Источники: переходы и брони');
+    txt('news-sub', 'Каждый день — новое сверху: заметные скачки заходов, позиции, Директ, активности. Зелёное — хорошо, малиновое — стоит присмотреться',
+      'Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться');
     const at = document.querySelector('.ph-tab[aria-selected="true"]');
     if (at && at.hasAttribute('data-mod-off')) show('dashboard', true);
   }
@@ -2724,7 +2738,9 @@ dash.calc('journal_counts', {
   function dashFeed() {
     const box = document.getElementById('dash-feed');
     const days = rowsOf('news_days');
-    document.getElementById('news-sub').textContent = 'Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться';
+    document.getElementById('news-sub').textContent = isSeo()
+      ? 'Каждый день — новое сверху: заметные скачки заходов, позиции, Директ, активности. Зелёное — хорошо, малиновое — стоит присмотреться'
+      : 'Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться';
     box.replaceChildren();
     const MS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
     for (const d of days.slice(0, feedShown)) {
@@ -3054,7 +3070,8 @@ dash.calc('journal_counts', {
     box.hidden = !sm;
     if (!sm) return;
     const gs = rowsOf('biz_gauges');
-    document.getElementById('biz-sub').textContent = `Сейчас и прогноз на 30 дней: ${dateRu(sm.from)} — ${dateRu(sm.to)}. Риска на полоске — норма или цель`;
+    document.getElementById('biz-sub').textContent = isSeo() ? 'По последней проверке Топвизора'
+      : `Сейчас и прогноз на 30 дней: ${dateRu(sm.from)} — ${dateRu(sm.to)}. Риска на полоске — норма или цель`;
     const sc = document.getElementById('biz-score'); sc.replaceChildren();
     if (isNum(num(sm.score))) sc.append(el('b', '', String(sm.score)), el('span', '', 'из 100')); else sc.append(el('span', '', 'мало данных'));
     document.getElementById('biz-name').textContent = sm.name;
@@ -3761,6 +3778,8 @@ dash.calc('journal_counts', {
     document.getElementById('src-sub').textContent = (today ? 'Слева — заявки, справа зелёным — брони за сегодня (подсказка на плитке — сравнение со вчера). '
       : 'Слева — заявки, справа зелёным — брони за период. ') +
       'Снизу — переходы на сайт с ресурса по Яндекс Метрике (у Директа — клики) и конверсия заявки в бронь';
+    if (isSeo()) document.getElementById('src-sub').textContent = (today ? 'За сегодня (подсказка на плитке — сравнение со вчера). ' : 'За период. ')
+      + 'Заявки и продажи по каналам; снизу — переходы на сайт по Яндекс Метрике (у Директа — клики)';
     let rows;
     if (today) {
       if (!srcLive.rows) { live.textContent = 'Загружаю данные за сегодня…'; return; }
@@ -3777,14 +3796,17 @@ dash.calc('journal_counts', {
       if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(box); return; }
       rows = rowsOf('source_tiles');
     }
+    // Андрей 17.12.2026: у SEO-проекта — только Директ, Яндекс Поиск, Google Поиск и Яндекс Карты
+    const SEO_KEYS = ['direct', 'search_yandex', 'search_google', 'maps'];
+    if (isSeo()) rows = rows.filter((x) => SEO_KEYS.includes(x.key) && (x.key !== 'direct' || modOn('direct')));
     for (const r of rows.filter((x) => x.key !== 'search')) {
-      const t = srcTile(SEARCH_SAID[r.key] ? { ...r, name: r.name + ' (со слов клиента)' } : r, today);
+      const t = srcTile(SEARCH_SAID[r.key] && !isSeo() ? { ...r, name: r.name + ' (со слов клиента)' } : r, today);
       t.dataset.key = r.key;
       box.append(t);
     }
     // Андрей 11.12: сайт без рекламы по каждому сайту. Считаем как остальные плитки и кольцо «Откуда заявки»:
     // заявки — пришедшие в периоде, брони — сделанные в периоде (по дню брони, в том числе из заявок прошлых месяцев)
-    if (!today) {
+    if (!today && !isSeo()) {
       for (const site of ['hbmsk', 'vnukovo']) {
         const vis = siteGroups('search').find((x) => x.site === site);
         const br = rowsOf('site_breakdown').filter((x) => x.site === site);
@@ -3806,7 +3828,7 @@ dash.calc('journal_counts', {
     const rank = (k) => { const i = ORDER.indexOf(k); return i < 0 ? 9 : i; };
     [...box.children].sort((a, b) => rank(a.dataset.key) - rank(b.dataset.key)).forEach((n) => box.append(n));
     // Андрей 13.12.2026: первая плитка — активности периода (блогеры, розыгрыши…): что дала каждая, коротко в строку
-    if (!today) {
+    if (!today && !isSeo()) {
       const pl = (rowsOf('kpi').find((r) => r.metric === 'period_days') || {}).label || '';
       const [pf, pt] = pl.split(' — ');
       const acts = actsBetween(pf || '0000-00-00', pt || '9999-12-31');
@@ -3948,6 +3970,7 @@ dash.calc('journal_counts', {
       if (!K[m]) continue;
       if ((m === 'cpb' || m === 'cost') && !modOn('direct')) continue;
       if (m.startsWith('visits_') && !modOn('metrika')) continue;
+      if (isSeo() && ['leads_all', 'leads_qualified', 'bookings_all', 'cpb'].includes(m)) continue;  // у SEO-проекта нет заявок и броней
       const sg = extra ? siteGroups(extra) : [];
       const qNote = m === 'leads_qualified' && isNum(num(K[m].share))
         ? el('div', 'ph-kpi-goal', `${pct(K[m].share)} от заявок` + (isNum(num(K[m].previous_share)) ? `, было ${pct(K[m].previous_share)}` : '')) : null;
