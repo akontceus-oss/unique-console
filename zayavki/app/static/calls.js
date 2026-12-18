@@ -112,7 +112,8 @@ async function callDownload(a) {
   a.classList.add("busy");
   try {
     const f = await callFile(src);
-    if (navigator.canShare?.({ files: [f] })) {
+    // меню «Поделиться» — только на телефоне; на компьютере (и Mac в Safari) — обычное скачивание (Андрей 18.12.2026)
+    if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [f] })) {
       try { await navigator.share({ files: [f] }); }
       catch (err) {
         // пока файл качался, телефон «забыл» нажатие — файл уже готов, второе нажатие откроет меню сразу

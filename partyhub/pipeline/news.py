@@ -1,6 +1,7 @@
 """«Главное» — лента событий (Андрей 16.12.2026): только то, что требует внимания или радует. Новое сверху.
 
-Новость держится 3 дня: сегодня 16-е — видно 14, 15 и 16-е; завтра 14-е уходит.
+Новость держится 7 дней (Андрей 18.12.2026; на дашборде сразу видны 3 последних дня, остальное — «Показать ещё»).
+У SEO-проекта нет броней и заявок — пороги броней, целевых и конверсии ему не пишутся.
 - проверка позиций Топвизора — запросы в топ-10 против прошлой проверки; в тот же день — что с заходами из
   Яндекс и Google Поиска и переходами с Яндекс Карт с прошлой проверки (против стольких же дней до неё);
 - пороги (на сегодня, пока порог перейдён): цена заявки Директа за 7 дней (≥ 3 000 — плохо, ≤ 1 500 — хорошо),
@@ -20,10 +21,10 @@ from statistics import median
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..config import load_rules
+from ..config import get_settings, load_rules
 from ..models import AdStat, Lead, SeoPosition
 
-KEEP_DAYS = 3
+KEEP_DAYS = 7
 ANOMALY = 0.30
 DEFAULTS = {"cpl_bad": 3000, "cpl_good": 1500, "cpb_bad": 14000, "cpb_good": 10000, "in_work_bad": 25, "in_work_good": 45,
             "conversion_bad": 0.40, "conversion_good": 0.50, "ahead_bad": 60, "ahead_good": 90}
@@ -120,6 +121,7 @@ def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dic
             add(today, f"Заявка из Директа дешёвая: {_money(cpl)}", f"за 7 дней {leads7} {_pl(leads7, 'заявка', 'заявки', 'заявок')} на {_money(cost7)}", "good", order=3)
     booked = list(load_rules()["leads"]["booked_statuses"])
     m30 = today - timedelta(days=29)
+    seo_only = get_settings().business_kind == "seo"  # Андрей 17.12.2026: у SEO-проекта броней и заявок нет
     cost30 = float(session.scalar(select(func.sum(AdStat.cost)).where(AdStat.platform == "direct", AdStat.date.between(m30, today))) or 0)
     book30 = session.scalar(select(func.count()).select_from(Lead).where(
         Lead.source_detail == "direct", Lead.status.in_(booked), Lead.booked_at >= m30, Lead.booked_at <= today)) or 0
@@ -129,20 +131,24 @@ def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dic
             add(today, f"Бронь из Директа дорогая: {_money(cpb)}", f"за 30 дней {book30} {_pl(book30, 'бронь', 'брони', 'броней')} на {_money(cost30)}; порог {_money(cfg['cpb_bad'])}", "bad", order=3)
         elif cpb < cfg["cpb_good"]:
             add(today, f"Бронь из Директа дешёвая: {_money(cpb)}", f"за 30 дней {book30} {_pl(book30, 'бронь', 'брони', 'броней')} на {_money(cost30)}", "good", order=3)
-    iw = qualified_in_work(session, today)
-    if iw < cfg["in_work_bad"]:
+    iw = None if seo_only else qualified_in_work(session, today)
+    if iw is None:
+        pass
+    elif iw < cfg["in_work_bad"]:
         add(today, f"Мало целевых в работе: {iw}", f"меньше {cfg['in_work_bad']}: брони на ближайшие недели добирать не из чего", "bad", order=3)
     elif iw > cfg["in_work_good"]:
         add(today, f"Много целевых в работе: {iw}", f"больше {cfg['in_work_good']}", "good", order=3)
-    q, qb = qualified_conversion(session, m30, today)
+    q, qb = (0, 0) if seo_only else qualified_conversion(session, m30, today)
     if q >= 20:
         conv = qb / q
         if conv < cfg["conversion_bad"]:
             add(today, f"Заявка → бронь: {conv * 100:.0f}%", f"за 30 дней {qb} из {q} целевых; ниже {cfg['conversion_bad'] * 100:.0f}%", "bad", order=3)
         elif conv > cfg["conversion_good"]:
             add(today, f"Заявка → бронь: {conv * 100:.0f}%", f"за 30 дней {qb} из {q} целевых", "good", order=3)
-    ahead = _booked_count(session, today, today + timedelta(days=29))
-    if ahead < cfg["ahead_bad"]:
+    ahead = None if seo_only else _booked_count(session, today, today + timedelta(days=29))
+    if ahead is None:
+        pass
+    elif ahead < cfg["ahead_bad"]:
         add(today, f"Броней на 30 дней вперёд: {ahead}", f"меньше {cfg['ahead_bad']}", "bad", order=3)
     elif ahead > cfg["ahead_good"]:
         add(today, f"Броней на 30 дней вперёд: {ahead}", f"больше {cfg['ahead_good']}", "good", order=3)

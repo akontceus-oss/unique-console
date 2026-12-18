@@ -98,7 +98,12 @@ def _on_books_share(lead_times: list[int]):
 
 # Вес шкал в итоговой «погоде» (Андрей 13.12.2026), сумма 100. Брони вперёд и праздники месяца — главное;
 # заявки в работе и конверсия — что будет дальше; позиции важны, но медленные; Директ скачет от пары заявок.
+# Андрей 17.12.2026: у гостиниц — брони на 30 дней, заявка → бронь, запросы в топ-10
+KIND_HIDE_GAUGES = {"hotel": {"parties_month", "in_work", "cpb", "cpl"}}
 WEIGHTS = {"bookings_ahead": 30, "parties_month": 20, "in_work": 15, "conversion": 15, "seo": 8, "cpb": 7, "cpl": 5}
+
+# шкалы «Погоды в бизнесе» у типа «SEO-проект» (Андрей 17.12.2026)
+SEO_GAUGES = {"seo"}
 
 # статусы панели «целевая заявка в работе»: с клиентом говорили, решения ещё нет
 IN_WORK_RAW = {"обсуждаем", "информация отправлена", "думает", "назначена экскурсия", "экскурсия"}
@@ -176,7 +181,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     from .seasonality import Season
 
     season = Season(session, today)
-    unit = {"hotel": "Заезды", "seo": "Заявки"}.get(get_settings().business_kind, "Праздники")
+    unit = {"hotel": "Заезды", "seo": "Заявки", "dental": "Приёмы"}.get(get_settings().business_kind, "Праздники")
     # 1. брони на 30 дней вперёд — от прогноза: сколько праздников ждём на эти дни и сколько из них обычно
     #    уже записано к сегодняшнему дню (остальные запишутся позже — это нормально)
     end30 = today + timedelta(days=29)
@@ -246,6 +251,11 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     st = get_settings()
     hide = ({"cpl", "cpb"} if not st.module_on("direct") else set()) | \
            ({"seo"} if not st.module_on("topvisor") else set())
+    # Андрей 17.12.2026: у SEO-проекта нет броней, праздников и заявок в работе — пока только «Запросы в топ-10»
+    seo_only = st.business_kind == "seo"
+    if seo_only:
+        hide |= {g["key"] for g in gauges if g["key"] not in SEO_GAUGES}
+    hide |= KIND_HIDE_GAUGES.get(st.business_kind, set())
     gauges[:] = [g for g in gauges if g["key"] not in hide]
 
     scored = [(g["score"], g["weight"]) for g in gauges if g["score"] is not None and g["weight"]]
@@ -270,6 +280,8 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
         wk_kind = kind_of(_score(n / norm_w))[0] if norm_w >= 3 else "na"
         weeks.append({"from": a.isoformat(), "to": b.isoformat(), "days": days, "bookings": n,
                       "expected": round(norm_w, 1), "kind": wk_kind})
+    if seo_only:  # брони по неделям и дням недели SEO-проекту не нужны
+        weeks, per_day = [], {}
     weekdays = [0] * 7
     for d, v in per_day.items():
         weekdays[d.weekday()] += v

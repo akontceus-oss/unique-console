@@ -57,6 +57,7 @@ window.PH = {
       const r = await fetch('api/health', { credentials: 'same-origin' });
       const h = await r.json();
       const note = document.getElementById('ph-note');
+      if (!note) return;  // Андрей 17.12.2026: строку «Режим… Не подключены…» убрали из шапки
       note.classList.add('ph-health');
       const mode = { dry_run: 'правки только записываются в журнал', sandbox: 'правки уходят в песочницу Директа', live: 'правки уходят в боевой кабинет' }[h.direct_mode] || h.direct_mode;
       const ok = h.collectors.filter((c) => c.status === 'ok');

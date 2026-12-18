@@ -67,7 +67,7 @@ def _utcnow() -> datetime:
 # его ключи не действуют (в том числе общие из .env), карточки дашборда по нему не показываются.
 INTEGRATIONS: list[dict[str, Any]] = [
     {"id": "general", "title": "Проект", "group": "base", "fields": [
-        ("business_name", "Название для отчётов", False), ("business_kind", "Тип бизнеса", False),
+        ("business_name", "Название для отчётов", False), ("business_kind", "Направление бизнеса", False),
         ("timezone", "Часовой пояс", False),
         ("currency", "Валюта (код)", False), ("currency_symbol", "Знак валюты", False),
         ("phone_region", "Страна телефонов (RU, AM…)", False)]},
@@ -131,9 +131,10 @@ ALWAYS_ON = {"general"}
 MODULES = [b["id"] for b in INTEGRATIONS if b["id"] not in ALWAYS_ON]
 # новый проект: включено только это, остальное — по кнопке «Включить»
 NEW_PROJECT_ON = {"weather", "bookings", "forms", "direct", "metrika"}
-# Андрей 13.12.2026: SEO-проект — только сайт и поиск, без броней
-BUSINESS_KINDS = {"party": "Развлекательный центр (праздники)", "hotel": "Гостиница / гостевой дом (заезды)",
-                  "seo": "SEO-проект (сайт и поиск)"}
+# направление бизнеса; выбирается при создании проекта и меняется в «Подключениях».
+# Андрей 13.12.2026: SEO-проект — только сайт и поиск, без броней. 17.12.2026: названия-направления, + стоматологии
+BUSINESS_KINDS = {"party": "Детские дни рождения", "hotel": "Гостиницы и отели", "seo": "SEO-проект",
+                  "dental": "Стоматологии"}
 
 FIELDS = {key: (label, secret) for block in INTEGRATIONS for key, label, secret in block["fields"]}
 FIELDS["modules_off"] = ("Выключенные блоки через запятую", False)
@@ -307,10 +308,13 @@ def get_project(slug: str) -> Project | None:
         return s.scalar(select(Project).where(Project.slug == slug))
 
 
-def create_project(name: str, slug: str | None = None, values: dict | None = None) -> Project:
+def create_project(name: str, slug: str | None = None, values: dict | None = None, kind: str | None = None) -> Project:
     name = name.strip()
     if not name:
         raise ValueError("Пустое название проекта")
+    kind = (kind or "").strip() or "party"
+    if kind not in BUSINESS_KINDS:
+        raise ValueError("Направление бизнеса: " + ", ".join(BUSINESS_KINDS.values()))
     slug = (slug or slugify(name)).strip().lower()
     if not SLUG_RE.match(slug):
         raise ValueError("Адрес проекта: латиница, цифры и дефис, 2–39 символов")
@@ -318,7 +322,7 @@ def create_project(name: str, slug: str | None = None, values: dict | None = Non
         if s.scalar(select(Project.id).where(Project.slug == slug)):
             raise ValueError(f"Проект с адресом «{slug}» уже есть")
         p = Project(slug=slug, name=name, settings_json=json.dumps(
-            {"business_name": name, "webhook_token": pysecrets.token_urlsafe(18), "direct_mode": "dry_run",
+            {"business_name": name, "business_kind": kind, "webhook_token": pysecrets.token_urlsafe(18), "direct_mode": "dry_run",
              "modules_off": ",".join(m for m in MODULES if m not in NEW_PROJECT_ON)}, ensure_ascii=False))
         s.add(p)
     _prepare_database(slug)
@@ -376,7 +380,7 @@ def update_settings(slug: str, values: dict[str, Any]) -> Project:
         except Exception:
             raise ValueError(f"Неизвестный часовой пояс «{values['timezone']}»: нужен вид Europe/Moscow или Asia/Yerevan") from None
     if values.get("business_kind") and values["business_kind"] not in BUSINESS_KINDS:
-        raise ValueError("Тип бизнеса: " + ", ".join(BUSINESS_KINDS))
+        raise ValueError("Направление бизнеса: " + ", ".join(BUSINESS_KINDS.values()))
     if values.get("modules_off"):
         bad = {x.strip() for x in str(values["modules_off"]).split(",") if x.strip()} - set(MODULES)
         if bad:
