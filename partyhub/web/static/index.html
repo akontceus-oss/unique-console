@@ -546,10 +546,6 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
 .ph-q-bar { display: flex; width: 100%; max-width: 140px; height: 10px; border-radius: 999px; overflow: hidden; background: #f1efe8; }
 .ph-q-bar i { display: block; height: 100%; }
 .ph-q-qual { color: #1f7a4d; font-weight: 600; }
-.ph-wdbars { display: flex; align-items: flex-end; gap: 6px; height: 190px; }
-.ph-wdbars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #6a6a72; }
-.ph-wdbars i { width: 14px; border-radius: 8px; background: #f6c3a3; display: block; }
-.ph-wdbars i.ph-hot { background: #ee7a3b; }
 /* Плитки «Источники» (04.12.2026): переходы мелко | брони крупно зелёным */
 .ph-src { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: 12px; }
 .ph-src > div { background: var(--color-bg-subtle); border-radius: 18px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
@@ -580,7 +576,7 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
 [data-role=director] .ph-tabs, [data-role=director] #ph-note, [data-role=director] #takeaway,
 [data-role=director] #grp-wx, [data-role=director] #card-quality, [data-role=director] #card-sites, [data-role=director] #card-weather,
 [data-role=director] #card-weeks, [data-role=director] #card-dash-ig, [data-role=director] #card-traffic,
-[data-role=director] #dash-mix > .ph-card:nth-child(2), [data-role=director] #dash-movers,
+[data-role=director] #dash-movers,
 [data-role=director] #biz-sub, [data-role=director] #biz-text,
 [data-role=director] #biz-weeks, [data-role=director] .ph-gauge-scale, [data-role=director] .ph-gauge small,
 [data-role=director] #src-sub, [data-role=director] #donut-sub, [data-role=director] .ph-src-live { display: none !important; }
@@ -804,10 +800,6 @@ body[data-page=dashboard] #takeaway, body[data-page=dashboard] #ph-note { displa
         <div><h2>Откуда заявки</h2><p class="ph-sub" id="donut-sub" style="margin:0">Доли источников за период. Чем больше доля, тем толще сектор</p></div>
         <div id="ch-donut" style="display:flex;justify-content:center"></div>
         <div class="ph-donut-legend" id="donut-legend"></div>
-      </div>
-      <div class="ph-card" style="display:flex;flex-direction:column;gap:12px">
-        <div><h2>Брони на ближайшие 30 дней</h2><p class="ph-sub" id="wd-sub" style="margin:0">По дням недели</p></div>
-        <div class="ph-wdbars" id="ch-weekdays"></div>
       </div>
     </div>
 
@@ -3841,7 +3833,9 @@ dash.calc('journal_counts', {
     }
   }
   // ---- «Главное по дням» (Андрей 16.12.2026): лента, которая пополняется каждый день; новое сверху
-  let feedShown = 5;
+  // Андрей 18.12.2026: в ленте 7 дней, сразу видны 3, остальные — по «Показать ещё»
+  const FEED_FIRST = 3;
+  let feedShown = FEED_FIRST;
   function dashFeed() {
     const box = document.getElementById('dash-feed');
     const days = rowsOf('news_days');
@@ -3866,7 +3860,7 @@ dash.calc('journal_counts', {
     }
     const more = document.getElementById('feed-more');
     more.hidden = days.length <= feedShown;
-    more.onclick = () => { feedShown += 7; dashFeed(); };
+    more.onclick = () => { feedShown = days.length; dashFeed(); };
   }
 
   function dashNews(K, regs, pd) {
@@ -4331,25 +4325,6 @@ dash.calc('journal_counts', {
       row.append(sw, el('span', '', 'Без источника'), el('span', 'ph-dl-l', int(none.leads)),
         el('b', 'ph-dl-b' + (num(none.bookings) ? '' : ' ph-zero'), int(none.bookings)));
       lg.append(row);
-    }
-  }
-
-  function dashWeekdays() {
-    const rows = rowsOf('biz_weekdays');
-    const box = document.getElementById('ch-weekdays');
-    box.replaceChildren();
-    const total = d3.sum(rows, (r) => num(r.bookings));
-    document.getElementById('wd-sub').textContent = total
-      ? `${int(total)} ${plural(total, UNITS())} по дням недели. Яркие — самые загруженные дни`
-      : 'Броней на ближайшие 30 дней пока нет';
-    if (!total) return;
-    const max = d3.max(rows, (r) => num(r.bookings)) || 1;
-    for (const r of rows) {
-      const c = el('div');
-      const bar = el('i', num(r.bookings) >= max * 0.7 ? 'ph-hot' : '');
-      bar.style.height = Math.max(6, 130 * num(r.bookings) / max) + 'px';
-      c.append(el('span', '', int(r.bookings)), bar, el('span', '', r.day));
-      box.append(c);
     }
   }
 
@@ -5099,7 +5074,7 @@ dash.calc('journal_counts', {
     dashSources();
     dashDonut();
     dashQuality();
-    dashWeekdays();
+    // «Брони на ближайшие 30 дней» убраны с дашборда (Андрей 18.12.2026)
     dashWeather();
     dashWeeks();
     dashSeo(regs);

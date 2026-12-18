@@ -75,7 +75,7 @@ def _seo_checks(session: Session, d1: date, d2: date) -> dict[date, list[dict]]:
     return out
 
 
-def daily_news(session: Session, today: date, days: int = 21) -> list[dict]:
+def daily_news(session: Session, today: date, days: int = 7) -> list[dict]:  # Андрей 18.12.2026: лента за 7 дней
     from .bookings_by_day import _per_day
     from .metrics import _maps_by_day, _traffic_by_day
 
