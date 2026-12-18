@@ -1,13 +1,16 @@
-"""«Главное по дням» (Андрей 16.12.2026): лента новостей, которая пополняется каждый день — новое сверху.
+"""«Главное» — лента событий (Андрей 16.12.2026): только то, что требует внимания или радует. Новое сверху.
 
-На каждый день — только то, что в этот день есть или заметно изменилось:
-- брони и заявки за день (против среднего за 7 дней до него);
-- Директ: расход, заявки и цена заявки за день (против среднего за 7 дней);
-- заходы из Яндекс и Google Поиска и переходы с Яндекс Карт — если день отличается от обычного для этого дня
-  недели (медиана того же дня недели за 4 недели) на 20% и больше;
-- позиции в поиске — в дни проверок Топвизора: запросы в топ-10 против прошлой проверки;
-- активности (блогеры, розыгрыши) — в день начала, с итогом;
-- погода — если в этот день она заметно сдвинула заявки или поиск.
+Новость держится 7 дней (Андрей 18.12.2026; на дашборде сразу видны 3 последних дня, остальное — «Показать ещё»).
+У SEO-проекта нет броней и заявок — пороги броней, целевых и конверсии ему не пишутся.
+- проверка позиций Топвизора — запросы в топ-10 против прошлой проверки; в тот же день — что с заходами из
+  Яндекс и Google Поиска и переходами с Яндекс Карт с прошлой проверки (против стольких же дней до неё);
+- пороги (на сегодня, пока порог перейдён): цена заявки Директа за 7 дней (≥ 3 000 — плохо, ≤ 1 500 — хорошо),
+  цена брони Директа за 30 дней (> 14 000 — плохо, < 10 000 — хорошо), целевые в работе (< 25 / > 45),
+  заявка → бронь за 30 дней (< 40% / > 50%), брони на 30 дней вперёд (< 60 / > 90);
+- публикации и активности; брони через 2ГИС, Ozon, Instagram, «Комсомольскую правду», Time Out;
+  необычные дни в Яндекс и Google Поиске и на Яндекс Картах (на 30% и больше от обычного для этого дня недели);
+  погода, если она заметно сдвинула заявки или поиск.
+Пороги — в config/rules.yaml, раздел news.
 """
 from __future__ import annotations
 
@@ -15,154 +18,170 @@ from collections import defaultdict
 from datetime import date, timedelta
 from statistics import median
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..config import get_settings
+from ..config import get_settings, load_rules
 from ..models import AdStat, Lead, SeoPosition
 
-NOTICE = 0.20
-WEEKDAYS = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
-
-
-def _pct(cur: float, base: float) -> float | None:
-    return (cur - base) / base if base else None
-
-
-def _pill(ch: float | None) -> str | None:
-    if ch is None:
-        return None
-    return f"{'▲ +' if ch > 0 else '▼ −'}{abs(ch) * 100:.0f}%" if abs(ch) >= 0.005 else "→ 0%"
-
-
-def _tone(ch: float | None, lower_better: bool = False) -> str:
-    if ch is None or abs(ch) < 0.05:
-        return "neutral"
-    return "good" if (ch > 0) != lower_better else "bad"
+KEEP_DAYS = 7
+ANOMALY = 0.30
+DEFAULTS = {"cpl_bad": 3000, "cpl_good": 1500, "cpb_bad": 14000, "cpb_good": 10000, "in_work_bad": 25, "in_work_good": 45,
+            "conversion_bad": 0.40, "conversion_good": 0.50, "ahead_bad": 60, "ahead_good": 90}
+WATCH_SOURCES = {"gis": "2ГИС", "ozon": "Ozon", "instagram": "Instagram", "kp": "«Комсомольскую правду»", "timeout": "Time Out"}
 
 
 def _money(v: float) -> str:
     return f"{v:,.0f} ₽".replace(",", " ")
 
 
-def _leads_by_day(session: Session, d1: date, d2: date) -> dict[date, tuple[int, int, int]]:
-    """(все без спама, целевые, из Директа) по дню заявки."""
-    is_q = or_(Lead.qualified.is_(True), and_(Lead.qualified.is_(None), Lead.status.notin_(("new", "spam"))))
-    rows = session.execute(select(func.date(Lead.first_touch_at), func.count(), func.sum(case((is_q, 1), else_=0)),
-                                  func.sum(case((Lead.source_detail == "direct", 1), else_=0)))
-                           .where(Lead.first_touch_at >= d1, Lead.first_touch_at < d2 + timedelta(days=1), Lead.status != "spam")
-                           .group_by(func.date(Lead.first_touch_at))).all()
-    return {(d if isinstance(d, date) else date.fromisoformat(str(d)[:10])): (int(n), int(q or 0), int(dr or 0)) for d, n, q, dr in rows}
-
-
-def _seo_checks(session: Session, d1: date, d2: date) -> dict[date, list[dict]]:
-    """По дням проверок Топвизора: регион → в топ-10 из всех, против прошлой проверки этого региона."""
-    rows = session.execute(select(SeoPosition.date, SeoPosition.region, SeoPosition.region_name, SeoPosition.position)
-                           .where(SeoPosition.date <= d2)).all()
-    by: dict[tuple[str, date], list] = defaultdict(list)
-    names: dict[str, str] = {}
-    for d, reg, name, pos in rows:
-        by[(reg, d)].append(pos)
-        names[reg] = name or reg
-    out: dict[date, list[dict]] = defaultdict(list)
-    for reg in names:
-        dates = sorted(d for r, d in by if r == reg)
-        for i, d in enumerate(dates):
-            if d < d1 or i == 0:
-                continue
-            cur, prev = by[(reg, d)], by[(reg, dates[i - 1])]
-            top, ptop = sum(1 for p in cur if p and p <= 10), sum(1 for p in prev if p and p <= 10)
-            out[d].append({"region": names[reg], "top10": top, "total": len(cur), "prev": ptop})
-    return out
-
-
-def daily_news(session: Session, today: date, days: int = 7) -> list[dict]:  # Андрей 18.12.2026: лента за 7 дней
-    from .bookings_by_day import _per_day
-    from .metrics import _maps_by_day, _traffic_by_day
-
-    d1 = today - timedelta(days=days - 1)
-    h1 = d1 - timedelta(days=28)
-    per, _ = _per_day(session, today)
-    leads = _leads_by_day(session, h1, today)
-    cost = {d: float(c or 0) for d, c in session.execute(
-        select(AdStat.date, func.sum(AdStat.cost)).where(AdStat.date.between(h1, today), AdStat.platform == "direct")
-        .group_by(AdStat.date)).all()}
-    traffic = _traffic_by_day(session, h1, today)
-    maps = _maps_by_day(session, h1, today)
-    seo = _seo_checks(session, d1, today)
-    from .activities import activities
-    acts = [a for a in activities(session, today) if d1.isoformat() <= a["date_from"] <= today.isoformat()]
-    try:
-        from .weather import weather_notes
-        wnotes = weather_notes(session, d1, today)
-    except Exception:  # погода — дополнение
-        wnotes = []
-
-    def avg7(fn, d: date) -> float:
-        vals = [fn(d - timedelta(days=i)) for i in range(1, 8)]
-        return sum(vals) / 7
-
-    def same_weekday(series: dict, d: date) -> float | None:
-        vals = [series.get(d - timedelta(days=7 * k)) for k in range(1, 5)]
-        vals = [v for v in vals if v is not None]
-        return float(median(vals)) if len(vals) >= 2 else None
-
-    seo_only = get_settings().business_kind == "seo"
-    out = []
-    for i in range(days):
-        d = today - timedelta(days=i)
-        items = []
-        partial = d == today
-        # 1. брони и заявки
-        b = per.get(d, 0)
-        n, q, dr = leads.get(d, (0, 0, 0))
-        b_avg = avg7(lambda x: per.get(x, 0), d)
-        ch = None if partial else _pct(b, b_avg)
-        if not seo_only:  # Андрей 17.12.2026: у SEO-проекта броней нет — строку «Брони» не пишем
-            items.append({"title": f"Брони: {b}", "text": f"заявок {n}, целевых {q}" + (f" · обычно ~{b_avg:.1f} брони в день".replace(".", ",") if b_avg else ""),
-                          "pill": _pill(ch), "tone": _tone(ch)})
-        # 2. Директ
-        c = cost.get(d)
-        if c:
-            c_avg = avg7(lambda x: cost.get(x, 0.0), d)
-            l_avg = avg7(lambda x: leads.get(x, (0, 0, 0))[2], d)
-            cpl, cpl_avg = (c / dr if dr else None), (c_avg / l_avg if l_avg else None)
-            chc = None if partial or cpl is None or cpl_avg is None else _pct(cpl, cpl_avg)
-            items.append({"title": f"Директ: {_money(c)}", "text": f"{dr} {_pl(dr, 'заявка', 'заявки', 'заявок')}"
-                          + (f", заявка по {_money(cpl)}" if cpl else ", заявок нет")
-                          + (f" · обычно {_money(cpl_avg)}" if cpl_avg else ""), "pill": _pill(chc), "tone": _tone(chc, lower_better=True)})
-        # 3. заходы — только заметные отличия
-        if not partial:
-            for key, name, ser in (("search_yandex", "Заходы из Яндекс Поиска", {x: g.get("search_yandex", 0) for x, g in traffic.items()}),
-                                   ("search_google", "Заходы из Google Поиска", {x: g.get("search_google", 0) for x, g in traffic.items()}),
-                                   ("maps", "Переходы с Яндекс Карт", maps)):
-                v, usual = ser.get(d), same_weekday(ser, d)
-                if v is None or not usual or usual < 5:
-                    continue
-                chv = _pct(v, usual)
-                if chv is not None and abs(chv) >= NOTICE:
-                    items.append({"title": f"{name}: {v}", "text": f"обычно для этого дня недели ~{usual:.0f}", "pill": _pill(chv), "tone": _tone(chv)})
-        # 4. SEO
-        for r in seo.get(d, []):
-            dd = r["top10"] - r["prev"]
-            items.append({"title": f"Топ-10 · {r['region']}: {r['top10']} из {r['total']}",
-                          "text": "как на прошлой проверке" if dd == 0 else f"на прошлой проверке {r['prev']}",
-                          "pill": "→ 0" if dd == 0 else f"{'▲ +' if dd > 0 else '▼ −'}{abs(dd)}", "tone": "neutral" if dd == 0 else "good" if dd > 0 else "bad"})
-        # 5. активности
-        for a in acts:
-            if a["date_from"] == d.isoformat():
-                where = ", ".join(x for x in (a.get("channel_name"), (a.get("format_name") or "").lower()) if x)
-                items.append({"title": a["title"], "text": (where + " — " if where else "") + (a.get("verdict") or ""), "kind": "act"})
-        # 6. погода
-        for w in wnotes:
-            if w["date"] == d.isoformat():
-                items.append({"title": w["weather"].capitalize(), "text": f"{w['name']} {w['value']} при обычных ~{w['usual']:.0f}",
-                              "pill": _pill(w["change"]), "tone": "neutral", "kind": "weather"})
-        out.append({"date": d.isoformat(), "weekday": WEEKDAYS[d.weekday()], "today": partial, "items": items})
-    return out
+def _pct(ch: float) -> str:
+    return f"{'▲ +' if ch > 0 else '▼ −'}{abs(ch) * 100:.0f}%"
 
 
 def _pl(n: int, one: str, few: str, many: str) -> str:
     n = abs(int(n))
     return one if n % 10 == 1 and n % 100 != 11 else few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many
 
+
+def _cfg() -> dict:
+    c = dict(DEFAULTS)
+    c.update({k: v for k, v in (load_rules().get("news") or {}).items() if v is not None})
+    return c
+
+
+def _seo_checks(session: Session) -> list[dict]:
+    """Каждая проверка каждого региона против предыдущей: в топ-10 из всех."""
+    rows = session.execute(select(SeoPosition.date, SeoPosition.region, SeoPosition.region_name, SeoPosition.position)).all()
+    by: dict[tuple[str, date], list] = defaultdict(list)
+    names: dict[str, str] = {}
+    for d, reg, name, pos in rows:
+        by[(reg, d)].append(pos)
+        names[reg] = name or reg
+    out = []
+    for reg, name in names.items():
+        dates = sorted(d for r, d in by if r == reg)
+        for i in range(1, len(dates)):
+            d, pd_ = dates[i], dates[i - 1]
+            cur, prev = by[(reg, d)], by[(reg, pd_)]
+            out.append({"date": d, "prev_date": pd_, "region": name, "total": len(cur),
+                        "top10": sum(1 for p in cur if p and p <= 10), "prev": sum(1 for p in prev if p and p <= 10)})
+    return out
+
+
+def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dict]:
+    """События за последние `days` дней: {date, title, text, tone: good|bad|neutral, pill, kind}. Новое сверху."""
+    from .business_weather import _booked_count, qualified_conversion, qualified_in_work
+    from .metrics import _maps_by_day, _traffic_by_day
+
+    cfg = _cfg()
+    news: list[dict] = []
+    since = today - timedelta(days=days - 1)
+
+    def add(d: date, title: str, text: str, tone: str = "neutral", pill: str | None = None, kind: str = "", order: int = 5):
+        if d >= since:
+            news.append({"date": d.isoformat(), "title": title, "text": text, "tone": tone, "pill": pill, "kind": kind, "order": order})
+
+    # 1. проверки позиций и, в тот же день, заходы с прошлой проверки
+    h1 = today - timedelta(days=70)
+    traffic = _traffic_by_day(session, h1, today)
+    maps = _maps_by_day(session, h1, today)
+    series = {"Заходы из Яндекс Поиска": {d: g.get("search_yandex", 0) for d, g in traffic.items()},
+              "Заходы из Google Поиска": {d: g.get("search_google", 0) for d, g in traffic.items()},
+              "Переходы с Яндекс Карт": maps}
+    spans: dict[date, date] = {}
+    for c in _seo_checks(session):
+        dd = c["top10"] - c["prev"]
+        add(c["date"], f"Позиции · {c['region']}", f"в топ-10 {c['top10']} из {c['total']} запросов, на прошлой проверке {c['prev']}",
+            "neutral" if dd == 0 else "good" if dd > 0 else "bad", "→ 0" if dd == 0 else f"{'▲ +' if dd > 0 else '▼ −'}{abs(dd)}", "seo", 1)
+        spans[c["date"]] = max(spans.get(c["date"], c["prev_date"]), c["prev_date"])
+    for chk, prev in spans.items():
+        span = (chk - prev).days
+        if chk < since or span <= 0:
+            continue
+        a1, b1 = prev, prev - timedelta(days=span)
+        for name, ser in series.items():
+            cur = sum(ser.get(a1 + timedelta(days=i), 0) for i in range(span))
+            base = sum(ser.get(b1 + timedelta(days=i), 0) for i in range(span))
+            if base >= 20 and abs(cur - base) / base >= 0.10:
+                ch = (cur - base) / base
+                add(chk, name, f"{cur} за {span} {_pl(span, 'день', 'дня', 'дней')} с прошлой проверки, до этого {base}",
+                    "good" if ch > 0 else "bad", _pct(ch), "seo", 2)
+
+    # 2. пороги — на сегодня
+    cost7 = float(session.scalar(select(func.sum(AdStat.cost)).where(
+        AdStat.platform == "direct", AdStat.date.between(today - timedelta(days=6), today))) or 0)
+    leads7 = session.scalar(select(func.count()).select_from(Lead).where(
+        Lead.source_detail == "direct", Lead.status != "spam", Lead.first_touch_at >= today - timedelta(days=6))) or 0
+    if cost7 and leads7:
+        cpl = cost7 / leads7
+        if cpl >= cfg["cpl_bad"]:
+            add(today, f"Заявка из Директа дорогая: {_money(cpl)}", f"за 7 дней {leads7} {_pl(leads7, 'заявка', 'заявки', 'заявок')} на {_money(cost7)}; порог {_money(cfg['cpl_bad'])}", "bad", order=3)
+        elif cpl <= cfg["cpl_good"]:
+            add(today, f"Заявка из Директа дешёвая: {_money(cpl)}", f"за 7 дней {leads7} {_pl(leads7, 'заявка', 'заявки', 'заявок')} на {_money(cost7)}", "good", order=3)
+    booked = list(load_rules()["leads"]["booked_statuses"])
+    m30 = today - timedelta(days=29)
+    seo_only = get_settings().business_kind == "seo"  # Андрей 17.12.2026: у SEO-проекта броней и заявок нет
+    cost30 = float(session.scalar(select(func.sum(AdStat.cost)).where(AdStat.platform == "direct", AdStat.date.between(m30, today))) or 0)
+    book30 = session.scalar(select(func.count()).select_from(Lead).where(
+        Lead.source_detail == "direct", Lead.status.in_(booked), Lead.booked_at >= m30, Lead.booked_at <= today)) or 0
+    if cost30 and book30:
+        cpb = cost30 / book30
+        if cpb > cfg["cpb_bad"]:
+            add(today, f"Бронь из Директа дорогая: {_money(cpb)}", f"за 30 дней {book30} {_pl(book30, 'бронь', 'брони', 'броней')} на {_money(cost30)}; порог {_money(cfg['cpb_bad'])}", "bad", order=3)
+        elif cpb < cfg["cpb_good"]:
+            add(today, f"Бронь из Директа дешёвая: {_money(cpb)}", f"за 30 дней {book30} {_pl(book30, 'бронь', 'брони', 'броней')} на {_money(cost30)}", "good", order=3)
+    iw = None if seo_only else qualified_in_work(session, today)
+    if iw is None:
+        pass
+    elif iw < cfg["in_work_bad"]:
+        add(today, f"Мало целевых в работе: {iw}", f"меньше {cfg['in_work_bad']}: брони на ближайшие недели добирать не из чего", "bad", order=3)
+    elif iw > cfg["in_work_good"]:
+        add(today, f"Много целевых в работе: {iw}", f"больше {cfg['in_work_good']}", "good", order=3)
+    q, qb = (0, 0) if seo_only else qualified_conversion(session, m30, today)
+    if q >= 20:
+        conv = qb / q
+        if conv < cfg["conversion_bad"]:
+            add(today, f"Заявка → бронь: {conv * 100:.0f}%", f"за 30 дней {qb} из {q} целевых; ниже {cfg['conversion_bad'] * 100:.0f}%", "bad", order=3)
+        elif conv > cfg["conversion_good"]:
+            add(today, f"Заявка → бронь: {conv * 100:.0f}%", f"за 30 дней {qb} из {q} целевых", "good", order=3)
+    ahead = None if seo_only else _booked_count(session, today, today + timedelta(days=29))
+    if ahead is None:
+        pass
+    elif ahead < cfg["ahead_bad"]:
+        add(today, f"Броней на 30 дней вперёд: {ahead}", f"меньше {cfg['ahead_bad']}", "bad", order=3)
+    elif ahead > cfg["ahead_good"]:
+        add(today, f"Броней на 30 дней вперёд: {ahead}", f"больше {cfg['ahead_good']}", "good", order=3)
+
+    # 3. активности, брони из «редких» источников, необычные дни, погода
+    from .activities import activities
+
+    for a in activities(session, today):
+        where = ", ".join(x for x in (a.get("channel_name"), (a.get("format_name") or "").lower()) if x)
+        add(date.fromisoformat(a["date_from"]), a["title"], (where + " — " if where else "") + (a.get("verdict") or ""), kind="act", order=4)
+    for src, bdate, party in session.execute(
+            select(Lead.source_detail, Lead.booked_at, Lead.party_date)
+            .where(Lead.source_detail.in_(list(WATCH_SOURCES)), Lead.status.in_(booked), Lead.booked_at >= since, Lead.booked_at <= today)).all():
+        bd = bdate if isinstance(bdate, date) else date.fromisoformat(str(bdate)[:10])
+        add(bd, f"Бронь через {WATCH_SOURCES[src]}", f"праздник {party.day:02d}.{party.month:02d}" if party else "дата праздника не указана", "good", order=4)
+    for name, ser in series.items():
+        for i in range(1, days + 1):
+            d = today - timedelta(days=i)  # сегодняшний день ещё не закончился
+            v = ser.get(d)
+            same = [x for x in (ser.get(d - timedelta(days=7 * k)) for k in range(1, 5)) if x is not None]
+            if v is None or len(same) < 2:
+                continue
+            usual = float(median(same))
+            if usual >= 8 and abs(v - usual) / usual >= ANOMALY:
+                ch = (v - usual) / usual
+                add(d, f"{name}: {v}", f"обычно для этого дня недели ~{usual:.0f}", "good" if ch > 0 else "bad", _pct(ch), order=5)
+    try:
+        from .weather import weather_notes
+
+        for w in weather_notes(session, since, today):
+            add(date.fromisoformat(w["date"]), w["weather"].capitalize(), f"{w['name']} {w['value']} при обычных ~{w['usual']:.0f}",
+                "neutral", _pct(w["change"]), "weather", 6)
+    except Exception:  # погода — дополнение
+        pass
+    news.sort(key=lambda n: (n["date"], -n["order"]), reverse=True)
+    return news

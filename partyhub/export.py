@@ -128,7 +128,13 @@ def _news_days(session) -> list[dict]:
     from .pipeline.news import daily_news
     from .pipeline.normalize import today_local
 
-    return daily_news(session, today_local())
+    try:
+        return daily_news(session, today_local())
+    except Exception:  # лента — дополнение: без неё дашборд работает
+        import logging
+
+        logging.getLogger(__name__).exception("Главное: лента не собралась")
+        return []
 
 
 def _weather_notes(session, d1, d2) -> list[dict]:
