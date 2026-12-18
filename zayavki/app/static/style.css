@@ -2177,3 +2177,20 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #user-form button { display: grid; place-items: center; }
   #user-form [name=color] { width: 40px; height: 40px; padding: 0; border-radius: 50%; }
 }
+
+/* менеджеры: телефон с «+7»; «+» ровно по центру круга (крест из двух полосок) */
+#user-form .u-phone { background: var(--bg, #f5f5f7); border-radius: 14px; min-width: 170px; }
+@media (max-width: 760px) { #user-form .u-phone { order: 4; grid-column: span 3; min-width: 0; } }
+#user-form .u-phone input { background: transparent; }
+#user-form .u-phone .pfx { padding-left: 14px; color: var(--muted, #86868b); }
+@media (max-width: 760px) {
+  #user-form button::before { content: ""; width: 18px; height: 18px; display: block;
+    background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; }
+}
+#users-table .phone7 { display: inline-flex; }
+#user-form .u-phone { flex: 1 1 0; min-width: 0; }
+@media (max-width: 760px) {
+  #user-form button { position: relative; }
+  #user-form button::before { position: absolute; inset: 0; margin: auto; }
+}
+@media (min-width: 761px) { #user-form .u-phone { flex: 1 1 0; min-width: 160px; } #user-form .u-phone input { width: 100%; } }

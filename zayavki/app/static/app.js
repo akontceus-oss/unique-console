@@ -1627,6 +1627,30 @@ phoneInput.addEventListener("input", () => {
 });
 phoneInput.addEventListener("focus", () => { phonePrev = phoneInput.value.replace(/\D/g, ""); });
 
+// та же маска «+7» для любого поля (менеджеры: форма и ячейка в таблице, Андрей 19.12.2026):
+// 8 или 7 в начале проглатываются, номер с девятки; другая первая цифра — подсказка
+function phone7(inp) {
+  let prev = inp.value.replace(/\D/g, "");
+  const box = inp.closest(".phone7");
+  inp.addEventListener("focus", () => { prev = inp.value.replace(/\D/g, ""); });
+  inp.addEventListener("input", () => {
+    const d = phoneLocalDigits(inp.value, prev.length);
+    prev = d; inp.value = fmtLocal(d);
+    const bad = d && d[0] !== "9";
+    box?.classList.toggle("bad", !!bad);
+    inp.title = bad ? "Начните номер с девятки" : "";
+    if (bad && d.length === 1) toast("Номер начинается с девятки: +7 9…");
+  });
+  return () => {                                  // «+7…» для сохранения, "" — пусто, null — ошибка (уже показана)
+    const d = inp.value.replace(/\D/g, "");
+    if (!d) return "";
+    if (d[0] !== "9") { toast("Номер начинается с девятки: +7 9…"); return null; }
+    if (d.length < 10) { toast("Не хватает цифр: нужно 10 после +7"); return null; }
+    return "+7" + d;
+  };
+}
+const userPhone = phone7($("#user-form [name=phone_local]"));
+
 phoneInput.addEventListener("blur", async (e) => {
   const d = phoneInput.value.replace(/\D/g, "");
   if (!d) return;
@@ -1930,14 +1954,23 @@ async function renderUsers() {
   $$("#users-table .edit-cell").forEach((td) => (td.onclick = () => {
     if (td.querySelector("input")) return;
     const old = td.dataset.v, f = td.dataset.f;
-    td.innerHTML = `<input type="${f === "phone" ? "tel" : "text"}" value="${esc(old)}" placeholder="${f === "phone" ? "+7 9__ ___-__-__" : f === "ats_login" ? "логин или внутр. номер" : "@ник"}" style="width:100%;min-width:140px">`;
+    const local = f === "phone" ? fmtLocal(old.replace(/\D/g, "").replace(/^[78](?=\d{10}$)/, "")) : "";
+    td.innerHTML = f === "phone"
+      ? `<span class="phone7"><span class="pfx">+7</span><input type="tel" inputmode="tel" value="${esc(local)}" placeholder="9__ ___-__-__" style="min-width:130px"></span>`
+      : `<input type="text" value="${esc(old)}" placeholder="${f === "ats_login" ? "логин или внутр. номер" : "@ник"}" style="width:100%;min-width:140px">`;
     const inp = td.querySelector("input");
+    const getPhone = f === "phone" ? phone7(inp) : null;
     inp.focus(); inp.select();
     let done = false;
     const finish = async (save) => {
       if (done) return;
       done = true;
-      const v = inp.value.trim();
+      let v = inp.value.trim();
+      if (getPhone) {
+        const ph = getPhone();
+        if (ph === null) { done = false; return inp.focus(); }
+        v = ph;
+      }
       if (save && v !== old) {
         try { await api("/api/users/" + td.dataset.id, { method: "PATCH", body: { [f]: v } }); toast(f === "phone" ? "Телефон сохранён" : f === "ats_login" ? "Логин АТС сохранён" : "Telegram сохранён"); }
         catch (err) { toast("Не сохранилось: " + esc(err.message)); }
@@ -1951,6 +1984,9 @@ async function renderUsers() {
 $("#user-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = Object.fromEntries(new FormData(e.target));
+  const ph = userPhone();
+  if (ph === null) return;
+  delete body.phone_local; body.phone = ph;
   try { await api("/api/users", { method: "POST", body }); e.target.reset(); renderUsers(); await loadMeta(); fillFilters(); }
   catch (err) { toast(esc(err.message)); }
 });
