@@ -123,6 +123,14 @@ def _season_sets(session) -> dict:
             "season_meta": [{"trend": f["trend"], "avg_week": f["avg_week"], "history_from": f["history_from"]}]}
 
 
+def _direct_balance(session) -> list[dict]:
+    from .pipeline.news import direct_balance
+    from .pipeline.normalize import today_local
+
+    b = direct_balance(session, today_local())
+    return [b] if b else []
+
+
 def _news_days(session) -> list[dict]:
     """«Главное по дням»: лента за 3 недели, новое сверху; дни — строки таблицы, записи дня — в items."""
     from .pipeline.news import daily_news
@@ -285,6 +293,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "activities": _activities(session),
         "weather_notes": _weather_notes(session, d1, d2),
         "news_days": _news_days(session),
+        "direct_balance": _direct_balance(session),
         "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),

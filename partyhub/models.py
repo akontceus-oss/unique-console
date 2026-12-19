@@ -629,3 +629,15 @@ class MarketingActivity(Base):
     followers: Mapped[int | None] = mapped_column(Integer, nullable=True)  # пришло подписчиков (из статистики Instagram)
     reach: Mapped[int | None] = mapped_column(Integer, nullable=True)      # охват / просмотры
     cost: Mapped[int | None] = mapped_column(Integer, nullable=True)       # сколько стоило
+
+
+# ------------------------------------------------- Остаток на счёте Директа ---
+class DirectBalance(Base):
+    """Остаток общего счёта Директа (Андрей 19.12.2026): снимок при каждом сборе Директа."""
+
+    __tablename__ = "direct_balance"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    amount: Mapped[float] = mapped_column(Numeric(14, 2))
+    currency: Mapped[str] = mapped_column(String(8), default="RUB")

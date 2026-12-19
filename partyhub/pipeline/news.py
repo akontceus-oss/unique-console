@@ -22,12 +22,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import SITE_ONLY_KINDS, get_settings, load_rules
-from ..models import AdStat, Lead, SeoPosition
+from ..models import AdStat, DirectBalance, Lead, SeoPosition
 
 KEEP_DAYS = 7
 ANOMALY = 0.30
 DEFAULTS = {"cpl_bad": 3000, "cpl_good": 1500, "cpb_bad": 14000, "cpb_good": 10000, "in_work_bad": 25, "in_work_good": 45,
-            "conversion_bad": 0.40, "conversion_good": 0.50, "ahead_bad": 60, "ahead_good": 90}
+            "conversion_bad": 0.40, "conversion_good": 0.50, "ahead_bad": 60, "ahead_good": 90,
+            "balance_days_bad": 5}
 WATCH_SOURCES = {"gis": "2ГИС", "ozon": "Ozon", "instagram": "Instagram", "kp": "«Комсомольскую правду»", "timeout": "Time Out"}
 
 
@@ -67,6 +68,20 @@ def _seo_checks(session: Session) -> list[dict]:
             out.append({"date": d, "prev_date": pd_, "region": name, "total": len(cur),
                         "top10": sum(1 for p in cur if p and p <= 10), "prev": sum(1 for p in prev if p and p <= 10)})
     return out
+
+
+def direct_balance(session: Session, today: date) -> dict | None:
+    """Остаток общего счёта Директа и на сколько дней хватит (Андрей 19.12.2026).
+    Остаток в Директе — без НДС, расход в статистике — с НДС: дни считаем по расходу без НДС за 7 полных дней."""
+    b = session.scalars(select(DirectBalance).order_by(DirectBalance.at.desc()).limit(1)).first()
+    if b is None:
+        return None
+    d1, d2 = today - timedelta(days=7), today - timedelta(days=1)
+    cost = float(session.scalar(select(func.sum(AdStat.cost)).where(AdStat.platform == "direct", AdStat.date.between(d1, d2))) or 0)
+    per_day = cost / 7 / 1.22 if cost else None
+    return {"amount": float(b.amount), "currency": b.currency, "at": b.at.isoformat(timespec="minutes"),
+            "per_day": round(per_day) if per_day else None,
+            "days_left": round(float(b.amount) / per_day, 1) if per_day else None}
 
 
 def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dict]:
@@ -152,6 +167,12 @@ def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dic
         add(today, f"Броней на 30 дней вперёд: {ahead}", f"меньше {cfg['ahead_bad']}", "bad", order=3)
     elif ahead > cfg["ahead_good"]:
         add(today, f"Броней на 30 дней вперёд: {ahead}", f"больше {cfg['ahead_good']}", "good", order=3)
+
+    bal = direct_balance(session, today)
+    if bal and bal["days_left"] is not None and bal["days_left"] < cfg.get("balance_days_bad", 5):
+        add(today, f"Пополнить Директ: осталось {_money(bal['amount'])}",
+            f"хватит примерно на {bal['days_left']:.0f} {_pl(round(bal['days_left']), 'день', 'дня', 'дней')} при расходе ~{_money(bal['per_day'])} в день без НДС",
+            "bad", order=0)
 
     # 3. активности, брони из «редких» источников, необычные дни, погода
     from .activities import activities
