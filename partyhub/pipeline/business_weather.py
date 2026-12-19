@@ -181,7 +181,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     from .seasonality import Season
 
     season = Season(session, today)
-    unit = {"hotel": "Заезды", "seo": "Заявки", "personal": "Заявки", "dental": "Приёмы"}.get(get_settings().business_kind, "Праздники")
+    unit = {"hotel": "Заезды", "seo": "Заявки", "personal": "Заявки", "dental": "Приёмы"}.get(get_settings().business_kind, "Пакеты")  # Андрей 19.12.2026: считаем пакеты
     # 1. брони на 30 дней вперёд — от прогноза: сколько праздников ждём на эти дни и сколько из них обычно
     #    уже записано к сегодняшнему дню (остальные запишутся позже — это нормально)
     end30 = today + timedelta(days=29)
@@ -189,7 +189,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     held = _booked_count(session, today - timedelta(days=30), today - timedelta(days=1))
     expected = season.expected_on_books(today, end30)
     fc30 = ahead + sum(season.norm(today + timedelta(days=i)) * (1 - season.share(i)) for i in range(30))
-    add("bookings_ahead", "Брони на 30 дней вперёд", ahead,
+    add("bookings_ahead", "Пакеты на 30 дней вперёд", ahead,
         (f"прогноз на 30 дней ~{r0(fc30)}, обычно к этому дню записано ~{r0(expected)}") if expected else "не с чем сравнить",
         _score(ahead / expected) if expected else None,
         scale=max(fc30, ahead) or None, mark=expected or None, mark_label="обычно к этому дню")
@@ -241,7 +241,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     # 6–7. Директ — скачет от пары заявок, поэтому вес меньше. Меньше — лучше: полоска до двух целей, риска — цель
     cpl, cpb = totals.get("cpl"), totals.get("cpb")
     cur_sym = get_settings().currency_symbol or "₽"
-    for key, label, v, tgt in (("cpb", "Цена брони Директ", cpb, econ["target_cpb"]), ("cpl", "Цена заявки Директ", cpl, econ["target_cpl"])):
+    for key, label, v, tgt in (("cpb", "Цена пакета Директ", cpb, econ["target_cpb"]), ("cpl", "Цена заявки Директ", cpl, econ["target_cpl"])):
         add(key, label, v, f"цель {tgt:,.0f} {cur_sym} — меньше лучше".replace(",", " "),
             _score(tgt / v) if v else None, True, scale=max(tgt * 2, v or 0), mark=tgt, mark_label="цель")
     for g in gauges:

@@ -21,10 +21,10 @@ def _per_day(session: Session, until: date) -> tuple[Counter, dict]:
     """Брони по дням до until: история из Google-таблицы «Брони» до её последнего дня, дальше — заявки консоли."""
     booked = set(load_rules()["leads"]["booked_statuses"])
     per: Counter = Counter()
-    for booked_at, first in session.execute(select(Lead.booked_at, Lead.first_touch_at).where(Lead.status.in_(booked))):
+    for booked_at, first, pk in session.execute(select(Lead.booked_at, Lead.first_touch_at, Lead.packages).where(Lead.status.in_(booked))):
         d = booked_at or (first.date() if first else None)
         if d and d <= until:
-            per[d] += 1
+            per[d] += max(1, pk or 1)  # Андрей 19.12.2026: продано пакетов в день
     hist = dict(session.execute(select(BookingHistory.date, BookingHistory.bookings)).all()) if get_settings().module_on("bookings") else {}
     if hist:
         h1, h2 = min(hist), max(hist)
@@ -95,19 +95,19 @@ def party_pairs(session: Session) -> list[tuple[date, date, int]]:
     slots = panel_slots(session)
     if slots:
         # с месяца, где начинается журнал панели, — только журнал (как в панели), раньше — история YCLIENTS
-        panel_from = min(p for p, _ in slots).replace(day=1)
+        panel_from = min(p for p, _, _ in slots).replace(day=1)
         pairs: list[tuple[date, date, int]] = [(p, s, n) for p, s, n in rows if p < panel_from]
-        pairs += [(p, s, 1) for p, s in slots]
+        pairs += [(p, s, n) for p, s, n in slots]
     else:
         cutoff = max((r[1] for r in rows), default=None)
         pairs = [(p, s, n) for p, s, n in rows]
         booked = set(load_rules()["leads"]["booked_statuses"])
-        for party, sold, first in session.execute(select(Lead.party_date, Lead.booked_at, Lead.first_touch_at)
-                                                  .where(Lead.status.in_(booked), Lead.party_date.is_not(None))):
+        for party, sold, first, pk in session.execute(select(Lead.party_date, Lead.booked_at, Lead.first_touch_at, Lead.packages)
+                                                      .where(Lead.status.in_(booked), Lead.party_date.is_not(None))):
             sold = sold or (first.date() if first else None)
             if sold is None or (cutoff and sold <= cutoff):
                 continue  # до перехода на панель — праздник уже есть в истории YCLIENTS
-            pairs.append((party, sold, 1))
+            pairs.append((party, sold, max(1, pk or 1)))
     return pairs
 
 
@@ -155,16 +155,16 @@ def _shift_years(d: date, years: int) -> date:
 SLOT_EXCLUDED = {"отказ", "далеко", "нецелевой лид", "просто покататься", "другое", "удалена"}
 
 
-def panel_slots(session: Session) -> list[tuple[date, date]]:
+def panel_slots(session: Session) -> list[tuple[date, date, int]]:
     """Праздники в журнале записи панели (Андрей 12.12.2026: консоль должна совпадать с панелью):
     (день праздника, день продажи) для заявок с датой, временем и комнатой брони."""
     from ..models import CrmRecord
 
     out = []
-    for slot, booked, created, raw in session.execute(
-            select(CrmRecord.slot_date, CrmRecord.booked_at, CrmRecord.created_at, CrmRecord.status_raw)
+    for slot, booked, created, raw, pk in session.execute(
+            select(CrmRecord.slot_date, CrmRecord.booked_at, CrmRecord.created_at, CrmRecord.status_raw, CrmRecord.packages)
             .where(CrmRecord.entity == "panel", CrmRecord.slot_date.is_not(None))):
         if (raw or "").strip().lower() in SLOT_EXCLUDED:
             continue
-        out.append((slot, booked or created.date()))
+        out.append((slot, booked or created.date(), max(1, pk or 1)))  # Андрей 19.12.2026: считаем пакеты
     return out

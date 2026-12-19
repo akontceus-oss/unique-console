@@ -619,12 +619,12 @@ body { -webkit-font-smoothing: antialiased; }
       <ul class="ph-news" id="dash-news" hidden></ul>
     </div>
 
-    <h3 class="ph-group" id="grp-sales">Брони и праздники</h3>
+    <h3 class="ph-group" id="grp-sales">Пакеты</h3>
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
     <div class="ph-card ph-block" id="card-bday" data-hide-kind="seo">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bday-stat"></div>
-        <div class="ph-bday-titles"><h2 id="bday-title">Брони по дням</h2><p class="ph-sub" id="bday-sub"></p></div>
+        <div class="ph-bday-titles"><h2 id="bday-title">Пакеты по дням</h2><p class="ph-sub" id="bday-sub"></p></div>
       </div>
       <div class="ph-bday-legend" id="bday-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bday-axis"></svg><div class="ph-bday-scroll" id="bday-scroll"></div></div>
@@ -633,7 +633,7 @@ body { -webkit-font-smoothing: antialiased; }
     <div class="ph-card ph-block" id="card-bmonth" data-hide-kind="seo">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bmonth-stat"></div>
-        <div class="ph-bday-titles"><h2 id="bmonth-title">Праздники по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
+        <div class="ph-bday-titles"><h2 id="bmonth-title">Пакеты по месяцам</h2><p class="ph-sub" id="bmonth-sub"></p></div>
       </div>
       <div class="ph-bday-legend" id="bmonth-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
@@ -653,9 +653,9 @@ body { -webkit-font-smoothing: antialiased; }
     </div>
     <div class="ph-card ph-block" id="card-src">
       <div class="ph-src-head">
-        <h2 id="src-title">Источники: переходы и брони</h2>
+        <h2 id="src-title">Источники: переходы и пакеты</h2>
       </div>
-      <p class="ph-sub" id="src-sub">Слева — заявки, справа зелёным — брони за период. Снизу — переходы на сайт с ресурса по Яндекс Метрике (у Директа — клики) и конверсия заявки в бронь</p>
+      <p class="ph-sub" id="src-sub">Слева — заявки, справа зелёным — пакеты, проданные за период. Снизу — переходы на сайт с ресурса по Яндекс Метрике (у Директа — клики) и конверсия заявки в бронь</p>
       <p class="ph-src-live" id="src-live" hidden></p>
       <div class="ph-src" id="dash-src"></div>
       <p class="ph-note" id="src-note" hidden></p>
@@ -1358,7 +1358,7 @@ dash.calc('journal_counts', {
   const isSeo = () => kindOf() === 'seo';
   // слова под направление бизнеса: формы для plural, «Праздники», «Праздник», «праздники», «праздников», «праздника»
   const KIND_WORDS = {
-    party: [['праздник', 'праздника', 'праздников'], 'Праздники', 'Праздник', 'праздники', 'праздников', 'праздника'],
+    party: [['пакет', 'пакета', 'пакетов'], 'Пакеты', 'Пакет', 'пакеты', 'пакетов', 'пакета'],  // Андрей 19.12.2026: считаем пакеты
     hotel: [['заезд', 'заезда', 'заездов'], 'Заезды', 'Заезд', 'заезды', 'заездов', 'заезда'],
     seo: [['заявка', 'заявки', 'заявок'], 'Заявки', 'Заявка', 'заявки', 'заявок', 'заявки'],
     dental: [['приём', 'приёма', 'приёмов'], 'Приёмы', 'Приём', 'приёмы', 'приёмов', 'приёма'],
@@ -1383,13 +1383,13 @@ dash.calc('journal_counts', {
     const seo = isSeo();
     const txt = (id, a, b) => { const n = document.getElementById(id); if (n) n.textContent = seo ? a : b; };
     const grp = document.getElementById('grp-sales');
-    if (grp) grp.textContent = { seo: 'Заходы из поиска', hotel: 'Брони' }[kind] || 'Брони и праздники';
+    if (grp) grp.textContent = { seo: 'Заходы из поиска', hotel: 'Брони' }[kind] || 'Пакеты';
     const gsrc = document.getElementById('grp-src');
     if (gsrc) gsrc.textContent = kind === 'hotel' ? 'Источники переходов' : 'Откуда заявки';
     // у гостиниц первым — Google Поиск, вторым — Яндекс Поиск
     const hero = document.getElementById('dash-hero'), hy = document.getElementById('hero-yandex'), hg = document.getElementById('hero-google');
     if (hero && hy && hg) { if (kind === 'hotel') hero.insertBefore(hg, hy); else hero.insertBefore(hy, hg); }
-    txt('src-title', 'Заявки и продажи', 'Источники: переходы и брони');
+    txt('src-title', 'Заявки и продажи', 'Источники: переходы и пакеты');
     txt('news-sub', 'Каждый день — новое сверху: заметные скачки заходов, позиции, Директ, активности. Зелёное — хорошо, малиновое — стоит присмотреться',
       'Каждый день — новое сверху: брони и заявки, Директ, заметные скачки заходов, позиции, активности. Зелёное — хорошо, малиновое — стоит присмотреться');
     const at = document.querySelector('.ph-tab[aria-selected="true"]');
@@ -1549,7 +1549,7 @@ dash.calc('journal_counts', {
   function actLine(a) {
     if (a.status === 'ahead') return 'ещё впереди';
     const p = [];
-    if (isNum(num(a.channel_leads))) p.push(`${int(a.channel_leads)} ${plural(num(a.channel_leads), ['заявка', 'заявки', 'заявок'])}`, `${int(a.channel_bookings)} ${plural(num(a.channel_bookings), ['бронь', 'брони', 'броней'])}`);
+    if (isNum(num(a.channel_leads))) p.push(`${int(a.channel_leads)} ${plural(num(a.channel_leads), ['заявка', 'заявки', 'заявок'])}`, `${int(a.channel_bookings)} ${plural(num(a.channel_bookings), ['пакет', 'пакета', 'пакетов'])}`);
     else p.push('канал не выбран');
     if (isNum(num(a.channel_visits))) p.push(`${int(a.channel_visits)} перех.`);
     if (num(a.followers)) p.push(`+${int(a.followers)} подп.`);
@@ -1712,7 +1712,7 @@ dash.calc('journal_counts', {
       track.append(a, b);
       const l = num(d.leads), bk = num(d.bookings);
       const val = el('div', 'ph-hbar-val');
-      val.append(el('b', '', `${int(l)} ${plural(l, ['заявка', 'заявки', 'заявок'])} / ${int(bk)} ${plural(bk, ['бронь', 'брони', 'броней'])}`),
+      val.append(el('b', '', `${int(l)} ${plural(l, ['заявка', 'заявки', 'заявок'])} / ${int(bk)} ${plural(bk, ['пакет', 'пакета', 'пакетов'])}`),
         document.createTextNode(d.conversion == null ? '' : ` · ${pct(d.conversion)}`));
       const name = el('div', 'ph-hbar-name', d.source);
       name.title = d.source;
@@ -2803,7 +2803,7 @@ dash.calc('journal_counts', {
       ['visits_instagram', 'Заходы из Instagram', 'pl'],
       ['leads_all', 'Заявки', 'pl'],
       ['bookings_all', 'Брони', 'pl'],
-      ['cpb', 'Цена брони из Директа', 'f'],
+      ['cpb', 'Цена пакета из Директа', 'f'],
     ];
     for (const [m, label, g] of items) {
       const k = K[m];
@@ -3108,7 +3108,7 @@ dash.calc('journal_counts', {
     wb.replaceChildren();
     for (const w of weeks) {
       const d = el('div', 'ph-biz-week');
-      d.append(el('span', '', `${dateRu(w.from)} – ${dateRu(w.to)}`), svgIcon(WEEK_ICON[w.kind] || WEEK_ICON.cloud, 32, '0 0 32 32'), el('b', '', int(w.bookings)), el('span', '', plural(w.bookings, ['бронь', 'брони', 'броней'])));
+      d.append(el('span', '', `${dateRu(w.from)} – ${dateRu(w.to)}`), svgIcon(WEEK_ICON[w.kind] || WEEK_ICON.cloud, 32, '0 0 32 32'), el('b', '', int(w.bookings)), el('span', '', plural(w.bookings, ['пакет', 'пакета', 'пакетов'])));
       wb.append(d);
     }
     const gb = document.getElementById('biz-gauges');
@@ -3286,7 +3286,7 @@ dash.calc('journal_counts', {
       const l = el('span');
       l.append(el('b', 'ph-src-l' + (nl ? '' : ' ph-zero'), int(nl)), el('small', '', plural(nl, ['заявка', 'заявки', 'заявок'])));
       const b = el('span');
-      b.append(el('b', 'ph-src-b' + (nb ? '' : ' ph-zero'), int(nb)), el('small', '', plural(nb, ['бронь', 'брони', 'броней'])));
+      b.append(el('b', 'ph-src-b' + (nb ? '' : ' ph-zero'), int(nb)), el('small', '', plural(nb, ['пакет', 'пакета', 'пакетов'])));
       nums.append(l, el('i', 'ph-src-bar'), b);
       c.append(nums);
       const foot = el('div', 'ph-src-foot');
@@ -3340,18 +3340,18 @@ dash.calc('journal_counts', {
     const shown = curRows.filter((r) => r.date <= todayIso);
     const sum = shown.reduce((a, r) => a + num(r.bookings), 0);
     const atTarget = shown.filter((r) => num(r.bookings) >= target).length;
-    document.getElementById('bday-title').textContent = 'Брони по дням · ' + MONTHS_NOM[meta.month - 1];
+    document.getElementById('bday-title').textContent = 'Пакеты по дням · ' + MONTHS_NOM[meta.month - 1];
     // Андрей 11.12: крупно — броней за месяц и сколько в среднем в день (брони / прошедшие дни месяца)
     const stat = document.getElementById('bday-stat');
     stat.replaceChildren();
     const rate = shown.length ? sum / shown.length : 0;
     stat.append(el('div', 'ph-kpi-value', int(sum)),
-      el('div', 'ph-bday-cap', plural(sum, ['бронь', 'брони', 'броней']) + ' в ' + ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][meta.month - 1]));
+      el('div', 'ph-bday-cap', plural(sum, ['пакет', 'пакета', 'пакетов']) + ' в ' + ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][meta.month - 1]));
     const rp = el('div', 'ph-bday-rate ' + (rate >= target ? 'is-good' : 'is-bad'));
     rp.append(el('b', '', nf.format(Math.round(rate * 10) / 10)), document.createTextNode(' в день'));
-    rp.title = `${int(sum)} ${plural(sum, ['бронь', 'брони', 'броней'])} за ${shown.length} ${plural(shown.length, ['день', 'дня', 'дней'])}; цель — ${int(target)} в день`;
+    rp.title = `${int(sum)} ${plural(sum, ['пакет', 'пакета', 'пакетов'])} за ${shown.length} ${plural(shown.length, ['день', 'дня', 'дней'])}; цель — ${int(target)} в день`;
     stat.append(rp);
-    document.getElementById('bday-sub').textContent = `Сколько броней продали в каждый день. Черта — цель ${int(target)} в день. Узкий столбик слева — заявки за день: все и целевые.`
+    document.getElementById('bday-sub').textContent = `Сколько пакетов продали в каждый день (бронь на две комнаты — 2 пакета). Черта — цель ${int(target)} в день. Узкий столбик слева — заявки за день: все и целевые.`
       + (shown.length ? ` Цель выполнена в ${atTarget} из ${shown.length} ${plural(shown.length, ['дня', 'дней', 'дней'])}.` : '')
       ;
     const yc = {};
@@ -3407,7 +3407,7 @@ dash.calc('journal_counts', {
       for (const py of past) {
         const v = byYearDay[py + '-' + r.day];
         if (v != null && v > 0) g.append('rect').attr('x', x).attr('y', y(v)).attr('width', thin).attr('height', y(0) - y(v)).attr('rx', thin / 2).attr('fill', yc[py])
-          .append('title').text(`${r.day} ${MONTHS_NOM[meta.month - 1].toLowerCase()} ${py}: ${v} ${plural(v, ['бронь', 'брони', 'броней'])}`);
+          .append('title').text(`${r.day} ${MONTHS_NOM[meta.month - 1].toLowerCase()} ${py}: ${v} ${plural(v, ['пакет', 'пакета', 'пакетов'])}`);
         x += thin + 2;
       }
       const v = num(r.bookings);
@@ -3427,7 +3427,7 @@ dash.calc('journal_counts', {
       if (!future) {
         const h = Math.max(v > 0 ? 3 : 2, y(0) - y(v));
         g.append('rect').attr('x', x).attr('y', y(0) - h).attr('width', thick).attr('height', h).attr('rx', Math.min(6, thick / 2)).attr('fill', bdayColor(v, target))
-          .append('title').text(`${r.day} ${MONTHS_NOM[meta.month - 1].toLowerCase()} ${cur}: ${v} ${plural(v, ['бронь', 'брони', 'броней'])}`);
+          .append('title').text(`${r.day} ${MONTHS_NOM[meta.month - 1].toLowerCase()} ${cur}: ${v} ${plural(v, ['пакет', 'пакета', 'пакетов'])}`);
         if (v > 0) g.append('text').attr('x', x + thick / 2).attr('y', y(v) - 4).attr('text-anchor', 'middle').attr('class', 'ph-bday-val').text(v);
       }
       g.append('text').attr('x', x0 + dayW / 2).attr('y', H - 22).attr('text-anchor', 'middle').attr('class', 'ph-bday-day' + (isToday ? ' is-today' : '')).text(r.day);
@@ -3790,7 +3790,7 @@ dash.calc('journal_counts', {
     note.hidden = true;
     live.hidden = !today;
     document.getElementById('src-sub').textContent = (today ? 'Слева — заявки, справа зелёным — брони за сегодня (подсказка на плитке — сравнение со вчера). '
-      : 'Слева — заявки, справа зелёным — брони за период. ') +
+      : 'Слева — заявки, справа зелёным — пакеты, проданные за период. ') +
       'Снизу — переходы на сайт с ресурса по Яндекс Метрике (у Директа — клики) и конверсия заявки в бронь';
     if (isSeo()) document.getElementById('src-sub').textContent = (today ? 'За сегодня (подсказка на плитке — сравнение со вчера). ' : 'За период. ')
       + 'Заявки и продажи по каналам; снизу — переходы на сайт по Яндекс Метрике (у Директа — клики)';
@@ -3861,7 +3861,7 @@ dash.calc('journal_counts', {
           if (a.status === 'ahead') li.append(el('span', 'ph-act-note', 'ещё впереди'));
           else if (isNum(num(a.channel_leads))) {
             const nl = el('span', 'ph-act-n'); nl.append(el('b', 'ph-act-l', int(a.channel_leads)), document.createTextNode(' ' + plural(num(a.channel_leads), ['заявка', 'заявки', 'заявок'])));
-            const nb = el('span', 'ph-act-n'); nb.append(el('b', 'ph-act-b', int(a.channel_bookings)), document.createTextNode(' ' + plural(num(a.channel_bookings), ['бронь', 'брони', 'броней'])));
+            const nb = el('span', 'ph-act-n'); nb.append(el('b', 'ph-act-b', int(a.channel_bookings)), document.createTextNode(' ' + plural(num(a.channel_bookings), ['пакет', 'пакета', 'пакетов'])));
             li.append(nl, nb);
           } else li.append(el('span', 'ph-act-note', 'канал не выбран'));
           if (num(a.followers)) li.append(el('span', 'ph-act-note', `+${int(a.followers)} подп.`));
@@ -3969,11 +3969,11 @@ dash.calc('journal_counts', {
     const [pf, pt] = pl.split(' — ');
     const MONTHS_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
     const inMonth = pf && pt && pf.slice(8, 10) === '01' && pf.slice(0, 7) === pt.slice(0, 7);
-    const bookLabel = inMonth ? 'Брони, сделанные в ' + MONTHS_IN[Number(pf.slice(5, 7)) - 1] : 'Брони, сделанные за период';
+    const bookLabel = inMonth ? 'Пакеты, проданные в ' + MONTHS_IN[Number(pf.slice(5, 7)) - 1] : 'Пакеты, проданные за период';
     const tg = rowsOf('kpi').find((r) => r.metric === 'target_cpb');
     const cpbNote = tg && isNum(num(tg.value)) ? el('div', 'ph-kpi-goal', 'Цель — ' + money(tg.value)) : null;
     for (const [m, label, extra] of [['visits_total', 'Все заходы на сайт', 'total'], ['visits_search', 'Заходы из всех поисковиков', 'search'],
-      ['leads_all', 'Заявки'], ['leads_qualified', 'Целевые заявки'], ['bookings_all', bookLabel], ['cpb', 'Цена брони из Директа'], ['cost', 'Расход на Директ, с НДС 22%']]) {
+      ['leads_all', 'Заявки'], ['leads_qualified', 'Целевые заявки'], ['bookings_all', bookLabel], ['cpb', 'Цена пакета из Директа'], ['cost', 'Расход на Директ, с НДС 22%']]) {
       if (!K[m]) continue;
       if ((m === 'cpb' || m === 'cost') && !modOn('direct')) continue;
       if (m.startsWith('visits_') && !modOn('metrika')) continue;

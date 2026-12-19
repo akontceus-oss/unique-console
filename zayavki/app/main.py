@@ -2084,6 +2084,9 @@ def register(app: FastAPI) -> None:
             row["source_name"] = l.source.name if l.source else ""
             row["ym_client_ids"] = (l.ym_client_ids or "").split()
             row["merges"] = merges.get(l.id, [])
+            # Андрей 19.12.2026: в консоли считаем пакеты — бронь на две комнаты или «Медиум + Премиум» = 2 пакета
+            from .manager_stats import pkg_counts
+            row["packages"] = max(1, sum(pkg_counts([l]).values())) if l.booking_date or l.package else 1
             out.append(row)
         return {"now": at.isoformat(), "leads": out}
 
