@@ -2075,3 +2075,23 @@ def test_promos_from_site(env):
     promos.refresh(force=True, get=lambda url: (_ for _ in ()).throw(OSError("сайт недоступен")))
     assert len(promos.all_promos()) == 2                                       # сайт не ответил — список прежний
     promos.reset()
+
+
+def test_export_has_booking_slot_and_packages_only_current_rooms(env):
+    """Андрей 19.12.2026: консоль считала 112 праздников против 108 в панели — в выгрузке не было времени
+    и комнаты брони. И 108 праздников давали 112 пакетов: пакет старой комнаты оставался после смены комнаты."""
+    from app.db import session_scope
+    from app.manager_stats import pkg_counts
+    from app.models import Lead
+
+    with session_scope() as s:
+        l = Lead(phone="+79260000111", phone_norm="79260000111", channel="manual", status="бронь оплачена",
+                 created_at=datetime(2026, 11, 5, 10), updated_at=datetime(2026, 11, 5, 10),
+                 booking_date=date(2026, 12, 26), booking_time="14:00", booking_room="Сингапур", package="Премиум",
+                 booking_room_packages='{"Монако": "Премиум", "Сингапур": "Премиум"}')
+        s.add(l)
+        s.flush()
+        assert sum(pkg_counts([l]).values()) == 1
+    exp = TestClient(env).get("/api/export/leads", headers={"x-export-token": "out-tok"}).json()["leads"]
+    row = [r for r in exp if r["booking_date"] == "2026-12-26"][0]
+    assert row["booking_time"] == "14:00" and row["booking_room"] == "Сингапур"

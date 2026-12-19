@@ -178,13 +178,16 @@ def pkg_counts(leads: list[Lead]) -> dict[str, int]:
     """Сколько каких пакетов в бронях. Пакет каждой комнаты (booking_room_packages) — главный источник: бронь
     на Монако и Барселону по «Медиуму» — 2 Медиума (12.12.2026: раньше считалась как один). Нет пакетов по
     комнатам — по полю «Пакет»: «Медиум + Премиум» — по одному каждого, «Мини ×2» — два Мини."""
-    import json
     from .models import PACKAGES
     out = {p: 0 for p in reversed(PACKAGES)}            # Премиум, Медиум, Стандарт, Мини
+    from .booking import room_packages
+
     for l in leads:
+        # только комнаты, которые сейчас в брони (Андрей 19.12.2026: комнату сменили — пакет старой комнаты
+        # оставался в данных и считался вторым пакетом: 108 праздников давали 112 пакетов вместо 110)
         try:
-            per_room = [v for v in json.loads(l.booking_room_packages or "{}").values() if v in out]
-        except (ValueError, AttributeError):
+            per_room = [v for v in room_packages(l).values() if v in out]
+        except (ValueError, AttributeError, TypeError):
             per_room = []
         if per_room:
             for v in per_room:
