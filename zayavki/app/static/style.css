@@ -2200,3 +2200,6 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .sal-nopkg b:first-child { font-weight: 700; }
 .sal-red { color: #c0264b; font-weight: 700; }
 .sal-nopkg b, .sal-nopkg span { color: #c0264b !important; }
+/* расписание: менеджер не выбран, а нажали на день — поле красное (Андрей 20.12.2026) */
+#cal-manager.need-pick { border: 2px solid #c0264b; background: #fdecef; animation: cal-need .5s ease 2; }
+@keyframes cal-need { 50% { box-shadow: 0 0 0 4px rgba(192, 38, 75, .25); } }
