@@ -2194,3 +2194,9 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
   #user-form button::before { position: absolute; inset: 0; margin: auto; }
 }
 @media (min-width: 761px) { #user-form .u-phone { flex: 1 1 0; min-width: 160px; } #user-form .u-phone input { width: 100%; } }
+
+/* зарплата: бронь без пакета — красным (Андрей 20.12.2026) */
+.sal-nopkg, .sal-nopkg i { color: #c0264b !important; }
+.sal-nopkg b:first-child { font-weight: 700; }
+.sal-red { color: #c0264b; font-weight: 700; }
+.sal-nopkg b, .sal-nopkg span { color: #c0264b !important; }

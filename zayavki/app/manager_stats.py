@@ -207,7 +207,7 @@ def pkg_counts(leads: list[Lead]) -> dict[str, int]:
 # Андрей 18.12.2026: по 500 ₽ — первые 2 брони на каждую смену месяца (3 смены — 6 броней), остальные — по 3000 ₽
 SALARY = {"shift": 1000, "cheap": 500, "cheap_per_day": 2, "rich": 3000,
           # Андрей 20.12.2026: брони сверх плана — по пакету, начиная с самых дорогих (Премиум → Медиум → Стандарт → Мини);
-          # бронь без пакета — как Мини
+          # бронь без пакета сверх плана не оплачивается — в карточке красным «N без пакета» (выбрать пакет в журнале)
           "over": {"Премиум": 3000, "Медиум": 2500, "Стандарт": 2000, "Мини": 500}}
 OVER_ORDER = ["Премиум", "Медиум", "Стандарт", "Мини"]
 
@@ -219,7 +219,7 @@ def over_pay(packages: dict, no_package: int, over: int) -> list[dict]:
         have = no_package if name == "без пакета" else packages.get(name, 0)
         n = min(left, have)
         if n:
-            rate = SALARY["over"]["Мини" if name == "без пакета" else name]
+            rate = 0 if name == "без пакета" else SALARY["over"][name]
             rows.append({"package": name, "count": n, "rate": rate, "sum": n * rate})
             left -= n
     return rows
