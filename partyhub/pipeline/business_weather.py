@@ -228,14 +228,15 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
         _score(parties / exp_m) if exp_m else None,
         scale=max(cap, parties), mark=max(fc_m, parties) or None, mark_label="прогноз на месяц")
     # 3. целевые заявки в работе: хватит ли их, чтобы добрать брони на 2 недели вперёд
-    conv_bad = float(econ.get("conversion_bad") or 0.35)
-    conv_good = float(econ.get("conversion_good") or 0.50)
-    conv_top = float(econ.get("conversion_top") or 0.60)
+    # Андрей 20.12.2026: пороги общей конверсии (брони из всех заявок): ниже 25% — плохо, от 35% — хорошо, 45% — отлично
+    conv_bad = float(econ.get("conversion_bad") or 0.25)
+    conv_good = float(econ.get("conversion_good") or 0.35)
+    conv_top = float(econ.get("conversion_top") or 0.45)
     in_work = qualified_in_work(session, today)
     end14 = today + timedelta(days=13)
     need14 = max(0.0, season.norm_sum(today, end14) - _booked_count(session, today, end14))
     q30, b30 = qualified_conversion(session, today - timedelta(days=30), today - timedelta(days=1))
-    conv_use = min(conv_top, max(conv_bad, b30 / q30)) if q30 >= 20 else conv_good  # наша конверсия, не цель
+    conv_use = min(0.8, max(0.2, b30 / q30)) if q30 >= 20 else 0.5  # наша конверсия из целевых, не цель
     need_lw = need14 / conv_use if need14 else 0
     add("in_work", "Целевые в работе", in_work,
         (f"нужно ~{r0(need_lw)}: добрать ~{r0(need14)} броней на 2 недели при конверсии {conv_use * 100:.0f}%") if need14

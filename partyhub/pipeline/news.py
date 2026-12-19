@@ -27,7 +27,7 @@ from ..models import AdStat, DirectBalance, Lead, SeoPosition
 KEEP_DAYS = 7
 ANOMALY = 0.30
 DEFAULTS = {"cpl_bad": 3000, "cpl_good": 1500, "cpb_bad": 14000, "cpb_good": 10000, "in_work_bad": 25, "in_work_good": 45,
-            "conversion_bad": 0.40, "conversion_good": 0.50, "ahead_bad": 60, "ahead_good": 90,
+            "conversion_bad": 0.25, "conversion_good": 0.35, "ahead_bad": 60, "ahead_good": 90,
             "balance_days_bad": 5}
 WATCH_SOURCES = {"gis": "2ГИС", "ozon": "Ozon", "instagram": "Instagram", "kp": "«Комсомольскую правду»", "timeout": "Time Out"}
 
