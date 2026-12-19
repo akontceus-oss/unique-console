@@ -1831,7 +1831,7 @@ async function renderCalendar() {
   const month = `${m0.getFullYear()}-${pad(m0.getMonth() + 1)}`;
   $("#cal-title").textContent = m0.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
   const sel = $("#cal-manager"), keep = sel.value;
-  sel.innerHTML = state.meta.managers.filter((x) => x.active).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  sel.innerHTML = '<option value="">— выберите —</option>' + state.meta.managers.filter((x) => x.active).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
   if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
   const shifts = await api("/api/shifts?month=" + month);
   cal.byDay = {};
@@ -1876,7 +1876,8 @@ function paintCell(el) {
 }
 $("#calendar").addEventListener("pointerdown", (e) => {
   const el = e.target.closest(".d");
-  if (!el || !calManager()) return;
+  if (!el || !canSchedule()) return;
+  if (!calManager()) return needManager();
   if (el.classList.contains("locked")) return toast("Прошедшие дни меняют только директор и разработчик");
   e.preventDefault();
   cal.painting = hasShift(el.dataset.day, calManager()) ? "off" : "on";
@@ -1896,25 +1897,19 @@ window.addEventListener("pointerup", () => {
 $("#calendar").addEventListener("click", (e) => {
   const h = e.target.closest(".dow");
   if (!h) return;
+  if (canSchedule() && !calManager()) return needManager();
   const mid = calManager(), days = cal.days.filter((d) => d.dow === +h.dataset.dow).map((d) => d.key);
   setDays(days, !days.every((d) => hasShift(d, mid)));
 });
-$("#cal-manager").onchange = markSelected;
-$("#cal-all").onclick = () => setDays(cal.days.map((d) => d.key), true);
-$("#cal-clear").onclick = () => {
-  const name = $("#cal-manager").selectedOptions[0]?.textContent || "";
-  if (confirm(`Снять ${name} со всех смен этого месяца?`)) setDays(cal.days.map((d) => d.key), false);
-};
+// нажали на день, а менеджер не выбран — поле «Ставим на смену» загорается красным
+function needManager() {
+  const sel = $("#cal-manager");
+  sel.classList.remove("need-pick"); void sel.offsetWidth; sel.classList.add("need-pick");
+  toast("Сначала выберите, кого ставим на смену");
+}
+$("#cal-manager").onchange = () => { $("#cal-manager").classList.remove("need-pick"); markSelected(); };
 $("#cal-prev").onclick = () => { state.calMonth.setMonth(state.calMonth.getMonth() - 1); renderCalendar(); };
 $("#cal-next").onclick = () => { state.calMonth.setMonth(state.calMonth.getMonth() + 1); renderCalendar(); };
-$("#cal-copy").onclick = async () => {
-  const src = prompt("Скопировать неделю, начиная с понедельника (ДД.ММ.ГГГГ):");
-  if (!src) return;
-  const dst = prompt("На неделю, начиная с понедельника (ДД.ММ.ГГГГ):");
-  if (!dst) return;
-  try { const r = await api("/api/shifts/copy-week", { method: "POST", body: { src, dst } }); toast(`Скопировано смен: ${r.created}`); renderCalendar(); }
-  catch (err) { toast(esc(err.message)); }
-};
 
 // ------------------------------------------------------------ менеджеры
 // роль можно сменить прямо в таблице; «Разработчик» и «Директор» назначает только руководитель
