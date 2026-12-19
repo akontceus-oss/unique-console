@@ -2757,17 +2757,18 @@ async function renderSalary() {
         <div><b>${m.sold}</b><span>${word(m.sold, "бронь", "брони", "броней")}</span></div>
         <div><b>${m.conversion == null ? "—" : m.conversion + "%"}</b><span>квалиф. → бронь</span></div>
       </div>
-      <p class="sal-pk">${m.sold} ${word(m.sold, "бронь", "брони", "броней")} <span>(${Object.entries(m.packages || {}).map(([k, c]) => `${k} ${c}`).join(" · ")}${m.no_package ? ` · без пакета ${m.no_package}` : ""})</span></p>
+      <p class="sal-pk">${m.sold} ${word(m.sold, "бронь", "брони", "броней")} <span>(${Object.entries(m.packages || {}).map(([k, c]) => `${k} ${c}`).join(" · ")}${m.no_package ? ` · <b class="sal-red">без пакета ${m.no_package}</b>` : ""})</span></p>
       <div class="sal-calc">
         <div><span>${m.shifts} ${word(m.shifts, "смена", "смены", "смен")} × ${n(R.shift)} ₽</span><b>${rub(m.pay_shifts)}</b></div>
         <div><span>${m.cheap} ${word(m.cheap, "бронь", "брони", "броней")} × ${n(R.cheap)} ₽ <i>первые ${R.cheap_per_day * m.shifts}: ${R.cheap_per_day} × ${m.shifts} ${word(m.shifts, "смена", "смены", "смен")}</i></span><b>${rub(m.pay_cheap)}</b></div>
-        <div><span>${m.rich} ${word(m.rich, "бронь", "брони", "броней")} × ${n(R.rich)} ₽ <i>сверх ${R.cheap_per_day * m.shifts}</i></span><b>${rub(m.pay_rich)}</b></div>
+        ${(m.over || []).filter((o) => o.rate).map((o) => `<div><span>${o.count} × ${n(o.rate)} ₽ <i>сверх плана · ${esc(o.package)}</i></span><b>${rub(o.sum)}</b></div>`).join("")}
+        ${m.no_package ? `<div class="sal-nopkg"><span><b>${m.no_package}</b> ${word(m.no_package, "бронь", "брони", "броней")} без пакета <i>выберите пакет в журнале — тогда посчитается</i></span><b>?</b></div>` : ""}
       </div>
       <footer class="sal-total"><span>Зарплата</span><b>${rub(m.total)}</b></footer>
     </article>`;
   $("#salary").innerHTML = `
     <div class="sal-fund"><div><span>Фонд зарплаты ${MONTH_IN[mo - 1]}</span><b>${rub(r.fund)}</b></div>
-      <p class="muted small">Смена по расписанию — ${n(R.shift)} ₽. Брони — по дню оформления (предоплаты): по ${n(R.cheap)} ₽ — первые ${R.cheap_per_day} брони на каждую смену за период (3 смены — ${R.cheap_per_day * 3} броней), остальные — по ${n(R.rich)} ₽. Бронь считается по пакетам: «Премиум + Медиум» — 2 брони. Конверсия — из квалифицированных заявок месяца в брони.</p></div>
+      <p class="muted small">Смена по расписанию — ${n(R.shift)} ₽. Брони — по дню оформления (предоплаты): по ${n(R.cheap)} ₽ — первые ${R.cheap_per_day} брони на каждую смену за период (3 смены — ${R.cheap_per_day * 3} броней), брони сверх этого — по пакету, начиная с самых дорогих: Премиум — ${n(R.over["Премиум"])} ₽, Медиум — ${n(R.over["Медиум"])} ₽, Стандарт — ${n(R.over["Стандарт"])} ₽, Мини — ${n(R.over["Мини"])} ₽. Бронь без пакета сверх плана не оплачивается, пока в журнале не выбран пакет. Бронь считается по пакетам: «Премиум + Медиум» — 2 брони. Конверсия — из квалифицированных заявок месяца в брони.</p></div>
     <div class="sal-grid">${r.managers.map(card).join("") || '<p class="muted">Нет менеджеров со сменами или бронями в этом месяце.</p>'}</div>`;
 }
 $("#s-prev").onclick = () => { const [y, m] = sal.month.split("-").map(Number); const d = new Date(y, m - 2, 1); sal.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderSalary(); };
