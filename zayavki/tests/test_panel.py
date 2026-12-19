@@ -2095,3 +2095,15 @@ def test_export_has_booking_slot_and_packages_only_current_rooms(env):
     exp = TestClient(env).get("/api/export/leads", headers={"x-export-token": "out-tok"}).json()["leads"]
     row = [r for r in exp if r["booking_date"] == "2026-12-26"][0]
     assert row["booking_time"] == "14:00" and row["booking_room"] == "Сингапур"
+
+
+def test_salary_over_plan_by_package():
+    """Пример Андрея 20.12.2026: 10 смен, 50 броней (Мини 2, Стандарт 13, Медиум 15, Премиум 20).
+    Смены 10 000, первые 20 по 500 — 10 000, сверх 30: Премиум 20 × 3000 + Медиум 10 × 2500 = 85 000. Итого 105 000."""
+    from app.manager_stats import SALARY, over_pay
+    over = over_pay({"Мини": 2, "Стандарт": 13, "Медиум": 15, "Премиум": 20}, 0, 50 - 2 * 10)
+    assert [(o["package"], o["count"], o["sum"]) for o in over] == [("Премиум", 20, 60000), ("Медиум", 10, 25000)]
+    assert 10 * SALARY["shift"] + 20 * SALARY["cheap"] + sum(o["sum"] for o in over) == 105000
+    # мало дорогих — дальше Стандарт, Мини, затем брони без пакета (как Мини)
+    over = over_pay({"Премиум": 1, "Стандарт": 1, "Мини": 1}, 2, 5)
+    assert [(o["package"], o["count"], o["rate"]) for o in over] == [("Премиум", 1, 3000), ("Стандарт", 1, 2000), ("Мини", 1, 500), ("без пакета", 2, 500)]
