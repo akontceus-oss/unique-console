@@ -16,6 +16,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 ROOT = Path(__file__).resolve().parent.parent
 
 
+# направления, у которых нет броней и своей базы заявок — только сайт и поиск (Андрей 19.12.2026: личный сайт — как SEO-проект)
+SITE_ONLY_KINDS = frozenset({"seo", "personal"})
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -28,6 +32,7 @@ class Settings(BaseSettings):
     phone_region: str = "AM"  # регион по умолчанию для разбора телефонов
     business_name: str = "Детский развлекательный центр"
     business_kind: str = "party"  # party — праздники, hotel — заезды, seo — только сайт и поиск, dental — стоматологии (приёмы) (Андрей 13.12.2026: консоль и для гостиниц)
+    business_subkind: str = ""  # подтип направления (projects.BUSINESS_SUBKINDS): у «Личного сайта» — photographer (Андрей 19.12.2026)
     modules_off: str = ""  # выключенные блоки «Подключений» через запятую (projects.MODULES)
     rules_file: str = str(ROOT / "config" / "rules.yaml")
 

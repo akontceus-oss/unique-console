@@ -22,7 +22,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..config import get_settings, load_rules
+from ..config import SITE_ONLY_KINDS, get_settings, load_rules
 from ..models import Lead
 
 KINDS = [(75, "sun", "Солнечно"), (55, "part", "Переменная облачность"), (35, "cloud", "Облачно"), (0, "rain", "Дождь")]
@@ -181,7 +181,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     from .seasonality import Season
 
     season = Season(session, today)
-    unit = {"hotel": "Заезды", "seo": "Заявки", "dental": "Приёмы"}.get(get_settings().business_kind, "Праздники")
+    unit = {"hotel": "Заезды", "seo": "Заявки", "personal": "Заявки", "dental": "Приёмы"}.get(get_settings().business_kind, "Праздники")
     # 1. брони на 30 дней вперёд — от прогноза: сколько праздников ждём на эти дни и сколько из них обычно
     #    уже записано к сегодняшнему дню (остальные запишутся позже — это нормально)
     end30 = today + timedelta(days=29)
@@ -252,7 +252,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     hide = ({"cpl", "cpb"} if not st.module_on("direct") else set()) | \
            ({"seo"} if not st.module_on("topvisor") else set())
     # Андрей 17.12.2026: у SEO-проекта нет броней, праздников и заявок в работе — пока только «Запросы в топ-10»
-    seo_only = st.business_kind == "seo"
+    seo_only = st.business_kind in SITE_ONLY_KINDS
     if seo_only:
         hide |= {g["key"] for g in gauges if g["key"] not in SEO_GAUGES}
     hide |= KIND_HIDE_GAUGES.get(st.business_kind, set())

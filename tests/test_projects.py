@@ -537,7 +537,8 @@ def test_megafon_keys_go_from_console_to_panel(client, monkeypatch):
 def test_create_with_business_kind(client):
     """Андрей 17.12.2026: направление бизнеса выбирается из списка при создании проекта."""
     lst = client.get("/api/projects", auth=AUTH).json()
-    assert lst["kinds"] == {"party": "Детские дни рождения", "hotel": "Гостиницы и отели", "seo": "SEO-проект", "dental": "Стоматологии"}
+    assert lst["kinds"] == {"party": "Детские дни рождения", "hotel": "Гостиницы и отели", "seo": "SEO-проект", "dental": "Стоматологии",
+                            "personal": "Личный сайт"}
     assert client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Зубы", "business_kind": "x"}).status_code == 422
     assert client.get("/api/projects", auth=AUTH).json()["projects"] == []  # с неверным направлением проект не создан
     r = client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Зубы", "slug": "zuby", "business_kind": "dental"})
@@ -563,3 +564,28 @@ def test_hotel_gauges_and_gbp_tile():
     assert traffic_tile("referral", "", "", "maps.google.com") == "gbp"
     assert traffic_tile("referral", "", "", "Яндекс Карты") == "maps"
     assert traffic_tile("organic", "Google", "") == "search_google"
+
+
+def test_personal_site_kind_with_subkind(client):
+    """Андрей 19.12.2026: направление «Личный сайт» с подтипом «Фотограф»; ведёт себя как SEO-проект."""
+    from partyhub.config import SITE_ONLY_KINDS
+
+    assert {"seo", "personal"} <= SITE_ONLY_KINDS
+    r = client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Сайт Кристина", "slug": "kristina", "business_kind": "personal"})
+    assert r.status_code == 200
+    base = "/p/kristina/api/project"
+    v = client.get(base, auth=AUTH).json()
+    assert v["business_kind"] == "personal" and v["business_subkind"] == "" and v["subkinds"] == {"personal": {"photographer": "Фотограф"}}
+    assert v["goal_fields"]["average_check"]["label"].startswith("Средний чек заявки")
+    assert client.post(f"{base}/settings", auth=AUTH, headers=H, json={"business_subkind": "x"}).status_code == 422
+    assert client.post(f"{base}/settings", auth=AUTH, headers=H, json={"business_subkind": "photographer"}).status_code == 200
+    assert client.get(base, auth=AUTH).json()["business_subkind"] == "photographer"
+    p = client.get("/api/projects", auth=AUTH).json()["projects"][0]
+    assert p["kind"] == "personal" and p["kind_title"] == "Личный сайт · Фотограф"
+    meta = client.get("/p/kristina/api/datasets", auth=AUTH).json()["meta"][0]
+    assert meta["kind"] == "personal" and meta["subkind"] == "photographer"
+    # у направления без подтипов подтип не принимается, а при смене направления прежний стирается
+    assert client.post(f"{base}/settings", auth=AUTH, headers=H, json={"business_kind": "seo", "business_subkind": "photographer"}).status_code == 422
+    assert client.post(f"{base}/settings", auth=AUTH, headers=H, json={"business_kind": "seo"}).status_code == 200
+    v = client.get(base, auth=AUTH).json()
+    assert v["business_kind"] == "seo" and v["business_subkind"] == ""

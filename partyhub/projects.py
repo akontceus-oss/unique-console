@@ -68,6 +68,7 @@ def _utcnow() -> datetime:
 INTEGRATIONS: list[dict[str, Any]] = [
     {"id": "general", "title": "Проект", "group": "base", "fields": [
         ("business_name", "Название для отчётов", False), ("business_kind", "Направление бизнеса", False),
+        ("business_subkind", "Подтип", False),
         ("timezone", "Часовой пояс", False),
         ("currency", "Валюта (код)", False), ("currency_symbol", "Знак валюты", False),
         ("phone_region", "Страна телефонов (RU, AM…)", False)]},
@@ -134,7 +135,16 @@ NEW_PROJECT_ON = {"weather", "bookings", "forms", "direct", "metrika"}
 # направление бизнеса; выбирается при создании проекта и меняется в «Подключениях».
 # Андрей 13.12.2026: SEO-проект — только сайт и поиск, без броней. 17.12.2026: названия-направления, + стоматологии
 BUSINESS_KINDS = {"party": "Детские дни рождения", "hotel": "Гостиницы и отели", "seo": "SEO-проект",
-                  "dental": "Стоматологии"}
+                  "dental": "Стоматологии", "personal": "Личный сайт"}
+# подтипы направления (Андрей 19.12.2026: «сайт личный, подтип: фотограф»); у направлений без подтипов поле не показывается
+BUSINESS_SUBKINDS: dict[str, dict[str, str]] = {"personal": {"photographer": "Фотограф"}}
+
+
+def kind_title(kind: str, subkind: str = "") -> str:
+    """«Личный сайт · Фотограф» — для списка проектов."""
+    title = BUSINESS_KINDS.get(kind, "")
+    sub = BUSINESS_SUBKINDS.get(kind, {}).get(subkind or "")
+    return f"{title} · {sub}" if title and sub else title
 
 FIELDS = {key: (label, secret) for block in INTEGRATIONS for key, label, secret in block["fields"]}
 FIELDS["modules_off"] = ("Выключенные блоки через запятую", False)
@@ -392,6 +402,13 @@ def update_settings(slug: str, values: dict[str, Any]) -> Project:
         if not p:
             raise KeyError(slug)
         plain, secret = json.loads(p.settings_json or "{}"), _decrypt(p.secrets_enc)
+        # подтип должен подходить направлению; при смене направления неподходящий подтип стирается
+        kind = str(values.get("business_kind") or plain.get("business_kind") or "party")
+        subs = BUSINESS_SUBKINDS.get(kind, {})
+        if values.get("business_subkind") and str(values["business_subkind"]).strip() not in subs:
+            raise ValueError("Подтип: " + (", ".join(subs.values()) if subs else f"у направления «{BUSINESS_KINDS.get(kind, kind)}» подтипов нет"))
+        if "business_subkind" not in values and plain.get("business_subkind") not in subs:
+            plain.pop("business_subkind", None)
         for k, v in values.items():
             if k == "rules":
                 p.rules_json = json.dumps(v or {}, ensure_ascii=False)
@@ -440,6 +457,7 @@ def public_view(p: Project) -> dict:
                        "connected": bool(b["fields"]) and b["id"] not in ("general", "weather") and _connected(fields)})
     return {"slug": p.slug, "name": p.name, "webhook_token": plain.get("webhook_token", ""), "blocks": blocks,
             "groups": [{"id": g, "title": t} for g, t in GROUPS], "kinds": BUSINESS_KINDS,
+            "subkinds": BUSINESS_SUBKINDS, "business_subkind": plain.get("business_subkind") or "",
             "business_kind": plain.get("business_kind") or "party", "modules_off": sorted(off),
             "rules": project_rules(p), "archived_at": _iso(p.archived_at), "purge_at": _iso(p.purge_at)}
 

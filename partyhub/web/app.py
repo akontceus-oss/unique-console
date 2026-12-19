@@ -291,7 +291,7 @@ def api_projects(status: str = "active", user: str = Depends(auth)) -> dict:
     for p in P.list_projects(archived=status == "archived"):
         view = P.public_view(p)
         out.append({"slug": p.slug, "name": p.name, "url": f"/p/{p.slug}/",
-                    "kind": view["business_kind"], "kind_title": P.BUSINESS_KINDS.get(view["business_kind"], ""),
+                    "kind": view["business_kind"], "kind_title": P.kind_title(view["business_kind"], view["business_subkind"]),
                     "connected": [b["title"] for b in view["blocks"] if b["connected"]],
                     "archived_at": view["archived_at"], "purge_at": view["purge_at"]})
     return {"projects": out, "archive_days": P.ARCHIVE_DAYS, "kinds": P.BUSINESS_KINDS}
@@ -357,7 +357,7 @@ GOAL_LABELS = {"target_cpl": "Цена заявки из Директа, {cur}",
 
 
 def _unit(kind: str) -> str:
-    return {"hotel": "брони", "seo": "заявки", "dental": "приёма"}.get(kind, "праздника")
+    return {"hotel": "брони", "seo": "заявки", "personal": "заявки", "dental": "приёма"}.get(kind, "праздника")
 
 
 @app.post("/api/project/modules")
@@ -749,7 +749,7 @@ def api_datasets(days: int = Query(30, ge=1, le=365), end: date | None = None, u
         data = datasets(s, d1, d2)
     st = get_settings()
     data["meta"] = [{"currency": st.currency_symbol, "business": st.business_name, "mode": st.direct_mode,
-                     "kind": st.business_kind or "party", "off": [m for m in st.modules_off.split(",") if m],
+                     "kind": st.business_kind or "party", "subkind": st.business_subkind or "", "off": [m for m in st.modules_off.split(",") if m],
                      "from": d1.isoformat(), "to": d2.isoformat()}]
     return JSONResponse(data)
 

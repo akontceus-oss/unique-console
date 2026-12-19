@@ -21,7 +21,7 @@ from statistics import median
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..config import get_settings, load_rules
+from ..config import SITE_ONLY_KINDS, get_settings, load_rules
 from ..models import AdStat, Lead, SeoPosition
 
 KEEP_DAYS = 7
@@ -121,7 +121,7 @@ def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dic
             add(today, f"Заявка из Директа дешёвая: {_money(cpl)}", f"за 7 дней {leads7} {_pl(leads7, 'заявка', 'заявки', 'заявок')} на {_money(cost7)}", "good", order=3)
     booked = list(load_rules()["leads"]["booked_statuses"])
     m30 = today - timedelta(days=29)
-    seo_only = get_settings().business_kind == "seo"  # Андрей 17.12.2026: у SEO-проекта броней и заявок нет
+    seo_only = get_settings().business_kind in SITE_ONLY_KINDS  # Андрей 17.12.2026: у SEO-проекта броней и заявок нет
     cost30 = float(session.scalar(select(func.sum(AdStat.cost)).where(AdStat.platform == "direct", AdStat.date.between(m30, today))) or 0)
     book30 = session.scalar(select(func.count()).select_from(Lead).where(
         Lead.source_detail == "direct", Lead.status.in_(booked), Lead.booked_at >= m30, Lead.booked_at <= today)) or 0
