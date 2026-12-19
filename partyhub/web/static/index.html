@@ -308,6 +308,7 @@ window.PH = {
 .ph-news li > .ph-trend { flex: none; font-size: 12px; padding: 3px 10px; }
 /* Андрей 16.12.2026: лента по дням — компактнее; пометка справа — тем же размером, что и текст */
 .ph-feed { display: grid; gap: 14px; }
+.ph-bal.is-bad .ph-kpi-value { color: #b3245c; } .ph-bal.is-mid .ph-kpi-value { color: #c27a12; }
 .ph-feed-d { display: inline-block; min-width: 3.6em; margin-right: 8px; font-size: 12px; color: #8a8f98; font-variant-numeric: tabular-nums; }
 .ph-news-feed li.is-good b { color: #2f6b0e; } .ph-news-feed li.is-bad b { color: #a0204f; }
 .ph-feed .ph-news li { padding: 5px 0; line-height: 1.35; }
@@ -5111,6 +5112,22 @@ dash.calc('journal_counts', {
       const qNote = m === 'leads_qualified' && isNum(num(K[m].share))
         ? el('div', 'ph-kpi-goal', `${pct(K[m].share)} от заявок` + (isNum(num(K[m].previous_share)) ? `, было ${pct(K[m].previous_share)}` : '')) : null;
       kp.append(dashTile(K[m], label, sg.length ? siteRows(sg, true) : m === 'cpb' ? cpbNote : qNote));
+    }
+    // Андрей 19.12.2026: остаток на счёте Директа и на сколько дней хватит
+    const bal = rowsOf('direct_balance')[0];
+    if (bal && modOn('direct') && !isSeo()) {
+      const card = el('div', 'ph-card ph-bal');
+      card.append(el('div', 'ph-kpi-label', 'Остаток на счёте Директа'), el('div', 'ph-kpi-value', money(bal.amount)));
+      const dl = num(bal.days_left);
+      if (isNum(dl)) {
+        const n = Math.round(dl);
+        const note = el('div', 'ph-kpi-goal', `хватит на ~${n} ${plural(n, ['день', 'дня', 'дней'])} при расходе ~${money(bal.per_day)} в день, без НДС`);
+        if (dl < 5) card.classList.add('is-bad'); else if (dl < 10) card.classList.add('is-mid');
+        card.append(note);
+      }
+      const at = new Date(bal.at);
+      card.append(el('div', 'ph-kpi-foot', `по данным Директа на ${String(at.getDate()).padStart(2, '0')}.${String(at.getMonth() + 1).padStart(2, '0')} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`));
+      kp.append(card);
     }
     dashBookingsByDay();
     dashBookingsByMonth();

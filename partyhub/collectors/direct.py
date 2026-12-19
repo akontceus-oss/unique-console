@@ -11,6 +11,7 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import time
 from datetime import date
 
@@ -22,7 +23,12 @@ from ..config import get_settings
 from ..models import AdStat, CampaignSnapshot, DirectSliceStat, SearchQuery, SettingsChange
 from .base import Collector
 
+log = logging.getLogger(__name__)
+
 LIVE_HOST = "https://api.direct.yandex.com/json/"
+# Остаток общего счёта есть только в API Live 4 (метод AccountManagement), в v5 его нет.
+LIVE4_HOST = "https://api.direct.yandex.ru/live/v4/json/"
+SANDBOX_LIVE4_HOST = "https://api-sandbox.direct.yandex.ru/live/v4/json/"
 SANDBOX_HOST = "https://api-sandbox.direct.yandex.com/json/"
 SERVICE_VERSION = {"campaigns": "v501", "reports": "v5", "bidmodifiers": "v5"}
 
@@ -45,6 +51,8 @@ class DirectClient:
         if not token:
             raise ValueError("Не задан DIRECT_TOKEN")
         self.host = SANDBOX_HOST if sandbox else LIVE_HOST
+        self.live4 = SANDBOX_LIVE4_HOST if sandbox else LIVE4_HOST
+        self.token, self.login = token, client_login
         self.base = self.host + "v5/"
         self.headers = {"Authorization": f"Bearer {token}", "Accept-Language": "ru"}
         if client_login:
@@ -64,6 +72,23 @@ class DirectClient:
             e = data["error"]
             raise DirectError(e.get("error_code"), e.get("error_string"), e.get("error_detail", ""))
         return data.get("result", {})
+
+    def balance(self) -> tuple[float, str] | None:
+        """Остаток общего счёта (Андрей 19.12.2026): AccountManagement/Get в API Live 4.
+        None — у аккаунта нет общего счёта или доступа к нему."""
+        param: dict = {"Action": "Get"}
+        if self.login:
+            param["SelectionCriteria"] = {"Logins": [self.login]}
+        r = self.http.post(self.live4, json={"method": "AccountManagement", "token": self.token, "locale": "ru", "param": param})
+        r.raise_for_status()
+        data = r.json()
+        if "error_code" in data:
+            raise DirectError(data.get("error_code"), data.get("error_str"), data.get("error_detail", ""))
+        accounts = (data.get("data") or {}).get("Accounts") or []
+        if not accounts:
+            return None
+        a = accounts[0]
+        return float(a.get("Amount") or 0), a.get("Currency") or "RUB"
 
     # ------------------------------------------------------- отчёты ---
     def report(
@@ -286,10 +311,25 @@ class DirectCollector(Collector):
             self._client = DirectClient(s.direct_token, s.direct_client_login, sandbox=(s.direct_mode == "sandbox"))
         return self._client
 
+    def _save_balance(self, session: Session) -> None:
+        """Снимок остатка счёта. Ошибка здесь не мешает сбору статистики."""
+        from datetime import datetime
+
+        from ..models import DirectBalance
+
+        try:
+            b = self.client.balance()
+        except Exception as e:  # noqa: BLE001 — остаток — дополнение к статистике
+            log.warning("Директ: остаток счёта не получен: %s", e)
+            return
+        if b is not None:
+            session.add(DirectBalance(at=datetime.now(), amount=b[0], currency=b[1]))
+
     def configured(self) -> bool:
         return bool(self._client or get_settings().direct_token)
 
     def collect(self, session: Session, date_from: date, date_to: date) -> int:
+        self._save_balance(session)
         rows = self.client.report("CUSTOM_REPORT", AD_FIELDS, date_from, date_to)
         session.execute(delete(AdStat).where(AdStat.date.between(date_from, date_to), AdStat.platform == "direct"))
         # Строки с одинаковым ключом (площадки, различающиеся только регистром, «--» вместо группы

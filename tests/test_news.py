@@ -49,3 +49,36 @@ def test_news_seo_project_no_booking_thresholds(session, monkeypatch):
         assert not any(t.startswith(("Мало целевых", "Много целевых", "Броней на 30", "Заявка → бронь")) for t in titles)
     finally:
         config.get_settings.cache_clear()
+
+
+def test_direct_balance_client_tile_and_news(session):
+    """Андрей 19.12.2026: остаток на счёте Директа (API Live 4, AccountManagement) и новость «Пополнить Директ»."""
+    import json
+
+    import httpx
+
+    from partyhub.collectors.direct import DirectClient
+    from partyhub.models import DirectBalance
+    from partyhub.pipeline.news import daily_news, direct_balance
+
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["url"], seen["body"] = str(req.url), json.loads(req.content)
+        return httpx.Response(200, json={"data": {"Accounts": [{"Amount": "8200.50", "Currency": "RUB"}]}})
+
+    c = DirectClient("T", "crazydrift", sandbox=False, http=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert c.balance() == (8200.5, "RUB")
+    assert seen["url"].endswith("/live/v4/json/") and seen["body"]["method"] == "AccountManagement"
+    assert seen["body"]["param"]["SelectionCriteria"] == {"Logins": ["crazydrift"]}
+
+    today = date(2026, 12, 19)
+    for i in range(1, 8):  # 7 полных дней по 3 660 ₽ с НДС = 3 000 ₽ без НДС
+        session.add(AdStat(date=today - timedelta(days=i), platform="direct", campaign_id=1, campaign_name="c",
+                           network="SEARCH", placement="p", impressions=1, clicks=1, cost=3660))
+    session.add(DirectBalance(at=datetime(2026, 12, 19, 20, 55), amount=8200.5, currency="RUB"))
+    session.flush()
+    b = direct_balance(session, today)
+    assert b["per_day"] == 3000 and b["days_left"] == 2.7
+    top = daily_news(session, today)[0]
+    assert top["title"].startswith("Пополнить Директ") and top["tone"] == "bad"
