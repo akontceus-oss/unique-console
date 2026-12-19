@@ -205,7 +205,24 @@ def pkg_counts(leads: list[Lead]) -> dict[str, int]:
 # первые 2 брони дня — по 500 ₽, с 3-й брони дня — по 3 000 ₽. Бронь считается по пакетам: «Премиум + Медиум»
 # (две комнаты) — 2 брони, три комнаты — 3; без пакета — 1.
 # Андрей 18.12.2026: по 500 ₽ — первые 2 брони на каждую смену месяца (3 смены — 6 броней), остальные — по 3000 ₽
-SALARY = {"shift": 1000, "cheap": 500, "cheap_per_day": 2, "rich": 3000}
+SALARY = {"shift": 1000, "cheap": 500, "cheap_per_day": 2, "rich": 3000,
+          # Андрей 20.12.2026: брони сверх плана — по пакету, начиная с самых дорогих (Премиум → Медиум → Стандарт → Мини);
+          # бронь без пакета сверх плана не оплачивается — в карточке красным «N без пакета» (выбрать пакет в журнале)
+          "over": {"Премиум": 3000, "Медиум": 2500, "Стандарт": 2000, "Мини": 500}}
+OVER_ORDER = ["Премиум", "Медиум", "Стандарт", "Мини"]
+
+
+def over_pay(packages: dict, no_package: int, over: int) -> list[dict]:
+    """Сверхплановые брони — по пакетам от дорогих к дешёвым: [{package, count, rate, sum}]."""
+    rows, left = [], over
+    for name in OVER_ORDER + ["без пакета"]:
+        have = no_package if name == "без пакета" else packages.get(name, 0)
+        n = min(left, have)
+        if n:
+            rate = 0 if name == "без пакета" else SALARY["over"][name]
+            rows.append({"package": name, "count": n, "rate": rate, "sum": n * rate})
+            left -= n
+    return rows
 
 
 def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
@@ -235,11 +252,15 @@ def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
         cheap = min(sold, SALARY["cheap_per_day"] * n_sh)       # лимит «по 500» — 2 × смены за период, а не по дням
         rich = sold - cheap
         st = by_id.get(m.id, {})
+        packs = pkg_counts(pk.get(m.id, []))
+        no_pkg = sum(1 for l in pk.get(m.id, []) if not sum(pkg_counts([l]).values()))
+        over = over_pay(packs, no_pkg, rich)
+        pay_rich = sum(r["sum"] for r in over)
         rows.append({"id": m.id, "name": m.name, "color": m.color, "shifts": n_sh, "sold": cheap + rich,
-                     "packages": pkg_counts(pk.get(m.id, [])), "no_package": sum(1 for l in pk.get(m.id, []) if not sum(pkg_counts([l]).values())),
-                     "cheap": cheap, "rich": rich, "conversion": st.get("conversion"), "qualified": st.get("qualified", 0),
+                     "packages": packs, "no_package": no_pkg,
+                     "cheap": cheap, "rich": rich, "over": over, "conversion": st.get("conversion"), "qualified": st.get("qualified", 0),
                      "booked": st.get("booked", 0),
-                     "pay_shifts": n_sh * SALARY["shift"], "pay_cheap": cheap * SALARY["cheap"], "pay_rich": rich * SALARY["rich"],
-                     "total": n_sh * SALARY["shift"] + cheap * SALARY["cheap"] + rich * SALARY["rich"]})
+                     "pay_shifts": n_sh * SALARY["shift"], "pay_cheap": cheap * SALARY["cheap"], "pay_rich": pay_rich,
+                     "total": n_sh * SALARY["shift"] + cheap * SALARY["cheap"] + pay_rich})
     return {"from": d_from.isoformat(), "to": (d_to - timedelta(days=1)).isoformat(), "rates": SALARY, "managers": rows,
             "fund": sum(r["total"] for r in rows)}
