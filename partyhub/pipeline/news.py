@@ -138,14 +138,14 @@ def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dic
     m30 = today - timedelta(days=29)
     seo_only = get_settings().business_kind in SITE_ONLY_KINDS  # Андрей 17.12.2026: у SEO-проекта броней и заявок нет
     cost30 = float(session.scalar(select(func.sum(AdStat.cost)).where(AdStat.platform == "direct", AdStat.date.between(m30, today))) or 0)
-    book30 = session.scalar(select(func.count()).select_from(Lead).where(
+    book30 = session.scalar(select(func.coalesce(func.sum(func.coalesce(Lead.packages, 1)), 0)).select_from(Lead).where(
         Lead.source_detail == "direct", Lead.status.in_(booked), Lead.booked_at >= m30, Lead.booked_at <= today)) or 0
     if cost30 and book30:
         cpb = cost30 / book30
         if cpb > cfg["cpb_bad"]:
-            add(today, f"Бронь из Директа дорогая: {_money(cpb)}", f"за 30 дней {book30} {_pl(book30, 'бронь', 'брони', 'броней')} на {_money(cost30)}; порог {_money(cfg['cpb_bad'])}", "bad", order=3)
+            add(today, f"Пакет из Директа дорогой: {_money(cpb)}", f"за 30 дней {book30} {_pl(book30, 'пакет', 'пакета', 'пакетов')} на {_money(cost30)}; порог {_money(cfg['cpb_bad'])}", "bad", order=3)
         elif cpb < cfg["cpb_good"]:
-            add(today, f"Бронь из Директа дешёвая: {_money(cpb)}", f"за 30 дней {book30} {_pl(book30, 'бронь', 'брони', 'броней')} на {_money(cost30)}", "good", order=3)
+            add(today, f"Пакет из Директа дешёвый: {_money(cpb)}", f"за 30 дней {book30} {_pl(book30, 'пакет', 'пакета', 'пакетов')} на {_money(cost30)}", "good", order=3)
     iw = None if seo_only else qualified_in_work(session, today)
     if iw is None:
         pass
@@ -164,9 +164,9 @@ def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dic
     if ahead is None:
         pass
     elif ahead < cfg["ahead_bad"]:
-        add(today, f"Броней на 30 дней вперёд: {ahead}", f"меньше {cfg['ahead_bad']}", "bad", order=3)
+        add(today, f"Пакетов на 30 дней вперёд: {ahead}", f"меньше {cfg['ahead_bad']}", "bad", order=3)
     elif ahead > cfg["ahead_good"]:
-        add(today, f"Броней на 30 дней вперёд: {ahead}", f"больше {cfg['ahead_good']}", "good", order=3)
+        add(today, f"Пакетов на 30 дней вперёд: {ahead}", f"больше {cfg['ahead_good']}", "good", order=3)
 
     bal = direct_balance(session, today)
     if bal and bal["days_left"] is not None and bal["days_left"] < cfg.get("balance_days_bad", 5):

@@ -86,6 +86,7 @@ def _apply_crm(lead: Lead, rec: CrmRecord | None, all_records: list[CrmRecord]):
     lead.guests = rec.guests or next((r.guests for r in all_records if r.guests), None)
     lead.crm_external_id = f"{rec.entity}:{rec.external_id}"
     lead.status_raw = (rec.status_raw or "")[:64]
+    lead.packages = getattr(rec, "packages", None) or None
     if rec.entity == "panel":
         lead.qualified = (rec.status_raw or "").strip().lower() not in PANEL_UNQUALIFIED
     if rec.status in set(load_rules()["leads"]["booked_statuses"]):

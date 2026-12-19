@@ -78,6 +78,8 @@ def _booked_in(session, d1, d2) -> pd.DataFrame:
         df["is_direct"] = df["source_label"].isin(DIRECT_LABELS)
         df["is_booked"] = True
         df["is_spam"] = False
+        # Андрей 19.12.2026: брони считаем пакетами — бронь на две комнаты = 2
+        df["pk"] = df["packages"].fillna(1).clip(lower=1).astype(int) if "packages" in df else 1
     return df
 
 
@@ -104,8 +106,8 @@ def _totals(session, d1, d2) -> dict:
         direct_leads = int(len(direct))
         # брони — по дню брони, а не по дню заявки (см. _booked_in)
         bk = _booked_in(session, d1, d2)
-        direct_booked = int(bk["is_direct"].sum()) if not bk.empty else 0
-        all_booked = int(len(bk))
+        direct_booked = int(bk.loc[bk["is_direct"], "pk"].sum()) if not bk.empty else 0
+        all_booked = int(bk["pk"].sum()) if not bk.empty else 0
         revenue = float(bk.loc[bk["is_direct"], "amount"].sum()) if not bk.empty else 0.0
     # Статистики Директа за период нет совсем (Директ не подключён или не собран) — расход неизвестен,
     # а не ноль: иначе цена брони выходит «0 ₽, в пределах цели».
@@ -414,13 +416,13 @@ def channels(session: Session, d1: date, d2: date) -> list[dict]:
     if not bk.empty:
         bk["source_channel"] = bk["source_channel"].fillna("").replace("", NONE)
         bk["source_method"] = bk["source_method"].fillna("")
-    total_leads, total_booked = len(real), int(len(bk))
+    total_leads, total_booked = len(real), int(bk["pk"].sum()) if not bk.empty else 0
     rows = []
     names = list(dict.fromkeys(list(real["source_channel"]) + (list(bk["source_channel"]) if not bk.empty else [])))
     for name in names:
         g = real[real["source_channel"] == name]
         booked = bk[bk["source_channel"] == name] if not bk.empty else bk
-        n, b = int(len(g)), int(len(booked))
+        n, b = int(len(g)), int(booked["pk"].sum()) if not booked.empty else 0
         rows.append({
             "source": name,
             "leads": n,
@@ -496,8 +498,13 @@ def source_tiles(session: Session, d1: date, d2: date) -> list[dict]:
         real = df[~df["is_spam"]]
         return real["source_detail"].fillna("").value_counts().to_dict()
 
+    def count_pk(df: pd.DataFrame) -> dict:
+        if df.empty or "source_detail" not in df:
+            return {}
+        return df.assign(sd=df["source_detail"].fillna("")).groupby("sd")["pk"].sum().to_dict()
+
     n_leads = count(leads)
-    n_booked, p_booked = count(_booked_in(session, d1, d2)), count(_booked_in(session, p1, p2))  # по дню брони
+    n_booked, p_booked = count_pk(_booked_in(session, d1, d2)), count_pk(_booked_in(session, p1, p2))  # пакеты, по дню брони
     out = []
     for key, name in TILES:
         v = visits.get(key, 0) if has_cur or (key == "direct" and clicks) else None

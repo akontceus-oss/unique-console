@@ -2075,13 +2075,18 @@ def register(app: FastAPI) -> None:
         for l in leads:
             r = lead_out(l, at)
             row = {k: r[k] for k in ("id", "created_at", "updated_at", "channel", "phone_norm", "name", "source", "utm",
-                                     "manager", "status", "refusal_reason", "package", "booking_date",
+                                     "manager", "status", "refusal_reason", "package", "booking_date", "booking_time", "booking_room",
                                      "prepaid_at", "prepaid_amount", "holiday_date")}
             # тег «Как узнали» отдельно группой и каналом: консоль считает по нему источник
+            # время и комната брони — консоль по ним считает праздники как журнал панели (Андрей 19.12.2026:
+            # без них консоль считала все заявки с датой праздника — 112 против 108 в панели)
             row["source_group"] = l.source.group if l.source else ""
             row["source_name"] = l.source.name if l.source else ""
             row["ym_client_ids"] = (l.ym_client_ids or "").split()
             row["merges"] = merges.get(l.id, [])
+            # Андрей 19.12.2026: в консоли считаем пакеты — бронь на две комнаты или «Медиум + Премиум» = 2 пакета
+            from .manager_stats import pkg_counts
+            row["packages"] = max(1, sum(pkg_counts([l]).values())) if l.booking_date or l.package else 1
             out.append(row)
         return {"now": at.isoformat(), "leads": out}
 

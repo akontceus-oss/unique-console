@@ -105,6 +105,7 @@ def parse_leads(items: list[dict], date_from: date, date_to: date) -> tuple[list
                 utm_source=utm.get("source") or "", utm_campaign=utm.get("campaign") or "", utm_content=utm.get("content") or "",
                 booked_at=paid.date() if paid else None,
                 slot_date=slot.date() if slot else None,
+                packages=max(1, int(item.get("packages") or 1)),
             ))
     return touches, records
 

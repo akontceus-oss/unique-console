@@ -243,6 +243,7 @@ class CrmRecord(Base):
     booked_at: Mapped[date | None] = mapped_column(Date, nullable=True)  # день брони: предоплата в панели, запись YCLIENTS
     # день праздника в журнале записи панели (дата, время и комната выбраны) — так праздники считает панель
     slot_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    packages: Mapped[int | None] = mapped_column(Integer, nullable=True)  # пакетов в брони панели (две комнаты — 2)
 
 
 class Lead(Base):
@@ -282,6 +283,7 @@ class Lead(Base):
     # день брони (Андрей 07.12.2026: «сегодня 6 броней» — это оплаченные сегодня, в том числе по старым заявкам).
     # Предоплата в панели, иначе запись YCLIENTS; нет — None, тогда брони считаются по дню заявки.
     booked_at: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    packages: Mapped[int | None] = mapped_column(Integer, nullable=True)  # Андрей 19.12.2026: брони считаем пакетами
     # целевая ли заявка — как в «Сводке» панели заявок: не целевые — новая, «написали, ждём ответа»,
     # «перестал отвечать», «не дозвонились», «просто покататься», «нецелевой лид». None — заявка не из панели.
     qualified: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
