@@ -256,6 +256,20 @@
         input = el('select');
         for (const [v, t] of Object.entries(PROJ.kinds)) { const o = el('option', '', t); o.value = v; input.append(o); }
         input.value = f.value || 'party';
+      } else if (f.key === 'business_subkind') {
+        // подтип — только у направлений, где он есть (Личный сайт → Фотограф); список следует за выбранным направлением
+        input = el('select');
+        const kindInput = inputs.business_kind;
+        const fill = (keep) => {
+          const subs = (PROJ.subkinds || {})[kindInput ? kindInput.value : PROJ.business_kind] || {};
+          input.replaceChildren();
+          const none = el('option', '', 'Не выбран'); none.value = ''; input.append(none);
+          for (const [v, t] of Object.entries(subs)) { const o = el('option', '', t); o.value = v; input.append(o); }
+          input.value = subs[keep] ? keep : '';
+          lab.style.display = Object.keys(subs).length ? '' : 'none';
+        };
+        fill(f.value || '');
+        if (kindInput) kindInput.addEventListener('change', () => fill(input.value));
       } else if (f.key === 'direct_mode') {
         input = el('select');
         for (const [v, t] of MODES) { const o = el('option', '', t); o.value = v; input.append(o); }

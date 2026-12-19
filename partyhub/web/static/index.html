@@ -2088,6 +2088,20 @@ body { -webkit-font-smoothing: antialiased; }
         input = el('select');
         for (const [v, t] of Object.entries(PROJ.kinds)) { const o = el('option', '', t); o.value = v; input.append(o); }
         input.value = f.value || 'party';
+      } else if (f.key === 'business_subkind') {
+        // подтип — только у направлений, где он есть (Личный сайт → Фотограф); список следует за выбранным направлением
+        input = el('select');
+        const kindInput = inputs.business_kind;
+        const fill = (keep) => {
+          const subs = (PROJ.subkinds || {})[kindInput ? kindInput.value : PROJ.business_kind] || {};
+          input.replaceChildren();
+          const none = el('option', '', 'Не выбран'); none.value = ''; input.append(none);
+          for (const [v, t] of Object.entries(subs)) { const o = el('option', '', t); o.value = v; input.append(o); }
+          input.value = subs[keep] ? keep : '';
+          lab.style.display = Object.keys(subs).length ? '' : 'none';
+        };
+        fill(f.value || '');
+        if (kindInput) kindInput.addEventListener('change', () => fill(input.value));
       } else if (f.key === 'direct_mode') {
         input = el('select');
         for (const [v, t] of MODES) { const o = el('option', '', t); o.value = v; input.append(o); }
@@ -2466,8 +2480,11 @@ dash.calc('journal_counts', {
   // знак валюты — из настроек проекта (meta.currency), а не зашит в код
   // тип бизнеса и выключенные блоки — из настроек проекта (meta.kind, meta.off)
   const metaRow = () => { const d = dash.data('meta'); return d && d.status === 'ok' && Array.isArray(d.data) ? d.data[0] || {} : {}; };
-  const isHotel = () => metaRow().kind === 'hotel';
-  const isSeo = () => metaRow().kind === 'seo';
+  // Андрей 19.12.2026: «Личный сайт» (фотограф) ведёт себя как SEO-проект — только сайт и поиск, без броней
+  const KIND_AS = { personal: 'seo' };
+  const kindOf = () => { const k = metaRow().kind || 'party'; return KIND_AS[k] || k; };
+  const isHotel = () => kindOf() === 'hotel';
+  const isSeo = () => kindOf() === 'seo';
   // слова под направление бизнеса: формы для plural, «Праздники», «Праздник», «праздники», «праздников», «праздника»
   const KIND_WORDS = {
     party: [['праздник', 'праздника', 'праздников'], 'Праздники', 'Праздник', 'праздники', 'праздников', 'праздника'],
@@ -2475,7 +2492,7 @@ dash.calc('journal_counts', {
     seo: [['заявка', 'заявки', 'заявок'], 'Заявки', 'Заявка', 'заявки', 'заявок', 'заявки'],
     dental: [['приём', 'приёма', 'приёмов'], 'Приёмы', 'Приём', 'приёмы', 'приёмов', 'приёма'],
   };
-  const KW = () => { const w = KIND_WORDS[metaRow().kind] || KIND_WORDS.party; return { forms: w[0], Pl: w[1], One: w[2], pl: w[3], gen: w[4], of: w[5] }; };
+  const KW = () => { const w = KIND_WORDS[kindOf()] || KIND_WORDS.party; return { forms: w[0], Pl: w[1], One: w[2], pl: w[3], gen: w[4], of: w[5] }; };
   const UNITS = () => KW().forms;
   const modOn = (m) => !(metaRow().off || []).includes(m);
   // Андрей 17.12.2026: плитки «Источники» по направлению — только эти и в этом порядке (что скрыть — атрибут data-hide-kind)
@@ -2488,7 +2505,7 @@ dash.calc('journal_counts', {
     const t = document.getElementById('bmonth-title'); if (t) t.textContent = KW().Pl + ' по месяцам';
     const th = document.getElementById('th-party'); if (th) th.textContent = KW().One;
     // Андрей 17.12.2026: у SEO-проекта (Дрозд) нет броней, праздников и заявок в работе — свой набор блоков
-    const kind = metaRow().kind || 'party';
+    const kind = kindOf();
     document.querySelectorAll('[data-hide-kind]').forEach((n) => {
       if (n.dataset.hideKind.split(' ').includes(kind)) n.setAttribute('data-kind-off', ''); else n.removeAttribute('data-kind-off');
     });
@@ -4922,7 +4939,7 @@ dash.calc('journal_counts', {
       if (st !== 'ok') { if (st === 'error' || st === 'missing') fail(box); return; }
       rows = rowsOf('source_tiles');
     }
-    const only = KIND_TILES[metaRow().kind];
+    const only = KIND_TILES[kindOf()];
     rows = only ? only.map((k) => rows.find((x) => x.key === k)).filter((x) => x && (x.key !== 'direct' || modOn('direct')))
       : rows.filter((x) => x.key !== 'gbp');
     for (const r of rows.filter((x) => x.key !== 'search')) {
