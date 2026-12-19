@@ -2075,3 +2075,33 @@ def test_promos_from_site(env):
     promos.refresh(force=True, get=lambda url: (_ for _ in ()).throw(OSError("сайт недоступен")))
     assert len(promos.all_promos()) == 2                                       # сайт не ответил — список прежний
     promos.reset()
+
+
+def test_booking_extra_time_blocks_room(env):
+    """Доп. время брони (Андрей, 19.12): ранний заезд 17:15 к празднику в 18:00 занимает комнату —
+    праздник до 17:00 рядом не встанет без предупреждения; сетка выходного считается по началу праздника."""
+    from app import tg_booking
+    from app.db import session_scope
+    from app.models import Lead
+    c = login(env)
+    olga = make_manager(c, "olga2", "Ольга")
+    lid = c.post("/api/leads", json={"phone": "+79772652087", "name": "Ирина", "manager_id": olga, "booking_date": "2026-12-29",
+                                     "booking_time": "18:00", "booking_room": "Барселона"}).json()["lead"]["id"]
+    r = c.patch(f"/api/leads/{lid}", json={"extra_before": 45, "extra_after": 7}).json()["lead"]
+    assert r["extra_before"] == 45 and r["extra_after"] == 0          # шаг 15 минут
+    b = next(x for x in c.get("/api/journal?date=2026-12-29").json()["bookings"] if x["id"] == lid)
+    assert b["start"] == "18:00" and b["before"] == 45
+    chk = lambda t, **q: c.get("/api/bookings/check", params={"date": "2026-12-29", "room": "Барселона", "time": t, **q}).json()["warnings"]  # noqa: E731
+    assert any(w["level"] == "red" and "минимум 30 минут" in w["text"] for w in chk("14:00"))   # 17:00 → 17:15 — 15 мин
+    assert not any(w["level"] == "red" for w in chk("13:00"))                                  # 16:00 → 17:15 — час с лишним
+    # своя бронь: доп. время берётся из заявки; выход за 10:00 — красным
+    assert any("выходит за часы" in w["text"] for w in chk("10:00", exclude_id=lid, before=30))
+    with session_scope() as s:
+        snap = tg_booking.snapshot(s.get(Lead, lid)) or {}
+        l = s.get(Lead, lid)
+        l.status, l.prepaid_amount = "бронь оплачена", 5000
+        snap = tg_booking.snapshot(l)
+    assert snap["early"] == "с 17:15 (праздник с 18:00)" and "late" not in snap
+    # снятие брони очищает доп. время
+    c.patch(f"/api/leads/{lid}", json={"status": "отказ"})
+    assert c.get(f"/api/leads/{lid}").json()["lead"]["extra_before"] == 0

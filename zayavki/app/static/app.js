@@ -784,6 +784,11 @@ const DETAIL = Object.fromEntries([
 const TAB_TYPES = new Set(["statuses", "age", "contact", "reason", "room", "time", "show", "prepaid"]);
 const WIDE_TABS = new Set(["age", "room", "contact", "reason", "package", "time", "show"]);
 
+// доп. время брони: ранний заезд и продление, шаг 15 минут
+const EXTRA_MIN = [0, 15, 30, 45, 60, 75, 90, 120, 180];
+const extraLabel = (m) => (m ? (m % 60 ? (m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`) : `${m / 60} ч`) : "нет");
+const extraSelect = (k, label, v) => `<label class="cm-ex" data-k="${k}" data-type="extra"><span>${label}</span><select>${EXTRA_MIN.map((m) => `<option value="${m}" ${+(v || 0) === m ? "selected" : ""}>${extraLabel(m)}</option>`).join("")}</select></label>`;
+
 async function openLead(id) {
   await openLead.flush?.();   // недопечатанное в прошлой карточке сохраняем до того, как её заменить
   await endView();
@@ -878,6 +883,8 @@ async function openLead(id) {
       <div class="cm-row cm-people">${["child_age", "kids", "adults"].map((k) => field(DETAIL[k])).join("")}</div>
       <div class="cm-pkq-row"><div class="cm-pkq" id="l-pkq"></div><div class="qd-wrap"><button type="button" class="qd-btn" id="l-qd" title="Свободное время на дату">${CAL_ICON}</button><div class="range-pop hidden" id="l-qd-pop"></div></div></div>
       <div class="cm-row cm-book"><div class="cm-bk">${field(DETAIL.booking_date)}${field(DETAIL.booking_room)}${field(DETAIL.booking_hours)}${field(DETAIL.booking_time)}</div><div id="l-calc" class="calc"></div></div>
+      <div class="cm-extra ${l.booking_date ? "" : "hidden"}" id="l-extra" title="Комната занята и до начала праздника, и после: панель не даст поставить на это время другой праздник">
+        ${extraSelect("extra_before", "Ранний заезд", l.extra_before)}${extraSelect("extra_after", "Продление после", l.extra_after)}</div>
       <div id="l-slots" class="qs hidden"></div>
       ${field(DETAIL.booking_show)}
       <div id="l-bwarn"></div>
@@ -901,9 +908,11 @@ async function openLead(id) {
   let bwarn = [];
   const bcheck = async () => {
     const b = bval();
+    $("#l-extra")?.classList.toggle("hidden", !(b.date && b.room));
     if (!b.date || !b.room) { bwarn = []; $("#l-bwarn").innerHTML = ""; return; }
     const q = `date=${b.date}&exclude_id=${l.id}&hours=${encodeURIComponent(Object.keys(b.rh).length ? hoursParam(b.rh) : b.hours)}`;
-    const chk = b.time ? await api(`/api/bookings/check?${q}&room=${encodeURIComponent(b.room)}&time=${encodeURIComponent(b.time)}`) : { warnings: [] };
+    const ex = `&before=${+($("#l-body [data-k=extra_before] select")?.value || 0)}&after=${+($("#l-body [data-k=extra_after] select")?.value || 0)}`;
+    const chk = b.time ? await api(`/api/bookings/check?${q}&room=${encodeURIComponent(b.room)}&time=${encodeURIComponent(b.time)}${ex}`) : { warnings: [] };
     bwarn = chk.warnings;
     $("#l-bwarn").innerHTML = b.time ? `<div class="note">Бронь: ${esc(b.room)}, ${fmtDate(b.date)}, ${esc(b.time)}${toMin(b.time) != null ? "–" + fromMin(toMin(b.time) + b.hours * 60) : ""}${b.hours !== 3 ? ` (${b.hours} ч)` : ""}${l.hold && b.date === l.booking_date ? `<div class="bw ${l.hold.expired ? "red" : "yellow"}">${l.hold.expired ? "⚠ Без предоплаты: сутки прошли " + fmtDate(l.hold.until) + " " + fmtTime(l.hold.until) + " — время могут отдать другому" : "⏳ Без предоплаты: держим до " + fmtDate(l.hold.until) + " " + fmtTime(l.hold.until)}</div>` : ""}${warningsHTML(bwarn) || '<div class="bw ok">✓ Правила соблюдены</div>'}</div>` : "";
   };
@@ -953,7 +962,7 @@ async function openLead(id) {
   };
   $("#l-bookdate").onclick = () => ro ? toast("Бронь другого менеджера: переносить её нельзя") : pickBooking(l, bval(), onBooked);
   quickInit(l, ro ? null : onBooked);
-  $$("#l-body [data-k=booking_date], #l-body [data-k=booking_room], #l-body [data-k=booking_time], #l-body [data-k=booking_hours]").forEach((el) => {
+  $$("#l-body [data-k=booking_date], #l-body [data-k=booking_room], #l-body [data-k=booking_time], #l-body [data-k=booking_hours], #l-body [data-k=extra_before], #l-body [data-k=extra_after]").forEach((el) => {
     el.addEventListener("change", bcheck);
     el.addEventListener("click", () => setTimeout(bcheck, 0));
   });
@@ -988,7 +997,7 @@ async function openLead(id) {
     if (body.prepaid_amount && !l.prepaid_at && !body.prepaid_at) body.prepaid_at = isoDay(serverNow());
     if ("prepaid_amount" in body && !body.prepaid_amount) body.prepaid_at = "";
     // бронь с нарушением правил не сохраняем, пока не нажмут «Всё равно поставить»
-    const bk = ["booking_date", "booking_time", "booking_room", "booking_hours"];
+    const bk = ["booking_date", "booking_time", "booking_room", "booking_hours", "extra_before", "extra_after"];
     if (bk.some((k) => k in body) && bwarn.some((w) => w.level === "red") && !forceBooking) {
       bk.forEach((k) => delete body[k]);
       $("#l-bwarn .note")?.insertAdjacentHTML("beforeend", $("#l-force") ? "" : '<div class="actions"><button type="button" class="btn danger solid" id="l-force">Всё равно поставить</button></div>');
@@ -2181,8 +2190,10 @@ async function drawJournalDay() {
       return `<div class="j-b ${b.paid ? "paid" : b.hold?.expired ? "unpaid expired" : "unpaid hold"} ${b.own ? "" : "foreign"} ${n > 1 ? "clash" : ""}" data-id="${b.id}" data-own="${b.own ? 1 : ""}" data-start="${b.start}" data-len="${len}" title="${n > 1 ? "Пересекается с другой бронью в этой комнате" : ""}" style="top:${y(s)}px;height:${len * J_PX - 2}px;${pos}">
           <div class="j-h">${b.start} – ${b.end}${b.rooms && b.rooms.length > 1 ? ` · ${b.rooms.length} комн.` : ""}<span>${b.paid ? "✓" : ""}</span></div>${holdBadge(b.hold)}
           ${b.package ? `<div class="j-p">ПАКЕТ «${esc(b.package.toUpperCase())}»</div>` : ""}${info}${who}</div>
-        <div class="j-clean" style="top:${y(e)}px;height:${j.cleaning_minutes * J_PX}px">уборка ${fromMin(e)}–${fromMin(e + j.cleaning_minutes)}</div>
-        <div class="j-gap" style="top:${y(e + j.cleaning_minutes)}px;height:${(j.gap_minutes - j.cleaning_minutes) * J_PX}px"></div>`;
+        ${b.before ? `<div class="j-extra" style="top:${y(s - b.before)}px;height:${b.before * J_PX}px" title="Ранний заезд: комната занята">ранний заезд ${fromMin(s - b.before)}</div>` : ""}
+        ${b.after ? `<div class="j-extra" style="top:${y(e)}px;height:${b.after * J_PX}px" title="Продление: комната занята">продление до ${fromMin(e + b.after)}</div>` : ""}
+        <div class="j-clean" style="top:${y(e + (b.after || 0))}px;height:${j.cleaning_minutes * J_PX}px">уборка ${fromMin(e + (b.after || 0))}–${fromMin(e + (b.after || 0) + j.cleaning_minutes)}</div>
+        <div class="j-gap" style="top:${y(e + (b.after || 0) + j.cleaning_minutes)}px;height:${(j.gap_minutes - j.cleaning_minutes) * J_PX}px"></div>`;
     }).join("");
     // свободные времена сетки (10:00 / 10:30 / 11:00 и через 4 часа) подсказкой «+ 14:30»: в субботу и воскресенье — красные, в будни — серые
     const ghosts = j.slots[room].filter((x) => x.hint ?? x.grid).map((x) => `<button type="button" class="j-ghost ${j.weekend ? "we" : ""}" data-time="${x.time}" style="top:${y(toMin(x.time))}px">+ ${x.time}</button>`).join("");

@@ -17,7 +17,7 @@ from html import escape
 
 from sqlalchemy.orm import object_session
 
-from .booking import is_weekend, room_hours, short_gap
+from .booking import hm, is_weekend, parse_hm, room_hours, short_gap
 from .clock import now
 from .models import BOOKED_STATUS, Lead, mixed_package
 from .phones import format_phone
@@ -25,9 +25,10 @@ from .phones import format_phone
 log = logging.getLogger(__name__)
 MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
 # поля сообщения: ключ → подпись
-LINES = [("client", "Заказчик"), ("phone", "Номер"), ("date", "Дата"), ("time", "Время"), ("room", "Комната"),
+LINES = [("client", "Заказчик"), ("phone", "Номер"), ("date", "Дата"), ("time", "Время"), ("early", "Ранний заезд"),
+         ("late", "Продление"), ("room", "Комната"),
          ("show", "Шоу"), ("package", "Пакет"), ("prepaid", "Предоплата"), ("gap", "Перерыв между праздниками")]
-KEYS = ("date", "time", "room", "show", "package", "prepaid", "gap")   # их изменение — повод для «Бронь изменена»
+KEYS = ("date", "time", "early", "late", "room", "show", "package", "prepaid", "gap")   # их изменение — повод для «Бронь изменена»
 
 
 def _day(d: date | datetime | None) -> str:
@@ -55,6 +56,11 @@ def snapshot(lead: Lead) -> dict | None:
             "room": lead.booking_room if len(set(rh.values())) <= 1 else " + ".join(f"{r} ({h} ч)" for r, h in rh.items()),
             "show": lead.booking_show or "выбирают", "prepaid": paid,
             "package": (lead.package + " (согласовано с Татьяной)" if mixed_package(lead.package) else lead.package) or "—"}
+    start = parse_hm(lead.booking_time)
+    if lead.extra_before and start is not None:     # только если есть — старые сообщения не меняются
+        snap["early"] = f"с {hm(start - lead.extra_before)} (праздник с {hm(start)})"
+    if lead.extra_after:
+        snap["late"] = f"+{lead.extra_after} мин после праздника"
     sess = object_session(lead)
     gap = short_gap(sess, lead) if sess else None
     if gap is not None:
@@ -67,8 +73,8 @@ def message(lead: Lead, snap: dict, old: dict | None) -> str:
     rows = ["<b>🎉 Бронь</b>" + (f" · ✏️ изменена {now().strftime('%d.%m %H:%M')}" if old else ""), f"Менеджер: {escape(lead.manager.name if lead.manager else '—')}",
             f"Бронь: заявка от {_day(lead.created_at)}"]
     for k, label in LINES:
-        if k == "gap" and not snap.get(k) and not (old or {}).get(k):
-            continue                                   # перерыв обычный — строки нет
+        if k in ("gap", "early", "late") and not snap.get(k) and not (old or {}).get(k):
+            continue                                   # перерыв обычный / доп. времени нет — строки нет
         v = escape(str(snap.get(k, "—")))
         if old and old.get(k) != snap.get(k):
             rows.append(f"<b>{label}: {v}</b> (было: {escape(str(old.get(k, '—')))})")

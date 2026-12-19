@@ -353,6 +353,9 @@ class Lead(Base):
     booking_room: Mapped[str] = mapped_column(String(128), default="")
     booking_show: Mapped[str] = mapped_column(String(128), default="")
     booking_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)   # длительность брони, ч (пусто — 3)
+    # доп. время брони, мин (шаг 15): ранний заезд до начала праздника и продление после конца — комната занята
+    extra_before: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    extra_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
     booking_room_hours: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON {"Монако": 6}: длительность по комнатам, если разная
     booking_room_packages: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON {"Монако": "Стандарт"}: пакет каждой комнаты
     status_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)   # последнее изменение человеком (по нему — день в «Ждём» и «Закрыты»)
