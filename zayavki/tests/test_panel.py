@@ -2097,6 +2097,27 @@ def test_export_has_booking_slot_and_packages_only_current_rooms(env):
     assert row["booking_time"] == "14:00" and row["booking_room"] == "Сингапур"
 
 
+def test_paid_twin_warns(env):
+    """Дубль №440/№441 (20.12.2026): вторая заявка того же клиента «бронь оплачена» без своей брони — 409,
+    с confirm_duplicate — можно; другая дата брони — другой праздник, без вопроса."""
+    c = login(env)
+    clock.freeze(datetime(2026, 12, 6, 17, 0))
+    a = c.post("/api/leads", json={"phone": "+79153999963"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{a}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "booking_date": "2026-12-11",
+                                     "booking_time": "14:00", "booking_room": "Монако"})
+    from app.models import Lead
+    from app.db import session_scope
+    with session_scope() as s:                       # вторая карточка того же клиента (как было 06.12)
+        b = Lead(phone="+79153999963", phone_norm="79153999963", status="новая", channel="manual", created_at=datetime(2026, 12, 6, 17, 8))
+        s.add(b); s.flush(); bid = b.id
+    r = c.patch(f"/api/leads/{bid}", json={"status": "бронь оплачена", "prepaid_amount": 5000})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "duplicate_paid"
+    r = c.patch(f"/api/leads/{bid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "booking_date": "2026-12-27",
+                                           "booking_time": "10:00", "booking_room": "Барселона"})
+    assert r.status_code == 200                      # другая дата — другой праздник
+    c.patch(f"/api/leads/{bid}", json={"status": "думает"})
+    r = c.patch(f"/api/leads/{bid}", json={"status": "бронь оплачена", "booking_date": "2026-12-11", "confirm_duplicate": True})
+    assert r.status_code == 200                      # подтвердили — отмечено
 def test_salary_over_plan_by_package():
     """Пример Андрея 20.12.2026: 10 смен, 50 броней (Мини 2, Стандарт 13, Медиум 15, Премиум 20).
     Смены 10 000, первые 20 по 500 — 10 000, сверх 30: Премиум 20 × 3000 + Медиум 10 × 2500 = 85 000. Итого 105 000."""

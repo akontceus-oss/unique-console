@@ -16,6 +16,16 @@ async function api(path, opts = {}) {
   const r = await fetch(path, o);
   if (r.status === 401 && path !== "/api/login") { showLogin(); throw new Error("Нужно войти"); }
   const data = r.headers.get("content-type")?.includes("json") ? await r.json() : null;
+  // «бронь оплачена», а у клиента уже есть оплаченная бронь — спрашиваем; подтвердили — сохраняем ещё раз
+  if (r.status === 409 && data?.detail?.code === "duplicate_paid") {
+    const ok = await new Promise((res) => {
+      toast(`⚠️ ${esc(data.detail.text)}<br><b>Это другой праздник — нажмите сюда, чтобы всё равно отметить.</b>`, () => res(true));
+      setTimeout(() => res(false), 8000);
+    });
+    if (!ok) throw new Error("Не отмечено: похоже на дубль");
+    const body = typeof opts.body === "string" ? JSON.parse(opts.body) : opts.body;
+    return api(path, { ...opts, body: { ...body, confirm_duplicate: true } });
+  }
   if (!r.ok) throw new Error((data && (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))) || r.statusText);
   return data;
 }
