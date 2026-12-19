@@ -125,16 +125,35 @@ def kind_of(score: int | None) -> tuple[str, str]:
     return "rain", "Дождь"
 
 
-def qualified_conversion(session: Session, d1: date, d2: date) -> tuple[int, int]:
-    """(целевых заявок, из них брони) среди пришедших в d1…d2 — как «Конверсия» в «Сводке» панели.
-    Заявки не из панели целевые, если это не спам и не новая."""
+def lead_funnel(session: Session, d1: date, d2: date) -> tuple[int, int, int]:
+    """(все заявки, целевые, из них брони) среди пришедших в d1…d2 — ровно как «Сводка» панели (Андрей 20.12.2026:
+    в панели 64 брони из 127 целевых, а консоль считала 58 — свои склеенные заявки и свои статусы).
+    Есть заявки панели — считаем по ним (без удалённых): бронь — «бронь оплачена», целевые — не «новая»,
+    не «нецелевой лид» и т. п. Панели нет — по заявкам консоли."""
     from sqlalchemy import and_, case, or_
 
+    from ..models import CrmRecord
+    from .merge import PANEL_UNQUALIFIED
+
+    end = d2 + timedelta(days=1)
+    rows = session.execute(select(CrmRecord.status_raw).where(
+        CrmRecord.entity == "panel", CrmRecord.created_at >= d1, CrmRecord.created_at < end)).all()
+    raws = [(r or "").strip().lower() for (r,) in rows]
+    raws = [r for r in raws if r != "удалена"]
+    if raws:
+        return len(raws), sum(1 for r in raws if r not in PANEL_UNQUALIFIED), sum(1 for r in raws if r == "бронь оплачена")
     booked = list(load_rules()["leads"]["booked_statuses"])
     is_q = or_(Lead.qualified.is_(True), and_(Lead.qualified.is_(None), Lead.status.notin_(("new", "spam"))))
-    row = session.execute(select(func.sum(case((is_q, 1), else_=0)), func.sum(case((and_(is_q, Lead.status.in_(booked)), 1), else_=0)))
-                          .where(Lead.first_touch_at >= d1, Lead.first_touch_at < d2 + timedelta(days=1))).one()
-    return int(row[0] or 0), int(row[1] or 0)
+    row = session.execute(select(func.sum(case((Lead.status != "spam", 1), else_=0)), func.sum(case((is_q, 1), else_=0)),
+                                 func.sum(case((Lead.status.in_(booked), 1), else_=0)))
+                          .where(Lead.first_touch_at >= d1, Lead.first_touch_at < end)).one()
+    return int(row[0] or 0), int(row[1] or 0), int(row[2] or 0)
+
+
+def qualified_conversion(session: Session, d1: date, d2: date) -> tuple[int, int]:
+    """(целевых заявок, из них брони) — как «Конверсия» в «Сводке» панели."""
+    _, q, b = lead_funnel(session, d1, d2)
+    return q, b
 
 
 MONTHS_IN = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"]
@@ -224,10 +243,11 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
         _score(in_work / need_lw) if need_lw else (85 if in_work else None),
         scale=max(need_lw * 1.5, in_work) if need_lw else (in_work or None), mark=need_lw or None, mark_label="сколько нужно")
     # 4. конверсия — как в «Сводке» панели. Андрей 13.12: 60% — отлично, ниже 35% — плохо, между — средне
-    qual, qual_booked = qualified_conversion(session, *(period or (today - timedelta(days=30), today - timedelta(days=1))))
-    conv = qual_booked / qual if qual else None
+    # Андрей 20.12.2026: общая конверсия — из всех заявок сколько стали бронью (целевые — для менеджеров, в панели)
+    n_all, qual, booked_n = lead_funnel(session, *(period or (today - timedelta(days=30), today - timedelta(days=1))))
+    conv = booked_n / n_all if n_all else None
     add("conversion", "Заявка → бронь", conv,
-        f"{qual_booked} из {qual} целевых · отлично от {conv_top * 100:.0f}%, плохо ниже {conv_bad * 100:.0f}%",
+        f"{booked_n} броней из {n_all} заявок" + (f" · из целевых {booked_n / qual * 100:.0f}%" if qual else ""),
         _band(conv, conv_bad, conv_good, conv_top), scale=conv_top)
     # 5. позиции: сколько запросов на первой странице (топ-10), оба сайта вместе
     cur = sum(r.get("top10") or 0 for r in regions)

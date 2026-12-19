@@ -153,13 +153,15 @@ def daily_news(session: Session, today: date, days: int = KEEP_DAYS) -> list[dic
         add(today, f"Мало целевых в работе: {iw}", f"меньше {cfg['in_work_bad']}: брони на ближайшие недели добирать не из чего", "bad", order=3)
     elif iw > cfg["in_work_good"]:
         add(today, f"Много целевых в работе: {iw}", f"больше {cfg['in_work_good']}", "good", order=3)
-    q, qb = (0, 0) if seo_only else qualified_conversion(session, m30, today)
+    from .business_weather import lead_funnel
+
+    q, _, qb = (0, 0, 0) if seo_only else lead_funnel(session, m30, today)  # общая: брони из всех заявок
     if q >= 20:
         conv = qb / q
         if conv < cfg["conversion_bad"]:
-            add(today, f"Заявка → бронь: {conv * 100:.0f}%", f"за 30 дней {qb} из {q} целевых; ниже {cfg['conversion_bad'] * 100:.0f}%", "bad", order=3)
+            add(today, f"Заявка → бронь: {conv * 100:.0f}%", f"за 30 дней {qb} броней из {q} заявок; ниже {cfg['conversion_bad'] * 100:.0f}%", "bad", order=3)
         elif conv > cfg["conversion_good"]:
-            add(today, f"Заявка → бронь: {conv * 100:.0f}%", f"за 30 дней {qb} из {q} целевых", "good", order=3)
+            add(today, f"Заявка → бронь: {conv * 100:.0f}%", f"за 30 дней {qb} броней из {q} заявок", "good", order=3)
     ahead = None if seo_only else _booked_count(session, today, today + timedelta(days=29))
     if ahead is None:
         pass
