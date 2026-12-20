@@ -227,6 +227,21 @@ def paid_day_locked(user: User, lead: Lead, at: datetime) -> bool:
     return user.role not in TOP_ROLES and lead.prepaid_at is not None and lead.prepaid_at < shift_day(at) and not set_today
 
 
+def cancels_list(s: Session, d0: date, d1: date) -> list[dict]:
+    """Отказы от праздника за период (по дню отмены): с возвратом и без (Андрей 20.12.2026)."""
+    a, b = datetime.combine(d0, datetime.min.time()), datetime.combine(d1, datetime.min.time())
+    out = []
+    for l in s.scalars(select(Lead).where(Lead.cancel_kind != "", Lead.cancelled_at >= a, Lead.cancelled_at < b)
+                       .order_by(Lead.cancelled_at)):
+        ev = s.scalars(select(LeadEvent).where(LeadEvent.lead_id == l.id, LeadEvent.field == "booking_cancelled")
+                       .order_by(LeadEvent.id.desc())).first()
+        was = json.loads(ev.old or "{}") if ev else {}
+        out.append({"lead_id": l.id, "no": l.day_no or l.id, "name": l.name, "kind": l.cancel_kind,
+                    "manager": l.manager.name if l.manager else "", "amount": l.prepaid_amount or 0,
+                    "party": was.get("booking_date", ""), "at": l.cancelled_at.isoformat()})
+    return out
+
+
 def paid_moves(s: Session, month: date, until: date | None = None) -> list[dict]:
     """Для «Сводки»: переносы и снятия оплаченных броней после дня оплаты, попытки перенести дату оплаты.
     month — начало периода; until — конец (не включая), по умолчанию — конец месяца."""
@@ -541,6 +556,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
 
     return {
         "id": lead.id,
+        "cancel_kind": lead.cancel_kind or "", "cancelled_at": d(lead.cancelled_at),
         "created_at": d(lead.created_at),
         "day_no": lead.day_no,
         "channel": lead.channel,
@@ -739,6 +755,8 @@ def apply_changes(s: Session, lead: Lead, data: dict, user: User | None, at: dat
         lead.touched_at = at
         if lead.taken_at is None and user and user.id == lead.manager_id:
             lead.taken_at = at
+    if "status" in changed and lead.status == BOOKED_STATUS and lead.cancel_kind:
+        lead.cancel_kind, lead.cancelled_at = "", None   # отменённую бронь вернули — отмены больше нет
     if "status" in changed:                            # причина — только у отказа и нецелевого, и из своего списка
         if lead.refusal_reason not in REASON_STATUSES.get(lead.status, []):
             lead.refusal_reason = ""
@@ -1331,6 +1349,33 @@ def register(app: FastAPI) -> None:
         tg_booking.sync(lead)
         return {"lead": lead_out(lead, at)}
 
+    @app.post("/api/leads/{lead_id}/cancel")
+    def cancel_booking(lead_id: int, body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
+        """Отмена праздника — только разработчик и директор. keep: предоплата остаётся у нас (бронь засчитывается
+        менеджеру, без пакета); refund: предоплату вернули (бронь не засчитывается). Время в журнале освобождается."""
+        if user.role not in TOP_ROLES:
+            raise HTTPException(403, "Отменить бронь может только директор")
+        kind = _str(body.get("kind"))
+        if kind not in ("keep", "refund"):
+            raise HTTPException(422, "Выберите: с возвратом предоплаты или без")
+        lead = s.get(Lead, lead_id)
+        if not lead or not can_see(user, lead):
+            raise HTTPException(404, "Заявка не найдена")
+        if lead.status != BOOKED_STATUS:
+            raise HTTPException(422, "Отменить можно только оплаченную бронь")
+        at = now()
+        was = {"booking_date": lead.booking_date.isoformat() if lead.booking_date else "", "booking_time": lead.booking_time,
+               "booking_room": lead.booking_room, "booking_room_packages": lead.booking_room_packages or "", "kind": kind}
+        s.add(LeadEvent(lead_id=lead.id, user_id=user.id, field="booking_cancelled", old=json.dumps(was, ensure_ascii=False),
+                        new="без возврата" if kind == "keep" else "с возвратом", at=at))
+        release_booking(s, lead, user, at)
+        apply_changes(s, lead, {"status": "отказ", "refusal_reason": "отменили праздник",
+                                "refusal_note": "предоплата остаётся у нас" if kind == "keep" else "предоплату вернули"}, user, at)
+        lead.cancel_kind, lead.cancelled_at, lead.touched_at = kind, at, at
+        s.flush()
+        tg_booking.sync(lead)
+        return {"lead": lead_out(lead, at)}
+
     def _deleted_events(s: Session, user: User) -> list[LeadEvent]:
         restored = {e.new for e in s.scalars(select(LeadEvent).where(LeadEvent.field == "booking_restored"))}
         q = select(LeadEvent).where(LeadEvent.field == "booking_deleted").order_by(LeadEvent.at.desc(), LeadEvent.id.desc())
@@ -1750,11 +1795,13 @@ def register(app: FastAPI) -> None:
             n = (dt - df).days + 1
             end = dt + timedelta(days=1)
             return {"cur": period_stats(s, df, end, today), "prev": period_stats(s, df - timedelta(days=n), df, today),
-                    "paid_moves": paid_moves(s, df, end) if user.role in TOP_ROLES else []}
+                    "paid_moves": paid_moves(s, df, end) if user.role in TOP_ROLES else [],
+                    "cancels": cancels_list(s, df, end) if user.role in TOP_ROLES else []}
         m = parse_date(month + "-01") if month and len(month) == 7 else None
         m = (m or today).replace(day=1)
         return {"cur": month_stats(s, m, today), "prev": month_stats(s, prev_month(m), today),
-                "paid_moves": paid_moves(s, m) if user.role in TOP_ROLES else []}
+                "paid_moves": paid_moves(s, m) if user.role in TOP_ROLES else [],
+                "cancels": cancels_list(s, m, (m.replace(day=28) + timedelta(days=4)).replace(day=1)) if user.role in TOP_ROLES else []}
 
     @app.get("/api/salary")
     def salary_ep(month: str | None = None, date_from: str | None = None, date_to: str | None = None,
@@ -2122,6 +2169,9 @@ def register(app: FastAPI) -> None:
             row["source_name"] = l.source.name if l.source else ""
             row["ym_client_ids"] = (l.ym_client_ids or "").split()
             row["merges"] = merges.get(l.id, [])
+            # маркер отмены праздника для консоли (Андрей 20.12.2026): keep — предоплата осталась у нас
+            # (бронь менеджеру в зачёт, 500 ₽), refund — вернули (не в зачёт); пусто — отмены нет
+            row["cancel_kind"], row["cancelled_at"] = r["cancel_kind"], r["cancelled_at"]
             # Андрей 19.12.2026: в консоли считаем пакеты — бронь на две комнаты или «Медиум + Премиум» = 2 пакета
             from .manager_stats import pkg_counts
             row["packages"] = max(1, sum(pkg_counts([l]).values())) if l.booking_date or l.package else 1

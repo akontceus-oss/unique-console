@@ -2158,3 +2158,35 @@ def test_salary_over_plan_by_package():
     # мало дорогих — дальше Стандарт, Мини; брони без пакета сверх плана не оплачиваются
     over = over_pay({"Премиум": 1, "Стандарт": 1, "Мини": 1}, 2, 5)
     assert [(o["package"], o["count"], o["rate"]) for o in over] == [("Премиум", 1, 3000), ("Стандарт", 1, 2000), ("Мини", 1, 500), ("без пакета", 2, 0)]
+
+
+def test_cancel_booking_keep_and_refund(env):
+    """Отмена праздника (Андрей 20.12.2026): только директор/разработчик. Без возврата — бронь засчитывается
+    менеджеру (без пакета), с возвратом — нет. Время в журнале освобождается; в сводке — список отказов."""
+    c = login(env)
+    mid = make_manager(c, "lana9", "Лана")
+    clock.freeze(datetime(2026, 12, 10, 12, 0))
+    ids = []
+    for i in range(3):
+        lid = c.post("/api/leads", json={"phone": f"+7926000770{i}", "manager_id": mid}).json()["lead"]["id"]
+        c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "prepaid_at": "2026-12-10",
+                                         "booking_date": f"2026-12-2{i}", "booking_time": "10:00", "booking_room": "Монако",
+                                         "booking_room_packages": {"Монако": "Медиум"}})
+        ids.append(lid)
+    m = login(env, "lana9", "pass123")
+    assert m.post(f"/api/leads/{ids[0]}/cancel", json={"kind": "keep"}).status_code == 403     # менеджеру нельзя
+    assert c.post(f"/api/leads/{ids[0]}/cancel", json={"kind": "maybe"}).status_code == 422
+    r = c.post(f"/api/leads/{ids[0]}/cancel", json={"kind": "keep"}).json()["lead"]
+    assert r["cancel_kind"] == "keep" and r["status"] == "отказ" and not r["booking_date"]
+    assert c.post(f"/api/leads/{ids[1]}/cancel", json={"kind": "refund"}).json()["lead"]["cancel_kind"] == "refund"
+    sal = next(x for x in c.get("/api/salary?month=2026-12").json()["managers"] if x["id"] == mid)
+    assert (sal["sold"], sal["cancel_keep"], sal["cancel_refund"], sal["no_package"]) == (2, 1, 1, 0)
+    from app.manager_stats import over_pay                    # отмена без возврата — 500 ₽, после Мини
+    assert [(o["package"], o["rate"]) for o in over_pay({"Медиум": 1, "Мини": 1}, 0, 3, kept=1)] == \
+        [("Медиум", 2500), ("Мини", 500), ("отмена без возврата", 500)]
+    exp = c.get("/api/export/leads?created_from=2026-12-01&created_to=2026-12-31&token=out-tok").json()
+    assert {x["cancel_kind"] for x in exp["leads"] if x["id"] in ids} == {"keep", "refund", ""}
+    st = c.get("/api/manager-stats?month=2026-12").json()
+    assert sorted(x["kind"] for x in st["cancels"]) == ["keep", "refund"]
+    assert {x["party"] for x in st["cancels"]} == {"2026-12-20", "2026-12-21"}
+    assert next(x for x in st["cur"]["managers"] if x["id"] == mid)["sold"] == 2

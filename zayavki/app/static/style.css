@@ -2211,3 +2211,33 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 /* расписание: менеджер не выбран, а нажали на день — поле красное (Андрей 20.12.2026) */
 #cal-manager.need-pick { border: 2px solid #c0264b; background: #fdecef; animation: cal-need .5s ease 2; }
 @keyframes cal-need { 50% { box-shadow: 0 0 0 4px rgba(192, 38, 75, .25); } }
+
+/* отмена праздника (Андрей 20.12.2026): без возврата — розовый, с возвратом — ярко-красный */
+.cancel-btn { margin-top: 8px; background: none; border: 0; color: #c0264b; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 0; }
+.cancel-note { margin-top: 8px; padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.35; }
+.cancel-note.keep, .sal-cancel.keep span, .sal-cancel.keep b { background: #fde7ef; color: #b0306a; }
+.cancel-note.refund { background: #e5342c; color: #fff; }
+.sal-cancel { padding: 2px 0; }
+.sal-cancel span { display: inline-block; padding: 3px 8px; border-radius: 8px; font-size: 13px; }
+.sal-cancel span i { font-style: normal; opacity: .8; margin-left: 4px; }
+.sal-cancel.keep span, .sal-cancel.keep b, .sal-cancel.keep i { background: #fde7ef; color: #b0306a; }
+.sal-cancel.refund span, .sal-cancel.refund b, .sal-cancel.refund i { background: #e5342c; color: #fff; }
+.cancel-dlg { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.35); display: grid; place-items: center; padding: 16px; }
+.cancel-card { background: #fff; border-radius: 24px; padding: 20px; width: min(420px, 100%); display: grid; gap: 10px; }
+.cancel-card h3 { margin: 0; font-size: 18px; }
+.cancel-card p { margin: 0 0 4px; font-size: 13px; }
+.cancel-opt { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 16px; border: 0; font: inherit; cursor: pointer; }
+.cancel-opt span { font-size: 12.5px; opacity: .85; }
+.cancel-opt.keep { background: #fde7ef; color: #b0306a; }
+.cancel-opt.refund { background: #e5342c; color: #fff; }
+.t-cancels { margin: 16px 0; padding: 16px; border-radius: 22px; background: #fff; }
+.t-cancels h3 { margin: 0 0 10px; }
+.t-cancel-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.t-cancel-cols > div { padding: 12px; border-radius: 16px; }
+.t-cancel-cols .keep { background: #fde7ef; }
+.t-cancel-cols .refund { background: #fde3e1; }
+.t-cancel-cols .refund h4 { color: #c4251e; }
+.t-cancel-cols .keep h4 { color: #b0306a; }
+.t-cancel-cols h4 { margin: 0; font-size: 14px; }
+.t-cancel-cols ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; }
+@media (max-width: 760px) { .t-cancel-cols { grid-template-columns: 1fr; } }

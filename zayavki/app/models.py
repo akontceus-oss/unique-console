@@ -104,7 +104,7 @@ PROCESSED_FIELDS = ("name", "phone", "status", "source_id", "child_age")
 QUALITY_FIELDS = ("status", "source_id", "holiday_date", "child_age", "kids", "adults", "manager_comment")
 QUALITY_BOOKING_FIELDS = ("booking_date", "booking_room", "booking_time", "package", "booking_show")   # пакет выбирается вместе с бронью
 # причины отказа (по комментариям менеджеров в таблице «Брони», 30.11.2026)
-REFUSAL_REASONS = ["дорого", "далеко", "не подошло время", "выбрали другое место", "не устроили условия",
+REFUSAL_REASONS = ["отменили праздник", "дорого", "далеко", "не подошло время", "выбрали другое место", "не устроили условия",
                    "не подходит формат", "передумали отмечать праздник", "были у нас, не понравилось", "другое"]
 # причины «нецелевого лида» — то же поле refusal_reason
 NONTARGET_REASONS = ["спам, номер не работает", "ошиблись номером, заявку не оставляли",
@@ -295,6 +295,10 @@ class Lead(Base):
     overdue_tg: Mapped[str | None] = mapped_column(Text, nullable=True)
     # «клиент написал ещё раз, 30 минут без ответа»: {"bumped": когда написал, "mid": id сообщения, "text": текст}
     again_tg: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # отмена праздника директором (Андрей 20.12.2026): keep — предоплата остаётся у нас (бронь засчитывается
+    # менеджеру, без пакета), refund — вернули предоплату (бронь не засчитывается)
+    cancel_kind: Mapped[str] = mapped_column(String(8), default="")
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # перенесена с прошлой смены: от кого и когда
     moved_from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     moved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
