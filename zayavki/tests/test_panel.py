@@ -2213,3 +2213,31 @@ def test_free_booking_not_counted(env):
     assert next(x for x in exp["leads"] if x["id"] == lid)["free"] is True
     c.post(f"/api/leads/{lid}/free", json={"on": False})
     assert mine()["sold"] == 1
+
+
+def test_cancel_after_payout_recalculates_month(env):
+    """Андрей 20.12.2026: бронь оплатили менеджеру в октябре, отменили в ноябре. Октябрь: 3 смены, 8 броней
+    (план 6 по 500; сверх — Премиум 3000 и Медиум 2500). Отмена Премиума с возвратом: в ноябре −3000.
+    Отмена Медиума без возврата: октябрь без него (ещё −2500), а в ноябре он — бронь на 500 ₽."""
+    c = login(env)
+    mid = make_manager(c, "okt1", "Окт")
+    clock.freeze(datetime(2026, 10, 5, 12, 0))
+    c.post("/api/shifts/bulk", json={"manager_id": mid, "days": ["2026-10-05", "2026-10-06", "2026-10-07"]})
+    ids = {}
+    for i, pkg in enumerate(["Премиум", "Медиум"] + ["Стандарт"] * 6):
+        lid = c.post("/api/leads", json={"phone": f"+7926000880{i}", "manager_id": mid}).json()["lead"]["id"]
+        c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "prepaid_at": "2026-10-05",
+                                         "booking_date": f"2026-11-{20 + i}", "booking_time": "10:00", "booking_room": "Монако",
+                                         "booking_room_packages": {"Монако": pkg}})
+        ids.setdefault(pkg, lid)
+    row = lambda mon: next(x for x in c.get(f"/api/salary?month={mon}").json()["managers"] if x["id"] == mid)  # noqa: E731
+    assert row("2026-10")["total"] == 3000 + 6 * 500 + 3000 + 2500
+    clock.freeze(datetime(2026, 11, 10, 12, 0))
+    c.post(f"/api/leads/{ids['Премиум']}/cancel", json={"kind": "refund"})
+    nov = row("2026-11")
+    assert nov["pay_corr"] == -3000 and nov["total"] == -3000 and nov["corrections"][0]["month"] == "2026-10"
+    c.post(f"/api/leads/{ids['Медиум']}/cancel", json={"kind": "keep"})
+    nov = row("2026-11")
+    assert nov["pay_corr"] == -5500 and nov["sold"] == 1 and nov["pay_rich"] == 500 and nov["total"] == -5000
+    assert row("2026-10")["total"] == 3000 + 6 * 500                # октябрь теперь: 6 броней, все в плане
+    assert row("2026-12")["pay_corr"] == 0                          # удержали один раз — в месяце отмены
