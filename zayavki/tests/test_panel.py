@@ -2241,3 +2241,12 @@ def test_cancel_after_payout_recalculates_month(env):
     assert nov["pay_corr"] == -5500 and nov["sold"] == 1 and nov["pay_rich"] == 500 and nov["total"] == -5000
     assert row("2026-10")["total"] == 3000 + 6 * 500                # октябрь теперь: 6 броней, все в плане
     assert row("2026-12")["pay_corr"] == 0                          # удержали один раз — в месяце отмены
+
+
+def test_search_by_lead_number(env):
+    """Поиск по номеру заявки: «441», «№441», «#441» (Андрей 20.12.2026)."""
+    c = login(env)
+    a = c.post("/api/leads", json={"phone": "+79260001001", "name": "Анна"}).json()["lead"]["id"]
+    c.post("/api/leads", json={"phone": "+79260001002", "name": "Борис"})
+    for q in (str(a), f"№{a}", f"%23{a}"):
+        assert [l["id"] for l in c.get(f"/api/leads?q={q}").json()["leads"]] == [a]
