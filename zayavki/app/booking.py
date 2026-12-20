@@ -109,10 +109,15 @@ class Booking:
     start: int
     minutes: int = PARTY
     soft: bool = False      # без предоплаты и сутки прошли — время можно отдать другому
+    party_start: int | None = None   # начало самого праздника; start — с ранним заездом (комната занята с него)
 
     @property
     def end(self) -> int:
         return self.start + self.minutes
+
+    @property
+    def party(self) -> int:
+        return self.start if self.party_start is None else self.party_start
 
 
 def day_leads(s: Session, day: date) -> list[Lead]:
@@ -123,9 +128,14 @@ def day_leads(s: Session, day: date) -> list[Lead]:
 
 def day_bookings(s: Session, day: date, exclude_id: int | None = None) -> list[Booking]:
     """Брони дня по комнатам: бронь на две комнаты — две записи."""
-    return sorted((Booking(l.id, r, parse_hm(l.booking_time), h * 60, bool((hold(l) or {}).get("expired")))
-                   for l in day_leads(s, day) if l.id != exclude_id for r, h in room_hours(l).items()),
-                  key=lambda b: b.start)
+    out = []
+    for l in day_leads(s, day):
+        if l.id == exclude_id:
+            continue
+        start, b4, aft = parse_hm(l.booking_time), l.extra_before or 0, l.extra_after or 0
+        soft = bool((hold(l) or {}).get("expired"))
+        out += [Booking(l.id, r, start - b4, h * 60 + b4 + aft, soft, start) for r, h in room_hours(l).items()]
+    return sorted(out, key=lambda b: b.start)
 
 
 def _offset(start: int) -> int | None:
@@ -137,21 +147,24 @@ def _offset(start: int) -> int | None:
 def room_chains(bookings: list[Booking]) -> dict[str, int]:
     """Цепочка каждой комнаты в выходной — по её первой брони (если та в сетке)."""
     out = {}
-    for b in sorted(bookings, key=lambda b: b.start):
-        off = _offset(b.start)
+    for b in sorted(bookings, key=lambda b: b.party):
+        off = _offset(b.party)
         if b.room not in out and off is not None:
             out[b.room] = off
     return out
 
 
-def check(bookings: list[Booking], day: date, room: str, start: int, minutes: int = PARTY, own_rooms: tuple = ()) -> list[dict]:
-    """Предупреждения для брони room/start на день. level: red — нарушение, yellow — неудобно."""
+def check(bookings: list[Booking], day: date, room: str, start: int, minutes: int = PARTY, own_rooms: tuple = (),
+          before: int = 0, after: int = 0) -> list[dict]:
+    """Предупреждения для брони room/start на день. level: red — нарушение, yellow — неудобно.
+    before/after — доп. время брони (ранний заезд, продление): комната занята с start − before до конца + after."""
     warn = []
     red = lambda t: warn.append({"level": "red", "text": t})  # noqa: E731
     yellow = lambda t: warn.append({"level": "yellow", "text": t})  # noqa: E731
-    end = start + minutes
+    party = start
+    start, end = start - before, start + minutes + after
     if start < OPEN or end > CLOSE:
-        red(f"Праздник {hm(start)}–{hm(end)} выходит за часы работы 10:00–22:00")
+        red(f"{'Бронь с доп. временем' if before or after else 'Праздник'} {hm(start)}–{hm(end)} выходит за часы работы 10:00–22:00")
 
     soft = [b for b in bookings if b.soft]
     for b in soft:                       # срок брони без предоплаты вышел — можно занять, но надо согласовать
@@ -171,39 +184,40 @@ def check(bookings: list[Booking], day: date, room: str, start: int, minutes: in
             (yellow if gap >= MIN_GAP else red)(f"Перерыв до праздника в {hm(b.start)} всего {gap} мин вместо часа"
                                                 + (". Требуется согласование с Татьяной" if gap >= MIN_GAP else ", минимум 30 минут"))
     for b in bookings:
-        if b.room != room and abs(b.start - start) < STAGGER:
+        if b.room != room and abs(b.party - party) < STAGGER:
             # не запрет, а предупреждение с кнопкой «Ок»: бронировать можно (Андрей, 03.12.2026)
             yellow(f"Не соблюдена разница 30 минут между началом праздников в разных комнатах: "
-                   f"{room} в {hm(start)} и {b.room} в {hm(b.start)}")
+                   f"{room} в {hm(party)} и {b.room} в {hm(b.party)}")
 
     if is_weekend(day):
         chains = room_chains(bookings)
-        off = _offset(start)
+        off = _offset(party)
         mine = chains.get(room)
         # комнаты этой же брони (одна компания, один старт) сетку друг другу не занимают
         used = {o: r for r, o in chains.items() if r != room and r not in own_rooms}
         if off is None:
-            yellow(f"Бронь {room}, {day.strftime('%d.%m')}, {hm(start)} — вне сетки выходного дня. В выходные и праздничные дни "
+            yellow(f"Бронь {room}, {day.strftime('%d.%m')}, {hm(party)} — вне сетки выходного дня. В выходные и праздничные дни "
                    f"праздники начинаются в 10:00, 10:30 или 11:00 и дальше через 4 часа, иначе в комнате не поместятся 3 праздника")
         elif mine is not None and off != mine and not any("Перерыв" in w["text"] or "занята" in w["text"] for w in warn):
             # про короткий перерыв или занятую комнату уже сказано выше — второй раз не пугаем
             t = " / ".join(hm(OPEN + mine + CHAIN_STEP * k) for k in range(3))
-            yellow(f"Выходной: {room} в этот день идёт по времени {t}, а {hm(start)} в него не попадает — "
+            yellow(f"Выходной: {room} в этот день идёт по времени {t}, а {hm(party)} в него не попадает — "
                    f"третий праздник в комнате может не поместиться")
         elif mine is None and off in used:
             t = " / ".join(hm(OPEN + off + CHAIN_STEP * k) for k in range(3))
-            yellow(f"Выходной: {used[off]} уже занимает время {t}. Если {room} тоже начнёт в {hm(start)}, "
+            yellow(f"Выходной: {used[off]} уже занимает время {t}. Если {room} тоже начнёт в {hm(party)}, "
                    f"следующие праздники в этих комнатах будут стартовать одновременно. Удобнее {' или '.join(hm(OPEN + o) for o in CHAIN_OFFSETS if o not in used.keys() and o != off) or 'другое время'}")
     return warn
 
 
-def check_rooms(bookings: list[Booking], day: date, rooms: list[str], start: int, minutes: int | dict = PARTY) -> list[dict]:
+def check_rooms(bookings: list[Booking], day: date, rooms: list[str], start: int, minutes: int | dict = PARTY,
+                before: int = 0, after: int = 0) -> list[dict]:
     """То же для брони на несколько комнат: свои комнаты друг другу не мешают (одна компания, один старт).
     minutes — общая длительность или по комнатам {"Монако": 360, "Сингапур": 180}."""
     out = []
     for r in rooms:
         m = minutes.get(r, PARTY) if isinstance(minutes, dict) else minutes
-        for w in check(bookings, day, r, start, m, tuple(rooms)):
+        for w in check(bookings, day, r, start, m, tuple(rooms), before, after):
             if w not in out:
                 out.append(w)
     return out
@@ -233,9 +247,11 @@ def short_gap(s: Session, lead: Lead) -> int | None:
     if not lead.booking_date or start is None:
         return None
     others, gaps = day_bookings(s, lead.booking_date, lead.id), []
+    b4, aft = lead.extra_before or 0, lead.extra_after or 0
     for room, h in room_hours(lead).items():
-        end = start + h * 60
+        end = start + h * 60 + aft
+        start0 = start - b4
         for b in others:
             if b.room == room and not b.soft:
-                gaps += [g for g in (start - b.end, b.start - end) if 0 <= g < ROOM_GAP]
+                gaps += [g for g in (start0 - b.end, b.start - end) if 0 <= g < ROOM_GAP]
     return min(gaps) if gaps else None

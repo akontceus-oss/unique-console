@@ -135,11 +135,13 @@ def release_booking(s: Session, lead: Lead, user: User | None, at: datetime) -> 
         return False
     saved = {"booking_date": lead.booking_date.isoformat() if lead.booking_date else "",
              "booking_time": lead.booking_time, "booking_room": lead.booking_room, "booking_hours": lead.booking_hours or 3,
-             "booking_room_hours": lead.booking_room_hours or "", "booking_room_packages": lead.booking_room_packages or ""}
+             "booking_room_hours": lead.booking_room_hours or "", "booking_room_packages": lead.booking_room_packages or "",
+             "extra_before": lead.extra_before or 0, "extra_after": lead.extra_after or 0}
     s.add(LeadEvent(lead_id=lead.id, user_id=user.id if user else None, field="booking_deleted",
                     old=json.dumps(saved, ensure_ascii=False), new="", at=at))
     lead.booking_date, lead.booking_time, lead.booking_room, lead.booking_hours, lead.booking_at = None, "", "", None, None
     lead.booking_room_hours = lead.booking_room_packages = ""
+    lead.extra_before = lead.extra_after = None
     return True
 
 
@@ -584,6 +586,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
         "booking_room": lead.booking_room,
         "booking_show": lead.booking_show,
         "booking_hours": lead.booking_hours or 3,
+        "extra_before": lead.extra_before or 0, "extra_after": lead.extra_after or 0,
         "booking_room_hours": booking.room_hours(lead),
         "booking_room_packages": booking.room_packages(lead),
         "hold": booking.hold(lead, at),
@@ -615,6 +618,12 @@ def _prev_info(lead: Lead) -> dict | None:
             "status": p.status, "copied": list(prefill_fields(p, lead.created_at))}
 
 
+def _extra_minutes(v) -> int | None:
+    """Доп. время брони: 0–180 минут шагом 15; 0 — нет."""
+    n = max(0, min(180, _int(v) or 0))
+    return n - n % 15 or None
+
+
 # поля, которые можно править в таблице, и как их разбирать
 EDITABLE = {
     "name": _str, "phone": _str, "source_id": _int, "source_text": _str,
@@ -626,6 +635,7 @@ EDITABLE = {
     "booking_hours": lambda v: max(3, min(12, _int(v) or 3)),
     "booking_room_hours": lambda v: _room_hours(v),
     "booking_room_packages": lambda v: _room_packages(v),
+    "extra_before": lambda v: _extra_minutes(v), "extra_after": lambda v: _extra_minutes(v),
     "prepaid_at": parse_date, "prepaid_amount": _int,
     "manager_id": _int,
 }
@@ -1302,7 +1312,8 @@ def register(app: FastAPI) -> None:
     # Бронь (дата, время, комната) снимается с заявки, а её прежние значения пишутся в историю
     # событием booking_deleted. Возврат — событие booking_restored со ссылкой на удаление.
 
-    BOOKING_SLOT = ("booking_date", "booking_time", "booking_room", "booking_hours", "booking_room_hours", "booking_room_packages")
+    BOOKING_SLOT = ("booking_date", "booking_time", "booking_room", "booking_hours", "booking_room_hours", "booking_room_packages",
+                    "extra_before", "extra_after")
 
     @app.post("/api/leads/{lead_id}/booking/delete")
     def delete_booking(lead_id: int, user: User = Depends(current_user), s: Session = Depends(db)):
@@ -1357,11 +1368,12 @@ def register(app: FastAPI) -> None:
             rooms = booking.rooms_of(b["booking_room"])
             mins = {r: h * 60 for r, h in json.loads(_room_hours(b.get("booking_room_hours")) or "{}").items()}
             warns = booking.check_rooms(booking.day_bookings(s, day, lead.id), day, rooms, start,
-                                        {r: mins.get(r, (b.get("booking_hours") or 3) * 60) for r in rooms})
+                                        {r: mins.get(r, (b.get("booking_hours") or 3) * 60) for r in rooms},
+                                        before=b.get("extra_before") or 0, after=b.get("extra_after") or 0)
             if any(w["level"] == "red" for w in warns) and not force:
                 return JSONResponse({"conflict": True, "warnings": warns}, status_code=409)
         at = now()
-        apply_changes(s, lead, {k: b.get(k, 3 if k == "booking_hours" else "") for k in BOOKING_SLOT}, user, at)
+        apply_changes(s, lead, {k: b.get(k, 3 if k == "booking_hours" else 0 if k.startswith("extra_") else "") for k in BOOKING_SLOT}, user, at)
         s.add(LeadEvent(lead_id=lead.id, user_id=user.id, field="booking_restored", new=str(e.id), at=at))
         s.flush()
         tg_booking.sync(lead)
@@ -1413,6 +1425,7 @@ def register(app: FastAPI) -> None:
         start, minutes = booking.parse_hm(l.booking_time), booking.room_hours(l).get(room, 3) * 60
         out = {"id": l.id, "room": room, "rooms": booking.rooms_of(l.booking_room), "minutes": minutes,
                "start": booking.hm(start), "end": booking.hm(start + minutes),
+               "before": l.extra_before or 0, "after": l.extra_after or 0,
                "package": booking.room_packages(l).get(room) or l.package, "status": l.status, "manager": l.manager.name if l.manager else "",
                "paid": booking.is_paid(l), "hold": booking.hold(l), "own": can_see(user, l)}
         if out["own"]:  # чужие брони менеджер видит только как «занято»
@@ -1443,13 +1456,18 @@ def register(app: FastAPI) -> None:
 
     @app.get("/api/bookings/check")
     def booking_check(date: str, room: str, time: str, exclude_id: int | None = None, hours: str = "3",
+                      before: int | None = None, after: int | None = None,
                       user: User = Depends(current_user), s: Session = Depends(db)):
         """Предупреждения для брони: комната занята, мало перерыва, старты близко, ломает сетку выходного.
         room — одна комната или несколько через «+»."""
         day, start, rooms = parse_date(date), booking.parse_hm(time), booking.rooms_of(room)
         if not day or not rooms or start is None:
             return {"warnings": []}
-        return {"warnings": booking.check_rooms(booking.day_bookings(s, day, exclude_id), day, rooms, start, _hours_param(hours, rooms))}
+        own = s.get(Lead, exclude_id) if exclude_id else None    # доп. время — из самой заявки, если не передали
+        b4 = before if before is not None else (own.extra_before or 0) if own else 0
+        aft = after if after is not None else (own.extra_after or 0) if own else 0
+        return {"warnings": booking.check_rooms(booking.day_bookings(s, day, exclude_id), day, rooms, start, _hours_param(hours, rooms),
+                                                before=b4, after=aft)}
 
     @app.get("/api/bookings/slots")
     def booking_slots(date: str, room: str, exclude_id: int | None = None, hours: int = 3,

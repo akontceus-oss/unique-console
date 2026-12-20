@@ -2195,6 +2195,14 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 }
 @media (min-width: 761px) { #user-form .u-phone { flex: 1 1 0; min-width: 160px; } #user-form .u-phone input { width: 100%; } }
 
+/* доп. время брони: ранний заезд и продление */
+.cm-extra { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 2px 0 6px; font-size: 13px; color: var(--muted); }
+.cm-ex { display: inline-flex; align-items: center; gap: 6px; }
+.cm-ex select { font: inherit; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--line, #ddd); background: #fff; color: var(--text, #222); }
+.j-extra { position: absolute; left: 4px; right: 4px; border-radius: 4px; z-index: 1; overflow: hidden; font-size: 10px; line-height: 16px; padding: 0 6px;
+  color: #5b4b00; background: repeating-linear-gradient(135deg, #fde9a6 0 6px, #fff5cf 6px 12px); border: 1px dashed #d9b84a; }
+
+
 /* зарплата: бронь без пакета — красным (Андрей 20.12.2026) */
 .sal-nopkg, .sal-nopkg i { color: #c0264b !important; }
 .sal-nopkg b:first-child { font-weight: 700; }
