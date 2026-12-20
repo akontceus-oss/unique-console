@@ -71,7 +71,8 @@ def month_stats(s: Session, month: date, today: date) -> dict:
 def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
     """Сводка за период [d_from, d_to) — месяц, сегодня или любые даты из календаря (Андрей, 07.12.2026)."""
     start, end = datetime.combine(d_from, datetime.min.time()), datetime.combine(d_to, datetime.min.time())
-    leads = s.scalars(select(Lead).where(Lead.created_at >= start, Lead.created_at < end, Lead.status != DELETED_STATUS)).all()
+    leads = [l for l in s.scalars(select(Lead).where(Lead.created_at >= start, Lead.created_at < end, Lead.status != DELETED_STATUS))
+             if not l.free]                       # бесплатные брони (свои, бартер) в статистике не считаются
     events: dict[int, list[LeadEvent]] = {}
     if leads:
         for e in s.scalars(select(LeadEvent).where(LeadEvent.lead_id.in_([l.id for l in leads])).order_by(LeadEvent.at, LeadEvent.id)):
@@ -112,13 +113,14 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
     #  party  — праздники, которые пройдут в этом месяце (дата брони в месяце), когда бы их ни оформили;
     #  hold   — праздники этого месяца без предоплаты (время держат, но бронь не оплачена).
     d0, d1 = start.date(), end.date()
-    paid = s.scalars(select(Lead).where(Lead.status == BOOKED_STATUS)).all()
-    kept = s.scalars(select(Lead).where(Lead.cancel_kind == "keep")).all()      # отменили, предоплата у нас — бронь в зачёт
+    paid = [l for l in s.scalars(select(Lead).where(Lead.status == BOOKED_STATUS)) if not l.free]
+    kept = [l for l in s.scalars(select(Lead).where(Lead.cancel_kind == "keep")) if not l.free]   # отменили, предоплата у нас — бронь в зачёт
     sold = [l for l in paid + kept if l.prepaid_at and d0 <= l.prepaid_at < d1] + \
            [l for l in paid + kept if not l.prepaid_at and start <= l.created_at < end]
     party = [l for l in paid if l.booking_date and d0 <= l.booking_date < d1]
     hold = s.scalars(select(Lead).where(Lead.booking_date >= d0, Lead.booking_date < d1, Lead.status.not_in(CLOSED_STATUSES),
                                         Lead.status != BOOKED_STATUS, Lead.booking_room != "")).all()
+    hold = [l for l in hold if not l.free]
 
     def money(items: list[Lead]) -> dict:
         return {"sold": len(items), "sold_sum": sum(l.prepaid_amount or 0 for l in items),
@@ -243,6 +245,8 @@ def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
     cancels: dict[int, dict[str, int]] = {}
     for l in s.scalars(select(Lead).where(or_(Lead.status == BOOKED_STATUS, Lead.cancel_kind != ""))):
         day = l.prepaid_at or l.created_at.date()
+        if l.free:
+            continue
         if l.cancel_kind:                                   # отмены — для пометок в карточке зарплаты
             if d_from <= day < d_to and l.manager_id:
                 c = cancels.setdefault(l.manager_id, {"keep": 0, "refund": 0})

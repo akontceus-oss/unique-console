@@ -2190,3 +2190,26 @@ def test_cancel_booking_keep_and_refund(env):
     assert sorted(x["kind"] for x in st["cancels"]) == ["keep", "refund"]
     assert {x["party"] for x in st["cancels"]} == {"2026-12-20", "2026-12-21"}
     assert next(x for x in st["cur"]["managers"] if x["id"] == mid)["sold"] == 2
+
+
+def test_free_booking_not_counted(env):
+    """Бесплатная бронь (свои, бартер — Андрей 20.12.2026): ставит только директор; время в журнале держится,
+    в сводке, зарплате и статистике не считается; в выгрузке для консоли — free."""
+    c = login(env)
+    mid = make_manager(c, "dan7", "Дан")
+    clock.freeze(datetime(2026, 12, 10, 12, 0))
+    lid = c.post("/api/leads", json={"phone": "+79260008767", "manager_id": mid}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_at": "2026-12-10", "booking_date": "2026-12-27",
+                                       "booking_time": "10:00", "booking_room": "Монако", "booking_room_packages": {"Монако": "Премиум"}})
+    mine = lambda: next(x for x in c.get("/api/manager-stats?month=2026-12").json()["cur"]["managers"] if x["id"] == mid)  # noqa: E731
+    assert (mine()["leads"], mine()["sold"]) == (1, 1)
+    m = login(env, "dan7", "pass123")
+    assert m.post(f"/api/leads/{lid}/free", json={"on": True}).status_code == 403
+    assert c.post(f"/api/leads/{lid}/free", json={"on": True}).json()["lead"]["free"] is True
+    assert (mine()["leads"], mine()["sold"], mine()["party"]) == (0, 0, 0)
+    assert not [x for x in c.get("/api/salary?month=2026-12").json()["managers"] if x["id"] == mid and x["sold"]]
+    assert "10:00" not in c.get("/api/bookings/free?date=2026-12-27").json()["rooms"]["Монако"]      # время занято
+    exp = c.get("/api/export/leads?created_from=2026-12-01&created_to=2026-12-31&token=out-tok").json()
+    assert next(x for x in exp["leads"] if x["id"] == lid)["free"] is True
+    c.post(f"/api/leads/{lid}/free", json={"on": False})
+    assert mine()["sold"] == 1

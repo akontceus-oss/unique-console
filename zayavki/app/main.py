@@ -556,7 +556,7 @@ def lead_out(lead: Lead, at: datetime) -> dict:
 
     return {
         "id": lead.id,
-        "cancel_kind": lead.cancel_kind or "", "cancelled_at": d(lead.cancelled_at),
+        "cancel_kind": lead.cancel_kind or "", "cancelled_at": d(lead.cancelled_at), "free": bool(lead.free),
         "created_at": d(lead.created_at),
         "day_no": lead.day_no,
         "channel": lead.channel,
@@ -1345,6 +1345,23 @@ def register(app: FastAPI) -> None:
         at = now()
         release_booking(s, lead, user, at)
         lead.touched_at = at
+        s.flush()
+        tg_booking.sync(lead)
+        return {"lead": lead_out(lead, at)}
+
+    @app.post("/api/leads/{lead_id}/free")
+    def free_booking(lead_id: int, body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
+        """Бесплатная бронь (свои, блогеры, бартер) — только разработчик и директор. Время в журнале держится как
+        у оплаченной, но заявка не считается в сводке, зарплате и статистике."""
+        if user.role not in TOP_ROLES:
+            raise HTTPException(403, "Отметить бронь бесплатной может только директор")
+        lead = s.get(Lead, lead_id)
+        if not lead or not can_see(user, lead):
+            raise HTTPException(404, "Заявка не найдена")
+        on, at = bool(body.get("on")), now()
+        if bool(lead.free) != on:
+            s.add(LeadEvent(lead_id=lead.id, user_id=user.id, field="free", old="да" if lead.free else "", new="да" if on else "", at=at))
+            lead.free, lead.updated_at = on, at
         s.flush()
         tg_booking.sync(lead)
         return {"lead": lead_out(lead, at)}
@@ -2172,6 +2189,8 @@ def register(app: FastAPI) -> None:
             # маркер отмены праздника для консоли (Андрей 20.12.2026): keep — предоплата осталась у нас
             # (бронь менеджеру в зачёт, 500 ₽), refund — вернули (не в зачёт); пусто — отмены нет
             row["cancel_kind"], row["cancelled_at"] = r["cancel_kind"], r["cancelled_at"]
+            # бесплатная бронь (свои, бартер): консоль не считает её ни заявкой, ни бронью, ни праздником
+            row["free"] = r["free"]
             # Андрей 19.12.2026: в консоли считаем пакеты — бронь на две комнаты или «Медиум + Премиум» = 2 пакета
             from .manager_stats import pkg_counts
             row["packages"] = max(1, sum(pkg_counts([l]).values())) if l.booking_date or l.package else 1
