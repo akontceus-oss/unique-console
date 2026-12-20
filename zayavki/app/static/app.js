@@ -815,7 +815,7 @@ async function openLead(id) {
     else if (type === "date") input = `<input type="date" value="${esc(v)}">`;
     // число из вертикального списка; пока не выбрано — поле пустое (список при открытии встаёт на 7)
     else if (type === "pick") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="pick-btn ${v ? "" : "def"}" data-def="${PICK_DEFAULT}">${esc(v)}</button>`;
-    else if (type === "bookdate") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="book-btn" id="l-bookdate"></button>`;
+    else if (type === "bookdate") input = `<input type="hidden" value="${esc(v)}"><button type="button" class="book-btn" id="l-bookdate"></button>${cancelBits(l)}`;
     else if (type === "datetime") input = contactPicker(l.next_shift_wait ? "shift" : v ? v.slice(0, 16) : "", data.next_shift, true);
     else if (type === "source") input = sourceSelect(v);
     else if (type === "status") input = sel(m.statuses, v).replace("<select>", `<select class="st-select ${STATUS_CLASS[v] || ""}">`);
@@ -964,6 +964,7 @@ async function openLead(id) {
     $("#l-body [data-k=booking_hours] input").value = lead.booking_hours || 3;
   };
   // журнал сохраняет бронь сам — карточке остаётся показать новые значения
+  $("#l-cancel")?.addEventListener("click", () => cancelDialog(l, (lead) => { openLead.flush = null; updateRow(lead); openLead(lead.id); }));
   const onBooked = (lead) => {
     Object.assign(l, lead); updateRow(lead);
     syncBooking(lead);
@@ -988,8 +989,9 @@ async function openLead(id) {
       if (lab.dataset.type === "dates") v = pickedDates(lab);
       if (TAB_TYPES.has(lab.dataset.type)) v = segValue(lab);
       if (k === "status") {
-        const paid = segValue($("#l-body [data-k=prepaid_amount]"));
-        v = paid ? "бронь оплачена" : (lab.querySelector('input[name="l-status"]:checked')?.value || "новая");
+        // отменённый праздник: предоплата осталась в заявке, но статус по ней не возвращаем
+        const paid = !l.cancel_kind && segValue($("#l-body [data-k=prepaid_amount]"));
+        v = paid ? "бронь оплачена" : (lab.querySelector('input[name="l-status"]:checked')?.value || (l.cancel_kind ? l.status : "новая"));
       }
       let old = l[k] ?? (lab.dataset.type === "source" ? null : "");
       if (lab.dataset.type === "datetime" && old) old = old.slice(0, 16);
@@ -2640,7 +2642,7 @@ async function renderTeam() {
   const now = serverNow();
   team.month ||= `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const q = team.mode === "month" ? "month=" + team.month : `date_from=${team.from}&date_to=${team.to}`;
-  const { cur, prev, paid_moves: moves = [] } = await api("/api/manager-stats?" + q);
+  const { cur, prev, paid_moves: moves = [], cancels = [] } = await api("/api/manager-stats?" + q);
   const [y, mo] = team.month.split("-").map(Number);
   // заголовок: «Сегодня | Декабрь» и календарик; стрелки листают месяцы, когда выбран месяц
   $("#t-month").textContent = new Date(y, mo - 1, 1).toLocaleDateString("ru-RU", { month: "long" }).replace(/^./, (c) => c.toUpperCase()) + (y !== now.getFullYear() ? " " + y : "");
@@ -2667,6 +2669,15 @@ async function renderTeam() {
       <p class="muted small">День оплаты определяет, в каком месяце бронь засчитана. Менеджеры и администраторы прошедший день оплаты менять не могут.</p>
       <ul>${moves.map((x) => `<li><a href="#" data-open-lead="${x.lead_id}">№${x.lead_id} ${esc(x.name)}</a> · ${esc(x.what)}
         <span class="muted small">— ${esc(x.who)}, ${new Date(x.at).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${x.manager ? ", менеджер " + esc(x.manager) : ""}</span></li>`).join("")}</ul></div>` : "";
+  const cRow = (x) => `<li><a href="#" data-open-lead="${x.lead_id}">№${x.no} ${esc(x.name || "")}</a>
+      <span class="muted small">${x.party ? "праздник " + fmtDate(x.party).slice(0, 5) + " · " : ""}${x.amount ? Number(x.amount).toLocaleString("ru-RU") + " ₽ · " : ""}${esc(x.manager)}</span></li>`;
+  const keep = cancels.filter((x) => x.kind === "keep"), refund = cancels.filter((x) => x.kind === "refund");
+  const cancelBlock = cancels.length ? `
+    <div class="t-cancels"><h3>Отказы ${monIn}: ${cancels.length}</h3>
+      <div class="t-cancel-cols">
+        <div class="keep"><h4>Без возврата: ${keep.length}</h4><p class="muted small">предоплата у нас — бронь засчитана менеджеру</p><ul>${keep.map(cRow).join("") || '<li class="muted small">нет</li>'}</ul></div>
+        <div class="refund"><h4>С возвратом: ${refund.length}</h4><p class="muted small">предоплату вернули — бронь не засчитана</p><ul>${refund.map(cRow).join("") || '<li class="muted small">нет</li>'}</ul></div>
+      </div></div>` : "";
   $("#team").innerHTML = `
     <h3 class="t-sec">Брони</h3>
     <div class="t-kpis t-book">
@@ -2709,6 +2720,7 @@ async function renderTeam() {
       <section class="t-card"><h3>По источникам</h3>${cur.sources.length ? `<table class="t-tab"><tr><th></th><th>Заявок</th><th>Стали бронью</th></tr>${cur.sources.map((x) => `<tr class="t-src" data-src="${x.source_id}" title="Показать эти заявки"><td>${esc(x.name)}</td><td>${x.leads}</td><td>${x.booked}</td></tr>`).join("")}</table>` : '<p class="muted">Заявок нет</p>'}</section>
       <section class="t-card"><h3>Причины отказа</h3>${cur.refusals.length ? `<table class="t-tab">${cur.refusals.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("")}</table>` : '<p class="muted">Отказов нет</p>'}</section>
     </div>
+    ${cancelBlock}
     ${alarm}
     <details class="t-rules"><summary>Как считается</summary>
       <p><b>Оформлено броней</b> — брони, предоплату по которым внесли в этом месяце, на праздник в любом месяце. <b>Праздников в месяце</b> — оплаченные брони с датой праздника в этом месяце, когда бы их ни оформили; «+N» — ещё держат время без предоплаты.</p>
@@ -2763,18 +2775,20 @@ async function renderSalary() {
         <div><b>${m.sold}</b><span>${word(m.sold, "бронь", "брони", "броней")}</span></div>
         <div><b>${m.conversion == null ? "—" : m.conversion + "%"}</b><span>квалиф. → бронь</span></div>
       </div>
-      <p class="sal-pk">${m.sold} ${word(m.sold, "бронь", "брони", "броней")} <span>(${Object.entries(m.packages || {}).map(([k, c]) => `${k} ${c}`).join(" · ")}${m.no_package ? ` · <b class="sal-red">без пакета ${m.no_package}</b>` : ""})</span></p>
+      <p class="sal-pk">${m.sold} ${word(m.sold, "бронь", "брони", "броней")} <span>(${Object.entries(m.packages || {}).map(([k, c]) => `${k} ${c}`).join(" · ")}${m.cancel_keep ? ` · отмена без возврата ${m.cancel_keep}` : ""}${m.no_package ? ` · <b class="sal-red">без пакета ${m.no_package}</b>` : ""})</span></p>
       <div class="sal-calc">
         <div><span>${m.shifts} ${word(m.shifts, "смена", "смены", "смен")} × ${n(R.shift)} ₽</span><b>${rub(m.pay_shifts)}</b></div>
         <div><span>${m.cheap} ${word(m.cheap, "бронь", "брони", "броней")} × ${n(R.cheap)} ₽ <i>первые ${R.cheap_per_day * m.shifts}: ${R.cheap_per_day} × ${m.shifts} ${word(m.shifts, "смена", "смены", "смен")}</i></span><b>${rub(m.pay_cheap)}</b></div>
         ${(m.over || []).filter((o) => o.rate).map((o) => `<div><span>${o.count} × ${n(o.rate)} ₽ <i>сверх плана · ${esc(o.package)}</i></span><b>${rub(o.sum)}</b></div>`).join("")}
+        ${m.cancel_keep ? `<div class="sal-cancel keep"><span><b>${m.cancel_keep}</b> ${word(m.cancel_keep, "отмена", "отмены", "отмен")} без возврата <i>засчитана как бронь, по ${n(R.cheap)} ₽</i></span></div>` : ""}
+        ${m.cancel_refund ? `<div class="sal-cancel refund"><span><b>${m.cancel_refund}</b> ${word(m.cancel_refund, "отмена", "отмены", "отмен")} с возвратом <i>не засчитывается</i></span></div>` : ""}
         ${m.no_package ? `<div class="sal-nopkg"><span><b>${m.no_package}</b> ${word(m.no_package, "бронь", "брони", "броней")} без пакета <i>выберите пакет в журнале — тогда посчитается</i></span><b>?</b></div>` : ""}
       </div>
       <footer class="sal-total"><span>Зарплата</span><b>${rub(m.total)}</b></footer>
     </article>`;
   $("#salary").innerHTML = `
     <div class="sal-fund"><div><span>Фонд зарплаты ${MONTH_IN[mo - 1]}</span><b>${rub(r.fund)}</b></div>
-      <p class="muted small">Смена по расписанию — ${n(R.shift)} ₽. Брони — по дню оформления (предоплаты): по ${n(R.cheap)} ₽ — первые ${R.cheap_per_day} брони на каждую смену за период (3 смены — ${R.cheap_per_day * 3} броней), брони сверх этого — по пакету, начиная с самых дорогих: Премиум — ${n(R.over["Премиум"])} ₽, Медиум — ${n(R.over["Медиум"])} ₽, Стандарт — ${n(R.over["Стандарт"])} ₽, Мини — ${n(R.over["Мини"])} ₽. Бронь без пакета сверх плана не оплачивается, пока в журнале не выбран пакет. Бронь считается по пакетам: «Премиум + Медиум» — 2 брони. Конверсия — из квалифицированных заявок месяца в брони.</p></div>
+      <p class="muted small">Смена по расписанию — ${n(R.shift)} ₽. Брони — по дню оформления (предоплаты): по ${n(R.cheap)} ₽ — первые ${R.cheap_per_day} брони на каждую смену за период (3 смены — ${R.cheap_per_day * 3} броней), брони сверх этого — по пакету, начиная с самых дорогих: Премиум — ${n(R.over["Премиум"])} ₽, Медиум — ${n(R.over["Медиум"])} ₽, Стандарт — ${n(R.over["Стандарт"])} ₽, Мини — ${n(R.over["Мини"])} ₽. Отменённый праздник без возврата предоплаты — 500 ₽, в очереди после Мини; с возвратом — не засчитывается. Бронь без пакета сверх плана не оплачивается, пока в журнале не выбран пакет. Бронь считается по пакетам: «Премиум + Медиум» — 2 брони. Конверсия — из квалифицированных заявок месяца в брони.</p></div>
     <div class="sal-grid">${r.managers.map(card).join("") || '<p class="muted">Нет менеджеров со сменами или бронями в этом месяце.</p>'}</div>`;
 }
 $("#s-prev").onclick = () => { const [y, m] = sal.month.split("-").map(Number); const d = new Date(y, m - 2, 1); sal.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderSalary(); };
@@ -2828,6 +2842,35 @@ function calcLead(l) {
   if (adults > inc && waived) notes.push(`За ${adults - inc} сопровождающих сверх ${inc} не берём. Чтобы снова посчитать — измените число сопровождающих`);
   return { lines, total: lines.reduce((a, [, x]) => a + x, 0), notes, money };
 }
+// Отмена праздника (Андрей 20.12.2026) — только разработчик и директор. Без возврата — предоплата у нас,
+// бронь засчитывается менеджеру (без пакета); с возвратом — не засчитывается. Время в журнале освобождается.
+function cancelBits(l) {
+  const money = l.prepaid_amount ? ` ${Number(l.prepaid_amount).toLocaleString("ru-RU")} ₽` : "";
+  if (l.cancel_kind) return `<div class="cancel-note ${l.cancel_kind}"><b>Праздник отменён ${fmtDate(l.cancelled_at.slice(0, 10)).slice(0, 5)}</b> — ${
+    l.cancel_kind === "keep" ? `без возврата: предоплата${money} осталась у нас, бронь засчитана менеджеру по 500 ₽` : `с возвратом: предоплату${money} вернули, бронь не засчитана`}</div>`;
+  return isOwner() && l.status === "бронь оплачена" ? '<button type="button" class="cancel-btn" id="l-cancel">✕ Отменить бронь</button>' : "";
+}
+function cancelDialog(l, done) {
+  const box = document.createElement("div");
+  box.className = "cancel-dlg";
+  box.innerHTML = `<div class="cancel-card"><h3>Вы точно хотите отменить бронь?</h3>
+    <p class="muted">${esc(l.name || "Клиент")}${l.booking_date ? ` · ${fmtDate(l.booking_date)}${l.booking_time ? ", " + esc(l.booking_time) : ""}${l.booking_room ? " · " + esc(l.booking_room) : ""}` : ""}. Время в журнале освободится.</p>
+    <button type="button" class="cancel-opt keep" data-kind="keep"><b>Да, без возврата</b><span>предоплата остаётся у нас — бронь засчитывается менеджеру по 500 ₽</span></button>
+    <button type="button" class="cancel-opt refund" data-kind="refund"><b>Да, с возвратом предоплаты</b><span>деньги возвращаем — бронь не засчитывается</span></button>
+    <button type="button" class="btn cancel-no">Нет, оставить</button></div>`;
+  (document.querySelector("dialog[open]") || document.body).append(box);   // карточка — в верхнем слое, окно — поверх неё
+  box.onclick = async (e) => {
+    if (e.target === box || e.target.closest(".cancel-no")) return box.remove();
+    const kind = e.target.closest("[data-kind]")?.dataset.kind;
+    if (!kind) return;
+    try {
+      const r = await api(`/api/leads/${l.id}/cancel`, { method: "POST", body: { kind } });
+      box.remove(); toast(kind === "keep" ? "Бронь отменена, предоплата осталась у нас" : "Бронь отменена с возвратом предоплаты");
+      done(r.lead);
+    } catch (err) { toast(esc(err.message)); }
+  };
+}
+
 // Акции в карточке (Андрей 16.12.2026): вместо постоянной экскурсии — окошко с акциями, которые сейчас идут на
 // сайте (файл сайта /api/promos.json, панель забирает его сама). У старой заявки видна и её прошедшая акция.
 const EXC_TAG = "экскурсия";
