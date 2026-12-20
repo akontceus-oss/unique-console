@@ -964,6 +964,14 @@ async function openLead(id) {
     $("#l-body [data-k=booking_hours] input").value = lead.booking_hours || 3;
   };
   // журнал сохраняет бронь сам — карточке остаётся показать новые значения
+  $("#l-free")?.addEventListener("change", async (e) => {
+    e.stopPropagation();
+    try {
+      const r = await api(`/api/leads/${l.id}/free`, { method: "POST", body: { on: e.target.checked } });
+      Object.assign(l, r.lead); updateRow(r.lead); e.target.closest(".free-tag").classList.toggle("on", !!r.lead.free);
+      toast(r.lead.free ? "Бронь бесплатная: в статистике и зарплате не считается" : "Бронь снова считается как обычная");
+    } catch (err) { e.target.checked = !e.target.checked; toast(esc(err.message)); }
+  });
   $("#l-cancel")?.addEventListener("click", () => cancelDialog(l, (lead) => { openLead.flush = null; updateRow(lead); openLead(lead.id); }));
   const onBooked = (lead) => {
     Object.assign(l, lead); updateRow(lead);
@@ -2848,7 +2856,10 @@ function cancelBits(l) {
   const money = l.prepaid_amount ? ` ${Number(l.prepaid_amount).toLocaleString("ru-RU")} ₽` : "";
   if (l.cancel_kind) return `<div class="cancel-note ${l.cancel_kind}"><b>Праздник отменён ${fmtDate(l.cancelled_at.slice(0, 10)).slice(0, 5)}</b> — ${
     l.cancel_kind === "keep" ? `без возврата: предоплата${money} осталась у нас, бронь засчитана менеджеру по 500 ₽` : `с возвратом: предоплату${money} вернули, бронь не засчитана`}</div>`;
-  return isOwner() && l.status === "бронь оплачена" ? '<button type="button" class="cancel-btn" id="l-cancel">✕ Отменить бронь</button>' : "";
+  const free = isOwner()
+    ? `<label class="free-tag ${l.free ? "on" : ""}"><input type="checkbox" id="l-free" ${l.free ? "checked" : ""}><span>Бесплатная бронь <small>свои, бартер — не считать в статистике и зарплате</small></span><i class="exc-sw"></i></label>`
+    : l.free ? '<div class="free-note">Бесплатная бронь — в статистике и зарплате не считается</div>' : "";
+  return free + (isOwner() && l.status === "бронь оплачена" ? '<button type="button" class="cancel-btn" id="l-cancel">✕ Отменить бронь</button>' : "");
 }
 function cancelDialog(l, done) {
   const box = document.createElement("div");

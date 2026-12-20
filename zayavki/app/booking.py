@@ -89,7 +89,7 @@ def room_packages(lead: Lead) -> dict[str, str]:
 
 
 def is_paid(lead: Lead) -> bool:
-    return bool(lead.prepaid_amount) or lead.status == BOOKED_STATUS
+    return bool(lead.prepaid_amount) or lead.status == BOOKED_STATUS or bool(lead.free)   # бесплатная — время держим без срока
 
 
 def hold(lead: Lead, at: datetime | None = None) -> dict | None:

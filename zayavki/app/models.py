@@ -298,6 +298,9 @@ class Lead(Base):
     # отмена праздника директором (Андрей 20.12.2026): keep — предоплата остаётся у нас (бронь засчитывается
     # менеджеру, без пакета), refund — вернули предоплату (бронь не засчитывается)
     cancel_kind: Mapped[str] = mapped_column(String(8), default="")
+    # бесплатная бронь (свои, блогеры, бартер — Андрей 20.12.2026): время в журнале занято как у оплаченной,
+    # но в сводке, зарплате и статистике заявка не считается. Ставят только разработчик и директор.
+    free: Mapped[bool | None] = mapped_column(Boolean, default=False, nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # перенесена с прошлой смены: от кого и когда
     moved_from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
