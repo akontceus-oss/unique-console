@@ -132,3 +132,41 @@ def test_packages_counted_everywhere(session):
     session.commit()
     dec = [r for r in parties_by_month(session, date(2026, 12, 19)) if (r["year"], r["month"]) == (2026, 12)][0]
     assert dec["parties"] == 3
+
+
+
+def test_free_and_cancelled_panel_bookings(session):
+    """Андрей 20.12.2026: бесплатная бронь панели — ни заявка, ни бронь, ни праздник; отмена директором —
+    не праздник; без возврата — бронь оформлена, с возвратом — нет. Признаки панели главнее брони YCLIENTS."""
+    from partyhub.collectors.zayavki import parse_leads
+    from partyhub.models import CrmRecord, Lead
+    from partyhub.pipeline.bookings_by_day import parties_by_month
+    from partyhub.pipeline.business_weather import lead_funnel
+    from partyhub.pipeline.merge import rebuild_leads
+    from partyhub.pipeline.metrics import cancelled_bookings
+
+    base = {"status": "бронь оплачена", "prepaid_at": "2026-12-02", "prepaid_amount": 5000, "created_at": "2026-12-01T10:00:00",
+            "booking_date": "2026-12-20", "booking_time": "11:00", "booking_room": "Монако", "packages": 2}
+    items = [
+        {**base, "id": 1, "phone": "+79260000101"},
+        {**base, "id": 2, "phone": "+79260000102", "free": True},
+        {**base, "id": 3, "phone": "+79260000103", "status": "отказ", "booking_date": None, "booking_time": "", "booking_room": "",
+         "holiday_date": "2026-12-20", "cancel_kind": "keep", "cancelled_at": "2026-12-05T12:00:00"},
+        {**base, "id": 4, "phone": "+79260000104", "status": "отказ", "booking_date": None, "booking_time": "", "booking_room": "",
+         "cancel_kind": "refund", "cancelled_at": "2026-12-06T12:00:00"},
+    ]
+    touches, recs = parse_leads(items, date(2026, 12, 1), date(2026, 12, 19))
+    session.add_all(touches + recs)
+    # бронь YCLIENTS у бесплатной заявки — всё равно не бронь
+    session.add(CrmRecord(entity="booking", external_id="y2", phone="+79260000102", status="booked", created_at=datetime(2026, 12, 1, 11)))
+    session.commit()
+    rebuild_leads(session)
+    session.commit()
+    st = {l.phone[-1]: (l.status, l.party_date, l.booked_at) for l in session.query(Lead)}
+    assert st["1"][0] == "prepaid" and st["2"][0] == "spam"
+    assert st["3"] == ("prepaid", None, date(2026, 12, 2))      # бронь оформлена, праздника нет
+    assert st["4"][0] == "lost" and st["4"][1] is None
+    dec = [r for r in parties_by_month(session, date(2026, 12, 19)) if (r["year"], r["month"]) == (2026, 12)][0]
+    assert dec["parties"] == 2                                   # только заявка 1, два пакета
+    assert lead_funnel(session, date(2026, 12, 1), date(2026, 12, 19)) == (3, 3, 1)
+    assert cancelled_bookings(session, date(2026, 12, 1), date(2026, 12, 31)) == {"refund": 1, "keep": 1}

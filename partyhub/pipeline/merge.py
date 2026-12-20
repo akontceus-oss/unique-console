@@ -73,16 +73,21 @@ def _manager(records: list[CrmRecord]) -> str | None:
 
 # zayavki/app/models.py UNQUALIFIED_STATUSES — конверсия в бронь в консоли та же, что в «Сводке» панели
 PANEL_UNQUALIFIED = {"новая", "написали, ждём ответа", "перестал отвечать", "не дозвонились", "просто покататься",
-                     "нецелевой лид", "удалена"}
+                     "нецелевой лид", "удалена", "бесплатная бронь"}
+# Признаки панели главнее брони YCLIENTS: бесплатную бронь и отменённый праздник решает директор в панели
+PANEL_OVERRIDE = {"бесплатная бронь", "отмена без возврата", "отмена с возвратом"}
 
 
 def _apply_crm(lead: Lead, rec: CrmRecord | None, all_records: list[CrmRecord]):
     if rec is None:
         return
+    over = [r for r in all_records if r.entity == "panel" and (r.status_raw or "") in PANEL_OVERRIDE]
+    if over:
+        rec = over[-1]
     lead.status = rec.status
     lead.amount = max((float(r.amount or 0) for r in all_records), default=0)
     lead.manager = _manager(all_records) or lead.manager
-    lead.party_date = rec.party_date or next((r.party_date for r in all_records if r.party_date), None)
+    lead.party_date = None if over else rec.party_date or next((r.party_date for r in all_records if r.party_date), None)
     lead.guests = rec.guests or next((r.guests for r in all_records if r.guests), None)
     lead.crm_external_id = f"{rec.entity}:{rec.external_id}"
     lead.status_raw = (rec.status_raw or "")[:64]

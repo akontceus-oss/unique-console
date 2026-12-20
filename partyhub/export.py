@@ -294,6 +294,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "weather_notes": _weather_notes(session, d1, d2),
         "news_days": _news_days(session),
         "direct_balance": _direct_balance(session),
+        "cancelled": [M.cancelled_bookings(session, d1, d2)],
         "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),

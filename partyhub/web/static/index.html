@@ -5111,7 +5111,11 @@ dash.calc('journal_counts', {
       const sg = extra ? siteGroups(extra) : [];
       const qNote = m === 'leads_qualified' && isNum(num(K[m].share))
         ? el('div', 'ph-kpi-goal', `${pct(K[m].share)} от заявок` + (isNum(num(K[m].previous_share)) ? `, было ${pct(K[m].previous_share)}` : '')) : null;
-      kp.append(dashTile(K[m], label, sg.length ? siteRows(sg, true) : m === 'cpb' ? cpbNote : qNote));
+      // Андрей 20.12.2026: праздники, отменённые директором в периоде (без возврата — бронь в счёте, с возвратом — нет)
+      const cx = m === 'bookings_all' ? (rowsOf('cancelled')[0] || {}) : {};
+      const cr = num(cx.refund) || 0, ck = num(cx.keep) || 0;
+      const cNote = cr + ck ? el('div', 'ph-kpi-goal', 'отменено: ' + [cr ? cr + ' с возвратом' : '', ck ? ck + ' без возврата' : ''].filter(Boolean).join(', ')) : null;
+      kp.append(dashTile(K[m], label, sg.length ? siteRows(sg, true) : m === 'cpb' ? cpbNote : m === 'bookings_all' ? cNote : qNote));
     }
     // Андрей 19.12.2026: остаток на счёте Директа и на сколько дней хватит
     const bal = rowsOf('direct_balance')[0];
