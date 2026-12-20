@@ -2487,6 +2487,9 @@ function pickPreview(room, key, j, y) {
   const p = journal.pick, sel = p?.sel, l = p?.lead;
   if (!sel || sel.date !== key || !sel.rooms.includes(room)) return "";
   const hrs = sel.rh[room] || 3, s0 = toMin(sel.time), len = hrs * 60, paid = l.status === "бронь оплачена" || !!l.prepaid_amount;
+  // ранний заезд и продление этой заявки (Андрей 20.12.2026: в окне выбора брони их не было видно)
+  const b4 = +($("#l-body [data-k=extra_before] select")?.value ?? l.extra_before ?? 0) || 0;
+  const aft = +($("#l-body [data-k=extra_after] select")?.value ?? l.extra_after ?? 0) || 0;
   const info = [l.child_age && `Исполняется ${esc(l.child_age)}`,
     (l.kids || l.adults) && [l.kids && `участников ${esc(l.kids)}`, l.adults && `сопровождающих ${esc(l.adults)}`].filter(Boolean).join(", "),
     l.booking_show && `Шоу: ${esc(l.booking_show)}`,
@@ -2499,7 +2502,9 @@ ${!paid ? holdBadge(l.hold) : ""}
       <button type="button" class="j-pkg ${sel.pk[room] ? "" : "none"}" data-act="askpkg">${sel.pk[room] ? "Пакет «" + esc(sel.pk[room]) + "»" : "Выбрать пакет"} ▾</button>${info}
       <div class="j-who"><b>${esc(l.name || "")}</b> ${esc(l.phone || "")}</div>
 </div>
-    <div class="j-clean" style="top:${y(s0 + len)}px;height:${j.cleaning_minutes * J_PX}px">уборка</div>
+    ${b4 ? `<div class="j-extra" style="top:${y(s0 - b4)}px;height:${b4 * J_PX}px" title="Ранний заезд: комната занята">ранний заезд ${fromMin(s0 - b4)}</div>` : ""}
+    ${aft ? `<div class="j-extra" style="top:${y(s0 + len)}px;height:${aft * J_PX}px" title="Продление: комната занята">продление до ${fromMin(s0 + len + aft)}</div>` : ""}
+    <div class="j-clean" style="top:${y(s0 + len + aft)}px;height:${j.cleaning_minutes * J_PX}px">уборка</div>
     ${p.ask === room ? `<div class="j-pkgpop" style="top:${y(s0) + 34}px"><b>Пакет для комнаты ${esc(room)}</b><div>${pkgAllowed(sel.date).map((x) => {
       const col = TAB_COLORS[x] || NEUTRAL;
       return `<button type="button" data-act="pkg" data-p="${esc(x)}" class="${sel.pk[room] === x ? "on" : ""}" style="--c:${col[0]};--cf:${col[1]}"><i></i>${esc(x)}</button>`;
