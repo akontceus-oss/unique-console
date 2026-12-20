@@ -1079,6 +1079,10 @@ def register(app: FastAPI) -> None:
             conds = [Lead.name.ilike(like), Lead.admin_comment.ilike(like), Lead.manager_comment.ilike(like)]
             if len(digits) >= 4:
                 conds.append(Lead.phone_norm.contains(digits[-10:]))
+            # по номеру заявки: «441», «№441», «#441» (Андрей 20.12.2026) — это сквозной номер, он же в шапке карточки
+            num = q.strip().lstrip("№#").strip()
+            if num.isdigit() and len(num) <= 6:
+                conds.append(Lead.id == int(num))
             query = query.where(or_(*conds))
         df, dt = (None, None) if q else (parse_date(date_from), parse_date(date_to))   # поиск — по всем датам
         if df:

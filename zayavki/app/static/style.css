@@ -2256,3 +2256,6 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 
 /* зарплата: перерасчёт прошлого месяца из-за отмены */
 .sal-corr b { color: #c0264b; }
+
+/* сквозной номер заявки в шапке карточки — по нему ищет поиск */
+.lt-id { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--muted, #86868b); }
