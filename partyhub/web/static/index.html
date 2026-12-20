@@ -352,10 +352,11 @@ window.PH = {
 .ph-mini .ph-kpi-value { font-size: 24px; margin: 0; }
 .ph-movers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--cds-gap-md); margin-top: var(--cds-gap-md); }
 .ph-movers h3 { font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); color: var(--color-fg-muted); }
-.ph-movers ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--cds-font-size-caption); }
+.ph-movers ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: var(--cds-font-size-caption); }
 .ph-movers li { display: flex; justify-content: space-between; gap: var(--cds-gap-sm); }
-.ph-movers li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.ph-movers li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ph-movers > div { min-width: 0; }   /* колонка не шире своей половины: длинный запрос обрезается многоточием */
+.ph-movers li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.ph-movers li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; flex: none; }
 .ph-wcell { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; white-space: nowrap; }
 .ph-wcell small { font-size: 11.5px; min-width: 3.6em; text-align: right; }
 .ph-table tr.ph-now td { font-weight: 600; }
