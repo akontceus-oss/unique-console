@@ -244,6 +244,7 @@ class CrmRecord(Base):
     # день праздника в журнале записи панели (дата, время и комната выбраны) — так праздники считает панель
     slot_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     packages: Mapped[int | None] = mapped_column(Integer, nullable=True)  # пакетов в брони панели (две комнаты — 2)
+    cancelled_at: Mapped[date | None] = mapped_column(Date, nullable=True)  # день отмены праздника директором (панель)
 
 
 class Lead(Base):

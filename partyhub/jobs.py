@@ -51,10 +51,11 @@ COLLECTORS = {
 COLLECTOR_BLOCK = {"direct": "direct", "metrika": "metrika", "metrika_logs": "metrika", "callibri": "callibri",
                    "bitrix24": "bitrix", "bitrix_chat": "bitrix", "topvisor": "topvisor", "yclients": "yclients",
                    "zayavki": "zayavki", "weather": "weather", "gsc": "gsc", "mentions": "mentions", "ybiz": "ybiz"}
+# ночной сбор панели — 200 дней: бронь, сделанную летом на зиму, могут отменить спустя месяцы (Андрей 20.12.2026)
 PANEL_FAST_DAYS = 45  # быстрый сбор панели — заявки за 45 дней (статусы и предоплаты меняются у старых заявок)
 UP_TO_TODAY = {"topvisor", "weather", "mentions"}
 LOOKBACK = {"direct": 3, "metrika": 3, "metrika_logs": 3, "callibri": 3, "bitrix24": 45, "bitrix_chat": 3, "topvisor": 3, "yclients": 60,
-            "zayavki": 60, "weather": 10, "gsc": 7, "mentions": 1, "ybiz": 3}
+            "zayavki": 200, "weather": 10, "gsc": 7, "mentions": 1, "ybiz": 3}
 
 
 def collect(session: Session | None = None, date_from: date | None = None, date_to: date | None = None,

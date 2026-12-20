@@ -139,7 +139,7 @@ def lead_funnel(session: Session, d1: date, d2: date) -> tuple[int, int, int]:
     rows = session.execute(select(CrmRecord.status_raw).where(
         CrmRecord.entity == "panel", CrmRecord.created_at >= d1, CrmRecord.created_at < end)).all()
     raws = [(r or "").strip().lower() for (r,) in rows]
-    raws = [r for r in raws if r != "удалена"]
+    raws = [r for r in raws if r not in ("удалена", "бесплатная бронь")]   # бесплатные (свои, бартер) — не заявки
     if raws:
         return len(raws), sum(1 for r in raws if r not in PANEL_UNQUALIFIED), sum(1 for r in raws if r == "бронь оплачена")
     booked = list(load_rules()["leads"]["booked_statuses"])

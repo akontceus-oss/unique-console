@@ -39,7 +39,32 @@ STATUS_MAP = {
 }
 
 
+# Признаки панели (PR #249, #251, Андрей 20.12.2026) → свой статус в консоли (status_raw):
+#  free — бесплатная бронь (свои, блогеры, бартер): не заявка, не бронь, не праздник;
+#  cancel_kind keep — праздник отменили, предоплата у нас: бронь оформлена (в зачёт), но праздника нет;
+#  cancel_kind refund — предоплату вернули: ни брони, ни праздника.
+FREE_RAW, CANCEL_KEEP_RAW, CANCEL_REFUND_RAW = "бесплатная бронь", "отмена без возврата", "отмена с возвратом"
+
+
+def panel_raw(item: dict) -> str:
+    if item.get("free"):
+        return FREE_RAW
+    kind = str(item.get("cancel_kind") or "")
+    if kind == "keep":
+        return CANCEL_KEEP_RAW
+    if kind == "refund":
+        return CANCEL_REFUND_RAW
+    return str(item.get("status") or "")
+
+
 def panel_status(item: dict) -> str:
+    if item.get("free"):
+        return "spam"          # как удалённая: в отчёты не идёт
+    kind = str(item.get("cancel_kind") or "")
+    if kind == "keep":
+        return "prepaid"       # бронь оформлена, предоплата осталась у нас
+    if kind == "refund":
+        return "lost"
     status = STATUS_MAP.get(str(item.get("status") or "").strip().lower(), "in_progress")
     if status in ("new", "in_progress") and (item.get("booking_date") or item.get("prepaid_at")):
         return "booked"  # дату брони вписали, а статус ещё не сменили
@@ -92,20 +117,24 @@ def parse_leads(items: list[dict], date_from: date, date_to: date) -> tuple[list
             ym_client_id=(cids[-1][:64] if cids else None),   # последний — ближе всего к визиту с заявкой
         ))
         if phone:  # без телефона запись CRM не к чему привязать: осталась бы отдельной заявкой-дублем
-            party = parse_dt(item.get("booking_date") or item.get("holiday_date") or "")
-            paid = parse_dt(item.get("prepaid_at") or "")
-            slot = parse_dt(item.get("booking_date") or "") if item.get("booking_time") and item.get("booking_room") else None
+            raw = panel_raw(item)
+            gone = raw in (FREE_RAW, CANCEL_KEEP_RAW, CANCEL_REFUND_RAW)    # праздника не будет (или он не в счёт)
+            party = None if gone else parse_dt(item.get("booking_date") or item.get("holiday_date") or "")
+            paid = None if raw == FREE_RAW else parse_dt(item.get("prepaid_at") or "")
+            slot = parse_dt(item.get("booking_date") or "") if item.get("booking_time") and item.get("booking_room") and not gone else None
+            cancelled = parse_dt(item.get("cancelled_at") or "") if raw in (CANCEL_KEEP_RAW, CANCEL_REFUND_RAW) else None
             records.append(CrmRecord(
                 entity="panel", external_id=ext, phone=phone, title=item.get("name") or None,
-                status_raw=str(item.get("status") or "")[:64], status=panel_status(item),
-                amount=float(item.get("prepaid_amount") or 0), created_at=created,
+                status_raw=raw[:64], status=panel_status(item),
+                amount=0.0 if raw == FREE_RAW else float(item.get("prepaid_amount") or 0), created_at=created,
                 modified_at=parse_dt(item.get("updated_at")), manager=item.get("manager") or None,
                 party_date=party.date() if party else None,
                 lost_reason=(item.get("refusal_reason") or None),
                 utm_source=utm.get("source") or "", utm_campaign=utm.get("campaign") or "", utm_content=utm.get("content") or "",
                 booked_at=paid.date() if paid else None,
                 slot_date=slot.date() if slot else None,
-                packages=max(1, int(item.get("packages") or 1)),
+                packages=1 if gone else max(1, int(item.get("packages") or 1)),   # отменённая бронь — без пакета
+                cancelled_at=cancelled.date() if cancelled else None,
             ))
     return touches, records
 

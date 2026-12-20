@@ -63,6 +63,24 @@ def _leads(session, d1, d2) -> pd.DataFrame:
     return df
 
 
+CANCEL_REFUND, CANCEL_KEEP = "отмена с возвратом", "отмена без возврата"
+
+
+def cancelled_bookings(session, d1, d2) -> dict:
+    """Праздники, отменённые директором в d1…d2 (Андрей 20.12.2026; день — день отмены, как блок «Отказы» в панели).
+    Праздником они не считаются; без возврата — бронь оформлена (в брони и цене брони есть), с возвратом — нет."""
+    from ..models import CrmRecord
+
+    out = {"refund": 0, "keep": 0}
+    for raw, booked, created in session.execute(
+            select(CrmRecord.status_raw, CrmRecord.cancelled_at, CrmRecord.created_at)
+            .where(CrmRecord.entity == "panel", CrmRecord.status_raw.in_((CANCEL_REFUND, CANCEL_KEEP)))):
+        day = booked or (created.date() if created else None)
+        if day and d1 <= day <= d2:
+            out["refund" if raw == CANCEL_REFUND else "keep"] += 1
+    return out
+
+
 def _booked_in(session, d1, d2) -> pd.DataFrame:
     """Брони, сделанные в d1…d2: день брони — Lead.booked_at (предоплата в панели, запись YCLIENTS),
     без него — день заявки. Так «сегодня 6 броней» совпадает с панелью: туда входят и брони по старым заявкам.
