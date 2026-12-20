@@ -2253,3 +2253,6 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 .free-tag.on .exc-sw { background: #5b4bd6; }
 .free-tag.on .exc-sw::after { transform: translateX(16px); }
 .free-note { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #ece9fb; color: #4a3d7a; font-size: 13px; }
+
+/* зарплата: перерасчёт прошлого месяца из-за отмены */
+.sal-corr b { color: #c0264b; }

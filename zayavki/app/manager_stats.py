@@ -115,8 +115,9 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
     d0, d1 = start.date(), end.date()
     paid = [l for l in s.scalars(select(Lead).where(Lead.status == BOOKED_STATUS)) if not l.free]
     kept = [l for l in s.scalars(select(Lead).where(Lead.cancel_kind == "keep")) if not l.free]   # отменили, предоплата у нас — бронь в зачёт
-    sold = [l for l in paid + kept if l.prepaid_at and d0 <= l.prepaid_at < d1] + \
-           [l for l in paid + kept if not l.prepaid_at and start <= l.created_at < end]
+    sold = [l for l in paid if l.prepaid_at and d0 <= l.prepaid_at < d1] + \
+           [l for l in paid if not l.prepaid_at and start <= l.created_at < end] + \
+           [l for l in kept if l.cancelled_at and start <= l.cancelled_at < end]     # отмена без возврата — бронь периода отмены
     party = [l for l in paid if l.booking_date and d0 <= l.booking_date < d1]
     hold = s.scalars(select(Lead).where(Lead.booking_date >= d0, Lead.booking_date < d1, Lead.status.not_in(CLOSED_STATUSES),
                                         Lead.status != BOOKED_STATUS, Lead.booking_room != "")).all()
@@ -231,6 +232,65 @@ def over_pay(packages: dict, no_package: int, over: int, kept: int = 0) -> list[
     return rows
 
 
+def _pay_day(l) -> date:
+    return l.prepaid_at or l.created_at.date()
+
+
+def _bookings_pay(n_sh: int, booked: list, kept_n: int):
+    """Оплата броней: план (2 × смены) по 500 ₽, сверх плана — по пакетам от дорогих; kept_n — отмены без возврата."""
+    units = sum(max(1, sum(pkg_counts([l]).values())) for l in booked) + kept_n     # бронь = пакет
+    cheap = min(units, SALARY["cheap_per_day"] * n_sh)
+    rich = units - cheap
+    packs = pkg_counts(booked)
+    no_pkg = sum(1 for l in booked if not sum(pkg_counts([l]).values()))
+    return cheap, rich, over_pay(packs, no_pkg, rich, kept_n), packs, no_pkg
+
+
+def _as_booked(s: Session, l: Lead):
+    """Отменённая бронь, какой она была до отмены (комната и пакет — из записи об отмене)."""
+    import json
+    from types import SimpleNamespace
+    ev = s.scalars(select(LeadEvent).where(LeadEvent.lead_id == l.id, LeadEvent.field == "booking_cancelled")
+                   .order_by(LeadEvent.id.desc())).first()
+    try:
+        was = json.loads(ev.old) if ev else {}
+    except ValueError:
+        was = {}
+    return SimpleNamespace(booking_room=was.get("booking_room", ""), booking_room_packages=was.get("booking_room_packages", ""),
+                           package=l.package, cancel_kind="")
+
+
+def _corrections(s: Session, mid: int, late: dict, start: datetime, end: datetime) -> list[dict]:
+    """Перерасчёт прошлых месяцев (Андрей 20.12.2026): бронь оплатили и засчитали в прошлом месяце, а отменили
+    в этом. Считаем тот месяц заново без неё; разницу с выплаченным удерживаем сейчас. Отмена без возврата
+    при этом идёт бронью этого периода (500 ₽, в конце очереди) — это считается отдельно, в основном расчёте."""
+    from .models import Shift
+    out = []
+    for o, leads in sorted(late.items()):
+        o_end = (o.replace(day=28) + timedelta(days=4)).replace(day=1)
+        n_sh = len(s.scalars(select(Shift.id).where(Shift.manager_id == mid, Shift.day >= o, Shift.day < o_end)).all())
+
+        def pay(cutoff: datetime) -> int:      # тот месяц так, как он выглядел бы без отмен, сделанных с cutoff и позже
+            booked, kept_n = [], 0
+            for l in s.scalars(select(Lead).where(Lead.manager_id == mid, or_(Lead.status == BOOKED_STATUS, Lead.cancel_kind != ""))):
+                if l.free:
+                    continue
+                if l.cancel_kind:
+                    if l.cancelled_at and l.cancelled_at >= cutoff and o <= _pay_day(l) < o_end:
+                        booked.append(_as_booked(s, l))
+                    elif l.cancel_kind == "keep" and l.cancelled_at and l.cancelled_at < cutoff and o <= l.cancelled_at.date() < o_end:
+                        kept_n += 1
+                elif o <= _pay_day(l) < o_end:
+                    booked.append(l)
+            cheap, _rich, over, _p, _n = _bookings_pay(n_sh, booked, kept_n)
+            return cheap * SALARY["cheap"] + sum(r["sum"] for r in over)
+
+        diff = pay(end) - pay(start)
+        out.append({"month": o.isoformat()[:7], "sum": diff,
+                    "leads": [{"id": l.id, "no": l.day_no or l.id, "name": l.name, "kind": l.cancel_kind} for l in leads]})
+    return out
+
+
 def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
     """Расчёт зарплаты за период [d_from, d_to): смены по расписанию, брони по дню оформления, конверсия."""
     from .models import Shift
@@ -239,45 +299,43 @@ def salary(s: Session, d_from: date, d_to: date, today: date) -> dict:
     shifts: dict[int, int] = {}
     for mid in s.scalars(select(Shift.manager_id).where(Shift.day >= d_from, Shift.day < d_to)):
         shifts[mid] = shifts.get(mid, 0) + 1
-    # оформленные брони — как «Оформлено броней» в сводке: предоплата в периоде (нет даты оплаты — день заявки)
-    days: dict[int, dict[date, int]] = {}
+    # оформленные брони — как «Оформлено броней» в сводке: предоплата в периоде (нет даты оплаты — день заявки).
+    # Отмена без возврата считается бронью (500 ₽, в конце очереди) в периоде, когда отменили.
     pk: dict[int, list[Lead]] = {}
+    kept: dict[int, int] = {}
     cancels: dict[int, dict[str, int]] = {}
+    late: dict[tuple[int, date], list[Lead]] = {}        # отмены этого периода по броням, оплаченным в прошлых месяцах
     for l in s.scalars(select(Lead).where(or_(Lead.status == BOOKED_STATUS, Lead.cancel_kind != ""))):
-        day = l.prepaid_at or l.created_at.date()
-        if l.free:
+        if l.free or not l.manager_id:
             continue
-        if l.cancel_kind:                                   # отмены — для пометок в карточке зарплаты
-            if d_from <= day < d_to and l.manager_id:
+        day = _pay_day(l)
+        if l.cancel_kind:
+            if l.cancelled_at and start <= l.cancelled_at < end:
                 c = cancels.setdefault(l.manager_id, {"keep": 0, "refund": 0})
                 c[l.cancel_kind] = c.get(l.cancel_kind, 0) + 1
-            if l.cancel_kind != "keep":
-                continue
-        if d_from <= day < d_to and l.manager_id and (l.prepaid_at or start <= l.created_at < end):
-            per = days.setdefault(l.manager_id, {})
-            per[day] = per.get(day, 0) + (1 if l.cancel_kind else max(1, sum(pkg_counts([l]).values())))   # бронь = пакет
+                if l.cancel_kind == "keep":
+                    kept[l.manager_id] = kept.get(l.manager_id, 0) + 1
+                if day.replace(day=1) < d_from.replace(day=1):
+                    late.setdefault((l.manager_id, day.replace(day=1)), []).append(l)
+            continue
+        if d_from <= day < d_to and (l.prepaid_at or start <= l.created_at < end):
             pk.setdefault(l.manager_id, []).append(l)
     by_id = {m["id"]: m for m in stats["managers"]}
     rows = []
     for m in s.scalars(select(User).where(User.role.in_(MANAGER_ROLES)).order_by(User.name)):
-        n_sh, per = shifts.get(m.id, 0), days.get(m.id, {})
-        if not (m.active or n_sh or per):
+        n_sh, mine, kept_n = shifts.get(m.id, 0), pk.get(m.id, []), kept.get(m.id, 0)
+        corr = _corrections(s, m.id, {o: v for (mid, o), v in late.items() if mid == m.id}, start, end)
+        if not (m.active or n_sh or mine or kept_n or corr):
             continue
-        sold = sum(per.values())
-        cheap = min(sold, SALARY["cheap_per_day"] * n_sh)       # лимит «по 500» — 2 × смены за период, а не по дням
-        rich = sold - cheap
+        cheap, rich, over, packs, no_pkg = _bookings_pay(n_sh, mine, kept_n)
         st = by_id.get(m.id, {})
-        packs = pkg_counts([l for l in pk.get(m.id, []) if l.cancel_kind != "keep"])   # отменённая — не пакет, а «отмена без возврата»
-        kept_n = sum(1 for l in pk.get(m.id, []) if l.cancel_kind == "keep")
-        no_pkg = sum(1 for l in pk.get(m.id, []) if l.cancel_kind != "keep" and not sum(pkg_counts([l]).values()))
-        over = over_pay(packs, no_pkg, rich, kept_n)
-        pay_rich = sum(r["sum"] for r in over)
+        pay_rich, pay_corr = sum(r["sum"] for r in over), sum(c["sum"] for c in corr)
         rows.append({"id": m.id, "name": m.name, "color": m.color, "shifts": n_sh, "sold": cheap + rich,
                      "cancel_keep": cancels.get(m.id, {}).get("keep", 0), "cancel_refund": cancels.get(m.id, {}).get("refund", 0),
                      "packages": packs, "no_package": no_pkg,
                      "cheap": cheap, "rich": rich, "over": over, "conversion": st.get("conversion"), "qualified": st.get("qualified", 0),
-                     "booked": st.get("booked", 0),
+                     "booked": st.get("booked", 0), "corrections": corr, "pay_corr": pay_corr,
                      "pay_shifts": n_sh * SALARY["shift"], "pay_cheap": cheap * SALARY["cheap"], "pay_rich": pay_rich,
-                     "total": n_sh * SALARY["shift"] + cheap * SALARY["cheap"] + pay_rich})
+                     "total": n_sh * SALARY["shift"] + cheap * SALARY["cheap"] + pay_rich + pay_corr})
     return {"from": d_from.isoformat(), "to": (d_to - timedelta(days=1)).isoformat(), "rates": SALARY, "managers": rows,
             "fund": sum(r["total"] for r in rows)}
