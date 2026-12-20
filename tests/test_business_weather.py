@@ -37,7 +37,8 @@ def test_business_weather_gauges_and_forecast(session):
     assert g["bookings_ahead"]["value"] == 15 and 30 <= g["bookings_ahead"]["score"] <= 50  # 15 против нормы ~17–20
     assert g["bookings_ahead"]["scale"] >= 15 and g["bookings_ahead"]["mark"] > 0
     # конверсия как в «Сводке» панели: новые не целевые — 15 броней из 16 целевых (15 броней + 1 отказ)
-    assert abs(g["conversion"]["value"] - 15 / 16) < 1e-9 and "15 из 16 целевых" in g["conversion"]["note"]
+    # Андрей 20.12.2026: общая конверсия — брони из всех заявок; из целевых — в подписи
+    assert g["conversion"]["note"].startswith("15 броней из ") and "из целевых 94%" in g["conversion"]["note"]
     assert g["seo"]["value"] == 40 and g["seo"]["text"] == "40 из 100" and g["seo"]["tone"] == "mid"
     assert g["cpl"]["score"] is None and g["cpb"]["score"] is None  # нет Директа — шкала не считается
     s = b["summary"]
@@ -114,3 +115,20 @@ def test_seo_project_keeps_only_top10(session, monkeypatch):
     assert b["gauges"][0]["text"] == "7 из 12" and b["summary"]["score"] == b["gauges"][0]["score"]
     assert b["weeks"] == [] and all(d["bookings"] == 0 for d in b["weekdays"])
     config.get_settings.cache_clear()
+
+
+def test_conversion_overall_from_panel_like_summary(session):
+    """Андрей 20.12.2026: общая конверсия — из всех заявок в брони; целевые и брони — как «Сводка» панели."""
+    from datetime import datetime
+
+    from partyhub.models import CrmRecord
+    from partyhub.pipeline.business_weather import lead_funnel
+
+    for i, raw in enumerate(["бронь оплачена"] * 3 + ["обсуждаем"] * 2 + ["новая", "нецелевой лид", "удалена"]):
+        session.add(CrmRecord(entity="panel", external_id=str(i), phone=f"+7926000{i:04d}", status_raw=raw, status="new",
+                              created_at=datetime(2026, 12, 5, 12)))
+    session.flush()
+    assert lead_funnel(session, date(2026, 12, 1), date(2026, 12, 19)) == (7, 5, 3)  # удалённая не считается
+    b = business_weather(session, date(2026, 12, 20), {}, [], period=(date(2026, 12, 1), date(2026, 12, 19)))
+    g = {x["key"]: x for x in b["gauges"]}["conversion"]
+    assert round(g["value"], 3) == round(3 / 7, 3) and g["note"].startswith("3 броней из 7 заявок · из целевых 60%")

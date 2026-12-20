@@ -2105,3 +2105,56 @@ def test_booking_extra_time_blocks_room(env):
     # снятие брони очищает доп. время
     c.patch(f"/api/leads/{lid}", json={"status": "отказ"})
     assert c.get(f"/api/leads/{lid}").json()["lead"]["extra_before"] == 0
+
+
+def test_export_has_booking_slot_and_packages_only_current_rooms(env):
+    """Андрей 19.12.2026: консоль считала 112 праздников против 108 в панели — в выгрузке не было времени
+    и комнаты брони. И 108 праздников давали 112 пакетов: пакет старой комнаты оставался после смены комнаты."""
+    from app.db import session_scope
+    from app.manager_stats import pkg_counts
+    from app.models import Lead
+
+    with session_scope() as s:
+        l = Lead(phone="+79260000111", phone_norm="79260000111", channel="manual", status="бронь оплачена",
+                 created_at=datetime(2026, 11, 5, 10), updated_at=datetime(2026, 11, 5, 10),
+                 booking_date=date(2026, 12, 26), booking_time="14:00", booking_room="Сингапур", package="Премиум",
+                 booking_room_packages='{"Монако": "Премиум", "Сингапур": "Премиум"}')
+        s.add(l)
+        s.flush()
+        assert sum(pkg_counts([l]).values()) == 1
+    exp = TestClient(env).get("/api/export/leads", headers={"x-export-token": "out-tok"}).json()["leads"]
+    row = [r for r in exp if r["booking_date"] == "2026-12-26"][0]
+    assert row["booking_time"] == "14:00" and row["booking_room"] == "Сингапур"
+
+
+def test_paid_twin_warns(env):
+    """Дубль №440/№441 (20.12.2026): вторая заявка того же клиента «бронь оплачена» без своей брони — 409,
+    с confirm_duplicate — можно; другая дата брони — другой праздник, без вопроса."""
+    c = login(env)
+    clock.freeze(datetime(2026, 12, 6, 17, 0))
+    a = c.post("/api/leads", json={"phone": "+79153999963"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{a}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "booking_date": "2026-12-11",
+                                     "booking_time": "14:00", "booking_room": "Монако"})
+    from app.models import Lead
+    from app.db import session_scope
+    with session_scope() as s:                       # вторая карточка того же клиента (как было 06.12)
+        b = Lead(phone="+79153999963", phone_norm="79153999963", status="новая", channel="manual", created_at=datetime(2026, 12, 6, 17, 8))
+        s.add(b); s.flush(); bid = b.id
+    r = c.patch(f"/api/leads/{bid}", json={"status": "бронь оплачена", "prepaid_amount": 5000})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "duplicate_paid"
+    r = c.patch(f"/api/leads/{bid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "booking_date": "2026-12-27",
+                                           "booking_time": "10:00", "booking_room": "Барселона"})
+    assert r.status_code == 200                      # другая дата — другой праздник
+    c.patch(f"/api/leads/{bid}", json={"status": "думает"})
+    r = c.patch(f"/api/leads/{bid}", json={"status": "бронь оплачена", "booking_date": "2026-12-11", "confirm_duplicate": True})
+    assert r.status_code == 200                      # подтвердили — отмечено
+def test_salary_over_plan_by_package():
+    """Пример Андрея 20.12.2026: 10 смен, 50 броней (Мини 2, Стандарт 13, Медиум 15, Премиум 20).
+    Смены 10 000, первые 20 по 500 — 10 000, сверх 30: Премиум 20 × 3000 + Медиум 10 × 2500 = 85 000. Итого 105 000."""
+    from app.manager_stats import SALARY, over_pay
+    over = over_pay({"Мини": 2, "Стандарт": 13, "Медиум": 15, "Премиум": 20}, 0, 50 - 2 * 10)
+    assert [(o["package"], o["count"], o["sum"]) for o in over] == [("Премиум", 20, 60000), ("Медиум", 10, 25000)]
+    assert 10 * SALARY["shift"] + 20 * SALARY["cheap"] + sum(o["sum"] for o in over) == 105000
+    # мало дорогих — дальше Стандарт, Мини; брони без пакета сверх плана не оплачиваются
+    over = over_pay({"Премиум": 1, "Стандарт": 1, "Мини": 1}, 2, 5)
+    assert [(o["package"], o["count"], o["rate"]) for o in over] == [("Премиум", 1, 3000), ("Стандарт", 1, 2000), ("Мини", 1, 500), ("без пакета", 2, 0)]

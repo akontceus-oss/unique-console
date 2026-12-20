@@ -16,6 +16,16 @@ async function api(path, opts = {}) {
   const r = await fetch(path, o);
   if (r.status === 401 && path !== "/api/login") { showLogin(); throw new Error("Нужно войти"); }
   const data = r.headers.get("content-type")?.includes("json") ? await r.json() : null;
+  // «бронь оплачена», а у клиента уже есть оплаченная бронь — спрашиваем; подтвердили — сохраняем ещё раз
+  if (r.status === 409 && data?.detail?.code === "duplicate_paid") {
+    const ok = await new Promise((res) => {
+      toast(`⚠️ ${esc(data.detail.text)}<br><b>Это другой праздник — нажмите сюда, чтобы всё равно отметить.</b>`, () => res(true));
+      setTimeout(() => res(false), 8000);
+    });
+    if (!ok) throw new Error("Не отмечено: похоже на дубль");
+    const body = typeof opts.body === "string" ? JSON.parse(opts.body) : opts.body;
+    return api(path, { ...opts, body: { ...body, confirm_duplicate: true } });
+  }
   if (!r.ok) throw new Error((data && (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))) || r.statusText);
   return data;
 }
@@ -1830,7 +1840,7 @@ async function renderCalendar() {
   const month = `${m0.getFullYear()}-${pad(m0.getMonth() + 1)}`;
   $("#cal-title").textContent = m0.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
   const sel = $("#cal-manager"), keep = sel.value;
-  sel.innerHTML = state.meta.managers.filter((x) => x.active).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  sel.innerHTML = '<option value="">— выберите —</option>' + state.meta.managers.filter((x) => x.active).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
   if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
   const shifts = await api("/api/shifts?month=" + month);
   cal.byDay = {};
@@ -1875,7 +1885,8 @@ function paintCell(el) {
 }
 $("#calendar").addEventListener("pointerdown", (e) => {
   const el = e.target.closest(".d");
-  if (!el || !calManager()) return;
+  if (!el || !canSchedule()) return;
+  if (!calManager()) return needManager();
   if (el.classList.contains("locked")) return toast("Прошедшие дни меняют только директор и разработчик");
   e.preventDefault();
   cal.painting = hasShift(el.dataset.day, calManager()) ? "off" : "on";
@@ -1895,25 +1906,19 @@ window.addEventListener("pointerup", () => {
 $("#calendar").addEventListener("click", (e) => {
   const h = e.target.closest(".dow");
   if (!h) return;
+  if (canSchedule() && !calManager()) return needManager();
   const mid = calManager(), days = cal.days.filter((d) => d.dow === +h.dataset.dow).map((d) => d.key);
   setDays(days, !days.every((d) => hasShift(d, mid)));
 });
-$("#cal-manager").onchange = markSelected;
-$("#cal-all").onclick = () => setDays(cal.days.map((d) => d.key), true);
-$("#cal-clear").onclick = () => {
-  const name = $("#cal-manager").selectedOptions[0]?.textContent || "";
-  if (confirm(`Снять ${name} со всех смен этого месяца?`)) setDays(cal.days.map((d) => d.key), false);
-};
+// нажали на день, а менеджер не выбран — поле «Ставим на смену» загорается красным
+function needManager() {
+  const sel = $("#cal-manager");
+  sel.classList.remove("need-pick"); void sel.offsetWidth; sel.classList.add("need-pick");
+  toast("Сначала выберите, кого ставим на смену");
+}
+$("#cal-manager").onchange = () => { $("#cal-manager").classList.remove("need-pick"); markSelected(); };
 $("#cal-prev").onclick = () => { state.calMonth.setMonth(state.calMonth.getMonth() - 1); renderCalendar(); };
 $("#cal-next").onclick = () => { state.calMonth.setMonth(state.calMonth.getMonth() + 1); renderCalendar(); };
-$("#cal-copy").onclick = async () => {
-  const src = prompt("Скопировать неделю, начиная с понедельника (ДД.ММ.ГГГГ):");
-  if (!src) return;
-  const dst = prompt("На неделю, начиная с понедельника (ДД.ММ.ГГГГ):");
-  if (!dst) return;
-  try { const r = await api("/api/shifts/copy-week", { method: "POST", body: { src, dst } }); toast(`Скопировано смен: ${r.created}`); renderCalendar(); }
-  catch (err) { toast(esc(err.message)); }
-};
 
 // ------------------------------------------------------------ менеджеры
 // роль можно сменить прямо в таблице; «Разработчик» и «Директор» назначает только руководитель
@@ -2758,17 +2763,18 @@ async function renderSalary() {
         <div><b>${m.sold}</b><span>${word(m.sold, "бронь", "брони", "броней")}</span></div>
         <div><b>${m.conversion == null ? "—" : m.conversion + "%"}</b><span>квалиф. → бронь</span></div>
       </div>
-      <p class="sal-pk">${m.sold} ${word(m.sold, "бронь", "брони", "броней")} <span>(${Object.entries(m.packages || {}).map(([k, c]) => `${k} ${c}`).join(" · ")}${m.no_package ? ` · без пакета ${m.no_package}` : ""})</span></p>
+      <p class="sal-pk">${m.sold} ${word(m.sold, "бронь", "брони", "броней")} <span>(${Object.entries(m.packages || {}).map(([k, c]) => `${k} ${c}`).join(" · ")}${m.no_package ? ` · <b class="sal-red">без пакета ${m.no_package}</b>` : ""})</span></p>
       <div class="sal-calc">
         <div><span>${m.shifts} ${word(m.shifts, "смена", "смены", "смен")} × ${n(R.shift)} ₽</span><b>${rub(m.pay_shifts)}</b></div>
         <div><span>${m.cheap} ${word(m.cheap, "бронь", "брони", "броней")} × ${n(R.cheap)} ₽ <i>первые ${R.cheap_per_day * m.shifts}: ${R.cheap_per_day} × ${m.shifts} ${word(m.shifts, "смена", "смены", "смен")}</i></span><b>${rub(m.pay_cheap)}</b></div>
-        <div><span>${m.rich} ${word(m.rich, "бронь", "брони", "броней")} × ${n(R.rich)} ₽ <i>сверх ${R.cheap_per_day * m.shifts}</i></span><b>${rub(m.pay_rich)}</b></div>
+        ${(m.over || []).filter((o) => o.rate).map((o) => `<div><span>${o.count} × ${n(o.rate)} ₽ <i>сверх плана · ${esc(o.package)}</i></span><b>${rub(o.sum)}</b></div>`).join("")}
+        ${m.no_package ? `<div class="sal-nopkg"><span><b>${m.no_package}</b> ${word(m.no_package, "бронь", "брони", "броней")} без пакета <i>выберите пакет в журнале — тогда посчитается</i></span><b>?</b></div>` : ""}
       </div>
       <footer class="sal-total"><span>Зарплата</span><b>${rub(m.total)}</b></footer>
     </article>`;
   $("#salary").innerHTML = `
     <div class="sal-fund"><div><span>Фонд зарплаты ${MONTH_IN[mo - 1]}</span><b>${rub(r.fund)}</b></div>
-      <p class="muted small">Смена по расписанию — ${n(R.shift)} ₽. Брони — по дню оформления (предоплаты): по ${n(R.cheap)} ₽ — первые ${R.cheap_per_day} брони на каждую смену за период (3 смены — ${R.cheap_per_day * 3} броней), остальные — по ${n(R.rich)} ₽. Бронь считается по пакетам: «Премиум + Медиум» — 2 брони. Конверсия — из квалифицированных заявок месяца в брони.</p></div>
+      <p class="muted small">Смена по расписанию — ${n(R.shift)} ₽. Брони — по дню оформления (предоплаты): по ${n(R.cheap)} ₽ — первые ${R.cheap_per_day} брони на каждую смену за период (3 смены — ${R.cheap_per_day * 3} броней), брони сверх этого — по пакету, начиная с самых дорогих: Премиум — ${n(R.over["Премиум"])} ₽, Медиум — ${n(R.over["Медиум"])} ₽, Стандарт — ${n(R.over["Стандарт"])} ₽, Мини — ${n(R.over["Мини"])} ₽. Бронь без пакета сверх плана не оплачивается, пока в журнале не выбран пакет. Бронь считается по пакетам: «Премиум + Медиум» — 2 брони. Конверсия — из квалифицированных заявок месяца в брони.</p></div>
     <div class="sal-grid">${r.managers.map(card).join("") || '<p class="muted">Нет менеджеров со сменами или бронями в этом месяце.</p>'}</div>`;
 }
 $("#s-prev").onclick = () => { const [y, m] = sal.month.split("-").map(Number); const d = new Date(y, m - 2, 1); sal.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; renderSalary(); };

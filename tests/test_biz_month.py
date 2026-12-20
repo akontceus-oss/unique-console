@@ -8,7 +8,7 @@ def test_gauges_order_and_weights(session):
     g = business_weather(session, date(2026, 12, 11), {}, [])["gauges"]
     keys = [x["key"] for x in g]
     assert keys[:4] == ["bookings_ahead", "parties_month", "in_work", "conversion"]
-    assert {x["key"]: x for x in g}["parties_month"]["label"] == "Праздники в декабре"
+    assert {x["key"]: x for x in g}["parties_month"]["label"] == "Пакеты в декабре"
     assert sum(WEIGHTS.values()) == 100 and WEIGHTS["bookings_ahead"] > WEIGHTS["cpl"]
 
 
@@ -116,3 +116,19 @@ def test_bookings_by_day_has_leads_and_qualified(session):
     session.flush()
     r = {x["date"]: x for x in bookings_by_day(session, date(2026, 12, 15))["rows"]}["2026-12-05"]
     assert (r["leads"], r["qualified"]) == (4, 2)
+
+
+def test_packages_counted_everywhere(session):
+    """Андрей 19.12.2026: в консоли считаем пакеты — бронь журнала на две комнаты = 2 пакета."""
+    from datetime import datetime
+
+    from partyhub.models import CrmRecord
+    from partyhub.pipeline.bookings_by_day import parties_by_month
+
+    for ext, pk in (("1", 1), ("2", 2)):
+        session.add(CrmRecord(entity="panel", external_id=ext, phone="+7926000000" + ext, status_raw="бронь оплачена",
+                              status="prepaid", created_at=datetime(2026, 12, 1, 10), booked_at=date(2026, 12, 1),
+                              slot_date=date(2026, 12, 20), packages=pk))
+    session.commit()
+    dec = [r for r in parties_by_month(session, date(2026, 12, 19)) if (r["year"], r["month"]) == (2026, 12)][0]
+    assert dec["parties"] == 3

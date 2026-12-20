@@ -828,6 +828,24 @@ def add_tag(lead: Lead, tag: str) -> None:
         lead.tags = ",".join(tags + [tag])
 
 
+def paid_twin_check(s: Session, lead: Lead, body: dict, at: datetime) -> None:
+    """Андрей 20.12.2026 (дубль №440/№441): отмечают «бронь оплачена», а у этого клиента уже есть оплаченная бронь
+    на тот же праздник (или у этой заявки даты брони нет) — спрашиваем, не дубль ли. «Всё равно отметить» —
+    confirm_duplicate. Другая дата брони — другой праздник, не мешаем."""
+    if _str(body.get("status")) != BOOKED_STATUS or lead.status == BOOKED_STATUS or body.get("confirm_duplicate"):
+        return
+    mine = parse_date(_str(body.get("booking_date"))) if "booking_date" in body else lead.booking_date
+    for t in s.scalars(select(Lead).where(Lead.phone_norm == lead.phone_norm, Lead.id != lead.id, Lead.status == BOOKED_STATUS)):
+        if t.booking_date and t.booking_date < at.date():
+            continue                                    # прошедший праздник — это была другая история
+        if mine and t.booking_date and mine != t.booking_date:
+            continue
+        when = f" на {t.booking_date:%d.%m}" if t.booking_date else ""
+        raise HTTPException(409, {"code": "duplicate_paid", "twin": t.id,
+                                  "text": f"Похоже на дубль: у этого клиента уже оплачена бронь — заявка №{t.day_no or t.id}{when}"
+                                          f"{f' ({t.manager.name})' if t.manager else ''}."})
+
+
 def find_recent(s: Session, norm: str, at: datetime) -> Lead | None:
     """Повторная заявка клиента вливается в прошлую:
     — прошлая в режиме ожидания (новая, информация отправлена, обсуждаем, думает, экскурсия, не отвечает) — в течение 30 дней;
@@ -1229,6 +1247,8 @@ def register(app: FastAPI) -> None:
                 s.commit()
                 raise HTTPException(403, f"Дата оплаты {lead.prepaid_at:%d.%m} уже прошла — изменить её может только руководитель")
             body = {k: v for k, v in body.items() if k != "prepaid_at"}   # сняли сумму или статус — день оплаты остаётся
+        paid_twin_check(s, lead, body, at)
+        body = {k: v for k, v in body.items() if k != "confirm_duplicate"}
         touched = lead.touched_at
         changed = apply_changes(s, lead, body, user, at)
         if "prepaid_at" in changed:
@@ -2093,13 +2113,18 @@ def register(app: FastAPI) -> None:
         for l in leads:
             r = lead_out(l, at)
             row = {k: r[k] for k in ("id", "created_at", "updated_at", "channel", "phone_norm", "name", "source", "utm",
-                                     "manager", "status", "refusal_reason", "package", "booking_date",
+                                     "manager", "status", "refusal_reason", "package", "booking_date", "booking_time", "booking_room",
                                      "prepaid_at", "prepaid_amount", "holiday_date")}
             # тег «Как узнали» отдельно группой и каналом: консоль считает по нему источник
+            # время и комната брони — консоль по ним считает праздники как журнал панели (Андрей 19.12.2026:
+            # без них консоль считала все заявки с датой праздника — 112 против 108 в панели)
             row["source_group"] = l.source.group if l.source else ""
             row["source_name"] = l.source.name if l.source else ""
             row["ym_client_ids"] = (l.ym_client_ids or "").split()
             row["merges"] = merges.get(l.id, [])
+            # Андрей 19.12.2026: в консоли считаем пакеты — бронь на две комнаты или «Медиум + Премиум» = 2 пакета
+            from .manager_stats import pkg_counts
+            row["packages"] = max(1, sum(pkg_counts([l]).values())) if l.booking_date or l.package else 1
             out.append(row)
         return {"now": at.isoformat(), "leads": out}
 
