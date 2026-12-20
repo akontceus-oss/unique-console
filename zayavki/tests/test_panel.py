@@ -2250,3 +2250,17 @@ def test_search_by_lead_number(env):
     c.post("/api/leads", json={"phone": "+79260001002", "name": "Борис"})
     for q in (str(a), f"№{a}", f"%23{a}"):
         assert [l["id"] for l in c.get(f"/api/leads?q={q}").json()["leads"]] == [a]
+
+
+def test_early_arrival_blocks_time(env):
+    """Ранний заезд занимает комнату (Андрей 20.12.2026): бронь Монако 18:00 с заездом за 45 мин — 17:15–21:00.
+    В свободных слотах 14:00 (до 17:00 + час перерыва) уже нет, проверка брони на 14:00 — красная."""
+    c = login(env)
+    lid = c.post("/api/leads", json={"phone": "+79260009911"}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{lid}", json={"booking_date": "2026-12-23", "booking_time": "18:00", "booking_room": "Монако",
+                                       "booking_hours": 3, "booking_room_packages": {"Монако": "Премиум"}})
+    assert "14:00" in c.get("/api/bookings/free?date=2026-12-23").json()["rooms"]["Монако"]
+    c.patch(f"/api/leads/{lid}", json={"extra_before": 45})
+    assert "14:00" not in c.get("/api/bookings/free?date=2026-12-23").json()["rooms"]["Монако"]
+    w = c.get("/api/bookings/check?date=2026-12-23&room=Монако&time=14:00").json()["warnings"]
+    assert any(x["level"] == "red" for x in w)

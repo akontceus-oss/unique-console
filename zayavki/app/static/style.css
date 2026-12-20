@@ -2259,3 +2259,6 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 
 /* сквозной номер заявки в шапке карточки — по нему ищет поиск */
 .lt-id { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--muted, #86868b); }
+
+/* ранний заезд и продление: полоса заметнее, поверх сетки (Андрей 20.12.2026) */
+.j-extra { z-index: 2; font-size: 11px; font-weight: 600; display: flex; align-items: center; }
