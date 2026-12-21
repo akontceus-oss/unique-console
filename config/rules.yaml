@@ -175,8 +175,8 @@ news:
   cpb_good: 10000
   in_work_bad: 25        # целевых заявок в работе
   in_work_good: 45
-  conversion_bad: 0.25   # заявка → бронь за 30 дней (брони из всех заявок)
-  conversion_good: 0.35
+  conversion_bad: 0.40   # целевая заявка → бронь за 30 дней (как в «Сводке» панели)
+  conversion_good: 0.50
   ahead_bad: 60          # броней на 30 дней вперёд
   ahead_good: 90
   balance_days_bad: 5    # остаток на счёте Директа: меньше чем на столько дней — «Пополнить Директ»
