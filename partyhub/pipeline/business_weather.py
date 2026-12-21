@@ -228,10 +228,10 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
         _score(parties / exp_m) if exp_m else None,
         scale=max(cap, parties), mark=max(fc_m, parties) or None, mark_label="прогноз на месяц")
     # 3. целевые заявки в работе: хватит ли их, чтобы добрать брони на 2 недели вперёд
-    # Андрей 20.12.2026: пороги общей конверсии (брони из всех заявок): ниже 25% — плохо, от 35% — хорошо, 45% — отлично
-    conv_bad = float(econ.get("conversion_bad") or 0.25)
-    conv_good = float(econ.get("conversion_good") or 0.35)
-    conv_top = float(econ.get("conversion_top") or 0.45)
+    # Андрей 21.12.2026: конверсия из целевых, как в «Сводке» панели: ниже 40% — плохо, от 50% — хорошо, шкала до 60%
+    conv_bad = float(econ.get("conversion_bad") or 0.40)
+    conv_good = float(econ.get("conversion_good") or 0.50)
+    conv_top = float(econ.get("conversion_top") or 0.60)
     in_work = qualified_in_work(session, today)
     end14 = today + timedelta(days=13)
     need14 = max(0.0, season.norm_sum(today, end14) - _booked_count(session, today, end14))
@@ -244,11 +244,11 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
         _score(in_work / need_lw) if need_lw else (85 if in_work else None),
         scale=max(need_lw * 1.5, in_work) if need_lw else (in_work or None), mark=need_lw or None, mark_label="сколько нужно")
     # 4. конверсия — как в «Сводке» панели. Андрей 13.12: 60% — отлично, ниже 35% — плохо, между — средне
-    # Андрей 20.12.2026: общая конверсия — из всех заявок сколько стали бронью (целевые — для менеджеров, в панели)
+    # Андрей 21.12.2026: как в «Сводке» панели — брони из целевых заявок (общая — мелко, для сравнения)
     n_all, qual, booked_n = lead_funnel(session, *(period or (today - timedelta(days=30), today - timedelta(days=1))))
-    conv = booked_n / n_all if n_all else None
-    add("conversion", "Заявка → бронь", conv,
-        f"{booked_n} броней из {n_all} заявок" + (f" · из целевых {booked_n / qual * 100:.0f}%" if qual else ""),
+    conv = booked_n / qual if qual else None
+    add("conversion", "Целевая заявка → бронь", conv,
+        f"{booked_n} броней из {qual} целевых" + (f" · из всех заявок {booked_n / n_all * 100:.0f}%" if n_all else ""),
         _band(conv, conv_bad, conv_good, conv_top), scale=conv_top)
     # 5. позиции: сколько запросов на первой странице (топ-10), оба сайта вместе
     cur = sum(r.get("top10") or 0 for r in regions)

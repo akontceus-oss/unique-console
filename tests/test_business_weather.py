@@ -38,7 +38,7 @@ def test_business_weather_gauges_and_forecast(session):
     assert g["bookings_ahead"]["scale"] >= 15 and g["bookings_ahead"]["mark"] > 0
     # конверсия как в «Сводке» панели: новые не целевые — 15 броней из 16 целевых (15 броней + 1 отказ)
     # Андрей 20.12.2026: общая конверсия — брони из всех заявок; из целевых — в подписи
-    assert g["conversion"]["note"].startswith("15 броней из ") and "из целевых 94%" in g["conversion"]["note"]
+    assert g["conversion"]["note"].startswith("15 броней из 16 целевых") and "из всех заявок" in g["conversion"]["note"]
     assert g["seo"]["value"] == 40 and g["seo"]["text"] == "40 из 100" and g["seo"]["tone"] == "mid"
     assert g["cpl"]["score"] is None and g["cpb"]["score"] is None  # нет Директа — шкала не считается
     s = b["summary"]
@@ -118,7 +118,7 @@ def test_seo_project_keeps_only_top10(session, monkeypatch):
 
 
 def test_conversion_overall_from_panel_like_summary(session):
-    """Андрей 20.12.2026: общая конверсия — из всех заявок в брони; целевые и брони — как «Сводка» панели."""
+    """Андрей 21.12.2026: конверсия — из целевых, как «Сводка» панели; общая (из всех заявок) — мелко в подписи."""
     from datetime import datetime
 
     from partyhub.models import CrmRecord
@@ -131,4 +131,5 @@ def test_conversion_overall_from_panel_like_summary(session):
     assert lead_funnel(session, date(2026, 12, 1), date(2026, 12, 19)) == (7, 5, 3)  # удалённая не считается
     b = business_weather(session, date(2026, 12, 20), {}, [], period=(date(2026, 12, 1), date(2026, 12, 19)))
     g = {x["key"]: x for x in b["gauges"]}["conversion"]
-    assert round(g["value"], 3) == round(3 / 7, 3) and g["note"].startswith("3 броней из 7 заявок · из целевых 60%")
+    assert round(g["value"], 3) == round(3 / 5, 3) and g["note"].startswith("3 броней из 5 целевых · из всех заявок 43%")
+    assert g["label"] == "Целевая заявка → бронь"
