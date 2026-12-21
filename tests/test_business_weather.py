@@ -127,9 +127,14 @@ def test_conversion_overall_from_panel_like_summary(session):
     for i, raw in enumerate(["бронь оплачена"] * 3 + ["обсуждаем"] * 2 + ["новая", "нецелевой лид", "удалена"]):
         session.add(CrmRecord(entity="panel", external_id=str(i), phone=f"+7926000{i:04d}", status_raw=raw, status="new",
                               created_at=datetime(2026, 12, 5, 12)))
+    # заявка ноября, оплачена в декабре — бронь декабря (как в панели); оплачена в ноябре — не декабря
+    session.add(CrmRecord(entity="panel", external_id="n1", phone="+79260009001", status_raw="бронь оплачена", status="prepaid",
+                          created_at=datetime(2026, 11, 20, 12), booked_at=date(2026, 12, 3)))
+    session.add(CrmRecord(entity="panel", external_id="n2", phone="+79260009002", status_raw="бронь оплачена", status="prepaid",
+                          created_at=datetime(2026, 11, 20, 12), booked_at=date(2026, 11, 25)))
     session.flush()
-    assert lead_funnel(session, date(2026, 12, 1), date(2026, 12, 19)) == (7, 5, 3)  # удалённая не считается
+    assert lead_funnel(session, date(2026, 12, 1), date(2026, 12, 19)) == (7, 5, 4)  # удалённая не считается
     b = business_weather(session, date(2026, 12, 20), {}, [], period=(date(2026, 12, 1), date(2026, 12, 19)))
     g = {x["key"]: x for x in b["gauges"]}["conversion"]
-    assert round(g["value"], 3) == round(3 / 5, 3) and g["note"].startswith("3 броней из 5 целевых · из всех заявок 43%")
+    assert round(g["value"], 3) == round(4 / 5, 3) and g["note"].startswith("4 брони из 5 целевых · из всех заявок 57%")
     assert g["label"] == "Целевая заявка → бронь"

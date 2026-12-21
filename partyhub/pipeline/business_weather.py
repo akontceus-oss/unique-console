@@ -126,7 +126,7 @@ def kind_of(score: int | None) -> tuple[str, str]:
 
 
 def lead_funnel(session: Session, d1: date, d2: date) -> tuple[int, int, int]:
-    """(все заявки, целевые, из них брони) среди пришедших в d1…d2 — ровно как «Сводка» панели (Андрей 20.12.2026:
+    """(все заявки, целевые — пришедшие в d1…d2; брони — оформленные в d1…d2) — ровно как «Сводка» панели (Андрей 20.12.2026:
     в панели 64 брони из 127 целевых, а консоль считала 58 — свои склеенные заявки и свои статусы).
     Есть заявки панели — считаем по ним (без удалённых): бронь — «бронь оплачена», целевые — не «новая»,
     не «нецелевой лид» и т. п. Панели нет — по заявкам консоли."""
@@ -141,13 +141,33 @@ def lead_funnel(session: Session, d1: date, d2: date) -> tuple[int, int, int]:
     raws = [(r or "").strip().lower() for (r,) in rows]
     raws = [r for r in raws if r not in ("удалена", "бесплатная бронь")]   # бесплатные (свои, бартер) — не заявки
     if raws:
-        return len(raws), sum(1 for r in raws if r not in PANEL_UNQUALIFIED), sum(1 for r in raws if r == "бронь оплачена")
+        return len(raws), sum(1 for r in raws if r not in PANEL_UNQUALIFIED), _panel_sold(session, d1, d2)
     booked = list(load_rules()["leads"]["booked_statuses"])
     is_q = or_(Lead.qualified.is_(True), and_(Lead.qualified.is_(None), Lead.status.notin_(("new", "spam"))))
     row = session.execute(select(func.sum(case((Lead.status != "spam", 1), else_=0)), func.sum(case((is_q, 1), else_=0)),
                                  func.sum(case((Lead.status.in_(booked), 1), else_=0)))
                           .where(Lead.first_touch_at >= d1, Lead.first_touch_at < end)).one()
     return int(row[0] or 0), int(row[1] or 0), int(row[2] or 0)
+
+
+def _plural(n: int, one: str, few: str, many: str) -> str:
+    n = abs(int(n))
+    return one if n % 10 == 1 and n % 100 != 11 else few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many
+
+
+def _panel_sold(session: Session, d1: date, d2: date) -> int:
+    """Брони, оформленные в d1…d2, — как «брони» в «Сводке» панели (Андрей 21.12.2026: в панели 51%, в консоли 46,6%):
+    бронь засчитывается в день предоплаты, хоть заявка пришла и раньше (заявка в ноябре, оплата в декабре — бронь
+    декабря); без даты предоплаты — по дню заявки; отмена без возврата — бронь дня отмены."""
+    from ..models import CrmRecord
+
+    n = 0
+    for raw, paid, created, cancelled in session.execute(
+            select(CrmRecord.status_raw, CrmRecord.booked_at, CrmRecord.created_at, CrmRecord.cancelled_at)
+            .where(CrmRecord.entity == "panel", CrmRecord.status_raw.in_(("бронь оплачена", "отмена без возврата")))):
+        day = cancelled if raw == "отмена без возврата" else (paid or (created.date() if created else None))
+        n += bool(day and d1 <= day <= d2)
+    return n
 
 
 def qualified_conversion(session: Session, d1: date, d2: date) -> tuple[int, int]:
@@ -248,7 +268,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     n_all, qual, booked_n = lead_funnel(session, *(period or (today - timedelta(days=30), today - timedelta(days=1))))
     conv = booked_n / qual if qual else None
     add("conversion", "Целевая заявка → бронь", conv,
-        f"{booked_n} броней из {qual} целевых" + (f" · из всех заявок {booked_n / n_all * 100:.0f}%" if n_all else ""),
+        f"{booked_n} {_plural(booked_n, 'бронь', 'брони', 'броней')} из {qual} целевых" + (f" · из всех заявок {booked_n / n_all * 100:.0f}%" if n_all else ""),
         _band(conv, conv_bad, conv_good, conv_top), scale=conv_top)
     # 5. позиции: сколько запросов на первой странице (топ-10), оба сайта вместе
     cur = sum(r.get("top10") or 0 for r in regions)
