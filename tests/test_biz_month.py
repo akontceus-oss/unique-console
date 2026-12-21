@@ -168,5 +168,5 @@ def test_free_and_cancelled_panel_bookings(session):
     assert st["4"][0] == "lost" and st["4"][1] is None
     dec = [r for r in parties_by_month(session, date(2026, 12, 19)) if (r["year"], r["month"]) == (2026, 12)][0]
     assert dec["parties"] == 2                                   # только заявка 1, два пакета
-    assert lead_funnel(session, date(2026, 12, 1), date(2026, 12, 19)) == (3, 3, 1)
+    assert lead_funnel(session, date(2026, 12, 1), date(2026, 12, 19)) == (3, 3, 2)   # отмена без возврата — бронь дня отмены, как в панели
     assert cancelled_bookings(session, date(2026, 12, 1), date(2026, 12, 31)) == {"refund": 1, "keep": 1}
