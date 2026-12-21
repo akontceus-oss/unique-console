@@ -24,7 +24,7 @@ from . import promos, push, tg_alerts, tg_booking
 from .handover import handover
 from .manager_stats import month_stats, period_stats, prev_month, salary
 from .flags import NEXT_SHIFT, resolve_all_next_shift, resolve_next_shift
-from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, in_waitlist, is_again, is_alert, is_stale, lead_flag
+from .flags import FLAG_ORDER, FLAGS, board_group, booking_missing, in_waitlist, is_again, is_alert, is_stale, lead_flag, work_minutes
 from .models import ACTION_KINDS, ACTION_RESULTS, BOOKED_STATUS, SETTINGS, PushSub, Setting, TariffDay, setting_on
 from .models import (
     BOOKING_TIMES,
@@ -1469,6 +1469,7 @@ def register(app: FastAPI) -> None:
         again_q = select(Lead).where(Lead.bumped_at > since_dt, Lead.bumped_at <= at)
         waiting_q = select(Lead).where(Lead.status == "новая", Lead.taken_at.is_(None),
                                        Lead.created_at <= at - timedelta(minutes=get_settings().new_lead_alert_minutes))
+        alert_min = get_settings().new_lead_alert_minutes     # ночью сирены нет: считаем только рабочие минуты 10:00–22:00
         due_q = select(Lead).where(Lead.next_contact_at > since_dt, Lead.next_contact_at <= at)
         if user.role in MANAGER_ROLES:
             new_q, due_q, waiting_q = new_q.where(mine), due_q.where(mine), waiting_q.where(mine)
@@ -1482,8 +1483,8 @@ def register(app: FastAPI) -> None:
                 # новые заявки, которые не взяли дольше порога: у менеджера звучит сирена, пока не возьмёт
                 "waiting": [{"id": l.id, "name": l.name, "phone": format_phone(l.phone_norm) or l.phone,
                              "manager": l.manager.name if l.manager else "",
-                             "minutes": int((at - l.created_at).total_seconds() // 60)}
-                            for l in s.scalars(waiting_q)]}
+                             "minutes": work_minutes(l.created_at, at)}
+                            for l in s.scalars(waiting_q) if work_minutes(l.created_at, at) >= alert_min]}
 
     # --- журнал записи (брони комнат)
 

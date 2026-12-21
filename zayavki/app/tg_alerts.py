@@ -23,21 +23,10 @@ from .handover import handover
 from .phones import format_phone
 
 log = logging.getLogger(__name__)
-WORK_FROM, WORK_TO = 10, 22          # график центра
+from .flags import WORK_FROM, WORK_TO, work_minutes  # noqa: F401  (график центра 10:00–22:00)
 STEPS = (60, 90)                     # через сколько минут рабочего времени напоминать
 SCHEDULE_HOURS = (12, 19)            # воскресные напоминания о расписании
 DOW = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
-
-
-def work_minutes(a: datetime, b: datetime) -> int:
-    """Сколько минут между a и b пришлось на рабочее время 10:00–22:00."""
-    total, day = 0.0, a.date()
-    while day <= b.date():
-        lo = max(a, datetime.combine(day, datetime.min.time()).replace(hour=WORK_FROM))
-        hi = min(b, datetime.combine(day, datetime.min.time()).replace(hour=WORK_TO))
-        total += max(0.0, (hi - lo).total_seconds())
-        day += timedelta(days=1)
-    return int(total // 60)
 
 
 def untouched(lead: Lead) -> bool:

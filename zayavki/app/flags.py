@@ -211,12 +211,27 @@ def board_group(lead: Lead, at: datetime) -> str:
     return "act"
 
 
+WORK_FROM, WORK_TO = 10, 22          # график центра: заявки берут в работу с 10:00 до 22:00
+
+
+def work_minutes(a: datetime, b: datetime) -> int:
+    """Сколько минут между a и b пришлось на рабочее время 10:00–22:00."""
+    total, day = 0.0, a.date()
+    while day <= b.date():
+        lo = max(a, datetime.combine(day, datetime.min.time()).replace(hour=WORK_FROM))
+        hi = min(b, datetime.combine(day, datetime.min.time()).replace(hour=WORK_TO))
+        total += max(0.0, (hi - lo).total_seconds())
+        day += timedelta(days=1)
+    return int(total // 60)
+
+
 def is_alert(lead: Lead, at: datetime) -> bool:
-    """Новая заявка висит без ответа дольше порога: подсветка ярче."""
+    """Новая заявка висит без ответа дольше порога рабочего времени: подсветка ярче. Пришла ночью —
+    счёт пойдёт с 10:00 (Андрей 21.12.2026)."""
     return (
         lead.status == "новая"
         and lead.taken_at is None
-        and lead.created_at <= at - timedelta(minutes=get_settings().new_lead_alert_minutes)
+        and work_minutes(lead.created_at, at) >= get_settings().new_lead_alert_minutes
     )
 
 
