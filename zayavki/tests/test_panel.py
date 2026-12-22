@@ -2264,3 +2264,25 @@ def test_early_arrival_blocks_time(env):
     assert "14:00" not in c.get("/api/bookings/free?date=2026-12-23").json()["rooms"]["Монако"]
     w = c.get("/api/bookings/check?date=2026-12-23&room=Монако&time=14:00").json()["warnings"]
     assert any(x["level"] == "red" for x in w)
+
+
+def test_night_lead_counts_from_10(env):
+    """Заявка пришла в 23:00 — до 10:00 таймер стоит (Андрей 21.12.2026): нет сирены и подсветки,
+    скорость обработки — только рабочее время."""
+    from app.flags import is_alert, work_minutes
+    from app.models import Lead
+    assert work_minutes(datetime(2026, 12, 20, 23, 0), datetime(2026, 12, 21, 10, 30)) == 30
+    assert work_minutes(datetime(2026, 12, 20, 21, 50), datetime(2026, 12, 21, 10, 5)) == 15
+    l = Lead(status="новая", created_at=datetime(2026, 12, 20, 23, 0))
+    assert not is_alert(l, datetime(2026, 12, 21, 9, 50))
+    assert not is_alert(l, datetime(2026, 12, 21, 10, 5))
+    assert is_alert(l, datetime(2026, 12, 21, 10, 9))
+    c = login(env)
+    clock.freeze(datetime(2026, 12, 20, 23, 0))
+    lid = c.post("/api/intake?site=site", headers={"x-intake-token": "in-tok"}, json={"phone": "+79260001212"}).json()["id"]
+    clock.freeze(datetime(2026, 12, 21, 9, 30))
+    assert c.get("/api/notifications?since=2026-12-21T09:00:00").json()["waiting"] == []
+    clock.freeze(datetime(2026, 12, 21, 10, 20))
+    c.patch(f"/api/leads/{lid}", json={"status": "написали, ждём ответа", "name": "Ира", "contact_channel": "Telegram", "child_age": "7"})
+    st = c.get("/api/manager-stats?month=2026-12").json()["cur"]["total"]
+    assert st["speed_median_min"] == 20

@@ -8,6 +8,7 @@ from statistics import median
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from .flags import work_minutes
 from .models import (
     BOOKED_STATUS, CLOSED_STATUSES, DELETED_STATUS, PROCESSED_FIELDS, QUALITY_BOOKING_FIELDS, QUALITY_FIELDS,
     MANAGER_ROLES, UNQUALIFIED_STATUSES, Lead, LeadEvent, User, only_mini,
@@ -85,7 +86,7 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
         for l in items:
             p = processed_at(l, events.get(l.id, []))
             if p:
-                waits.append(max(0, (p - l.created_at).total_seconds() / 60))
+                waits.append(work_minutes(l.created_at, p))      # только рабочее время 10:00–22:00: ночь не в счёт
         got = need = 0
         miss: dict[str, int] = {}
         for l in qual:
