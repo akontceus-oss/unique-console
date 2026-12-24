@@ -2307,3 +2307,29 @@ def test_team_counts_packages_like_salary(env):
     assert (row()["units"], row()["no_package"]) == (3, 1) and sal() == 3      # пакет не выбран — отдельной строкой
     c.post(f"/api/leads/{a}/cancel", json={"kind": "keep"})
     assert (row()["units"], row()["cancel_keep"], row()["packages"]["Стандарт"]) == (2, 1, 0) and sal() == 2
+
+
+def test_evening_lead_stays_with_manager_till_morning(env):
+    """Заявка в 21:58 не исчезает у менеджера в 22:00: вечером он может её взять; не взял — в 10:00 переходит новой смене."""
+    from datetime import date
+    from app.db import session_scope
+    from app.models import Lead, Shift
+    c = login(env)
+    liana, dan = make_manager(c, "bm8", "Лиана"), make_manager(c, "bm9", "Даниил")
+    with session_scope() as s:
+        s.add_all([Shift(day=date(2026, 12, 24), manager_id=liana), Shift(day=date(2026, 12, 25), manager_id=dan)])
+    h = {"x-intake-token": "in-tok"}
+    clock.freeze(datetime(2026, 12, 24, 21, 58))
+    a = c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651301"}).json()["id"]
+    b = c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651302"}).json()["id"]
+    who = lambda: {x["id"]: x["manager"] for x in c.get("/api/board").json()["leads"]}
+    for at in (datetime(2026, 12, 24, 22, 13), datetime(2026, 12, 25, 9, 59)):
+        clock.freeze(at)
+        assert who()[a] == who()[b] == "Лиана"
+    clock.freeze(datetime(2026, 12, 24, 22, 14))
+    lc = login(env, "bm8", "pass123")
+    assert {a, b} <= {x["id"] for x in lc.get("/api/board").json()["leads"]}   # Лиана видит обе
+    assert lc.post(f"/api/leads/{a}/take").status_code == 200
+    c = login(env)
+    clock.freeze(datetime(2026, 12, 25, 10, 0))
+    assert who()[a] == "Лиана" and who()[b] == "Даниил"
