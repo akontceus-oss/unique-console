@@ -2643,13 +2643,16 @@ const pkgLine = (p) => {
 };
 
 // пакеты столбиком справа от броней в карточке менеджера: «Премиум 3»
-const pkgList = (p) => {
-  const rows = Object.entries(p || {}).filter(([, n]) => n);
-  return rows.length ? `<div class="tf-pk">${rows.map(([k, n]) => `<div><span>${esc(k)}</span><b>${n}</b></div>`).join("")}</div>` : "";
+const pkgList = (p, m = {}) => {
+  const rows = Object.entries(p || {}).filter(([, n]) => n).map(([k, n]) => `<div><span>${esc(k)}</span><b>${n}</b></div>`);
+  if (m.cancel_keep) rows.push(`<div title="Праздник отменили, предоплата осталась у нас"><span>Отмена</span><b>${m.cancel_keep}</b></div>`);
+  if (m.no_package) rows.push(`<div class="nopk" title="Пакет не выбран в журнале"><span>Без пакета</span><b>${m.no_package}</b></div>`);
+  return rows.length ? `<div class="tf-pk">${rows.join("")}</div>` : "";
 };
 
 // пакетов всего: бронь на две комнаты — 2 пакета
 const pkSum = (p) => Object.values(p || {}).reduce((a, b) => a + b, 0);
+const pkWord = (k) => k % 10 === 1 && k % 100 !== 11 ? "пакет" : k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? "пакета" : "пакетов";
 
 async function renderTeam() {
   const now = serverNow();
@@ -2718,7 +2721,7 @@ async function renderTeam() {
         <div class="t-hero"><b>${pctTxt(m.conversion)}</b><span>конверсия в бронь · ${prevName}: ${pctTxt(p.conversion)}</span></div>
         <div class="t-fun2">
           <div class="tf-l"><b class="${String(m.leads).length + String(m.qualified).length >= 6 ? "is-xl" : String(m.leads).length + String(m.qualified).length >= 5 ? "is-l" : ""}"><i>${m.leads}</i><em>|</em>${m.qualified}</b><span>заявок | квалиф.</span></div>
-          <div class="tf-r"><div class="tf-bk"><b>${m.sold}</b><span>${m.sold === 1 ? "бронь" : m.sold > 1 && m.sold < 5 ? "брони" : "броней"}</span></div>${pkgList(m.packages)}</div>
+          <div class="tf-r"><div class="tf-bk"><b>${m.units}</b><span>${pkWord(m.units)}</span></div>${pkgList(m.packages, m)}</div>
         </div>
         <dl>
           <dt>Скорость обработки</dt><dd>${minTxt(m.speed_median_min)} <span class="t-prev-i">${prevName}: ${minTxt(p.speed_median_min)}</span></dd>
@@ -2738,6 +2741,7 @@ async function renderTeam() {
     <details class="t-rules"><summary>Как считается</summary>
       <p><b>Оформлено броней</b> — брони, предоплату по которым внесли в этом месяце, на праздник в любом месяце. <b>Праздников в месяце</b> — оплаченные брони с датой праздника в этом месяце, когда бы их ни оформили; «+N» — ещё держат время без предоплаты.</p>
       <p><b>Квалифицированная заявка</b> — все, кроме статусов: ${cur.rules.unqualified.map(esc).join(", ")}.</p>
+      <p><b>Пакеты у сотрудника</b> — как в зарплате: бронь на две комнаты — 2 пакета. Поэтому пакетов бывает больше, чем броней вверху сводки.</p>
       <p><b>Бронь засчитывается в месяце оплаты</b> — когда внесли предоплату, даже если заявка пришла раньше, а праздник позже. <b>Конверсия</b> — брони, оплаченные в этом месяце ÷ квалифицированные заявки этого месяца (заявки — по дате поступления, у менеджера, который ведёт их сейчас).</p>
       <p><b>Обработанная заявка</b> — заполнены ${cur.rules.processed.map(esc).join(", ")}. Скорость — сколько прошло от поступления до этого момента (медиана: половина заявок быстрее, половина медленнее).</p>
       <p><b>Качество карточки</b> — доля заполненных полей у квалифицированных заявок: ${cur.rules.quality.map(esc).join(", ")}; у броней ещё ${cur.rules.quality_booking.map(esc).join(", ")}.</p>

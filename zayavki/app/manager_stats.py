@@ -137,7 +137,13 @@ def period_stats(s: Session, d_from: date, d_to: date, today: date) -> dict:
     by_id, sold_by, party_by, hold_by = per(leads), per(sold), per(party), per(hold)
 
     def row(mid) -> dict:
-        return {**block(by_id.get(mid, [])), **money(sold_by.get(mid, [])), "packages": pkg_counts(sold_by.get(mid, [])),
+        mine = sold_by.get(mid, [])
+        # Андрей 24.12.2026: у сотрудника — пакеты, а не брони, тем же счётом, что в зарплате: бронь на две комнаты —
+        # 2 пакета; бронь без выбранного пакета и отмена без возврата — по одному, отдельными строками
+        live, kept_n = [l for l in mine if l.cancel_kind != "keep"], sum(1 for l in mine if l.cancel_kind == "keep")
+        per_lead = [sum(pkg_counts([l]).values()) for l in live]
+        return {**block(by_id.get(mid, [])), **money(mine), "packages": pkg_counts(live),
+                "units": sum(max(1, n) for n in per_lead) + kept_n, "no_package": per_lead.count(0), "cancel_keep": kept_n,
                 "party": len(party_by.get(mid, [])), "hold": len(hold_by.get(mid, []))}
 
     managers = s.scalars(select(User).where(User.role.in_(MANAGER_ROLES)).order_by(User.name)).all()
