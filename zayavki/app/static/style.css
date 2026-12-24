@@ -2262,3 +2262,6 @@ dialog, .dlg, .wide-dlg, .dates-pop, .j-pkgpop { overscroll-behavior: contain; }
 
 /* ранний заезд и продление: полоса заметнее, поверх сетки (Андрей 20.12.2026) */
 .j-extra { z-index: 2; font-size: 11px; font-weight: 600; display: flex; align-items: center; }
+
+/* сводка: у сотрудника бронь без выбранного пакета — красным */
+.t-fun2 .tf-pk .nopk span, .t-fun2 .tf-pk .nopk b { color: #c0264b; }

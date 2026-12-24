@@ -2286,3 +2286,24 @@ def test_night_lead_counts_from_10(env):
     c.patch(f"/api/leads/{lid}", json={"status": "написали, ждём ответа", "name": "Ира", "contact_channel": "Telegram", "child_age": "7"})
     st = c.get("/api/manager-stats?month=2026-12").json()["cur"]["total"]
     assert st["speed_median_min"] == 20
+
+
+def test_team_counts_packages_like_salary(env):
+    """Андрей 24.12.2026: одна бронь на Монако и Барселону (Стандарт + Стандарт) — у сотрудника 2 пакета, как в зарплате;
+    вверху сводки — по-прежнему 1 бронь, конверсия — по броням."""
+    c = login(env)
+    mid = make_manager(c, "mar24", "Мар")
+    clock.freeze(datetime(2026, 12, 23, 12, 0))
+    a = c.post("/api/leads", json={"phone": "+79650000054", "manager_id": mid}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{a}", json={"status": "бронь оплачена", "prepaid_amount": 10000, "prepaid_at": "2026-12-23",
+                                     "booking_date": "2027-01-10", "booking_time": "14:00", "booking_room": "Монако + Барселона",
+                                     "booking_room_packages": {"Монако": "Стандарт", "Барселона": "Стандарт"}})
+    get = lambda: c.get("/api/manager-stats?month=2026-12").json()["cur"]  # noqa: E731
+    row = lambda: next(x for x in get()["managers"] if x["id"] == mid)  # noqa: E731
+    sal = lambda: next(x for x in c.get("/api/salary?month=2026-12").json()["managers"] if x["id"] == mid)["sold"]  # noqa: E731
+    assert (row()["units"], row()["packages"]["Стандарт"], row()["sold"]) == (2, 2, 1) and sal() == 2
+    b = c.post("/api/leads", json={"phone": "+79650000055", "manager_id": mid}).json()["lead"]["id"]
+    c.patch(f"/api/leads/{b}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "prepaid_at": "2026-12-23"})
+    assert (row()["units"], row()["no_package"]) == (3, 1) and sal() == 3      # пакет не выбран — отдельной строкой
+    c.post(f"/api/leads/{a}/cancel", json={"kind": "keep"})
+    assert (row()["units"], row()["cancel_keep"], row()["packages"]["Стандарт"]) == (2, 1, 0) and sal() == 2
