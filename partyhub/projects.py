@@ -72,6 +72,10 @@ INTEGRATIONS: list[dict[str, Any]] = [
         ("timezone", "Часовой пояс", False),
         ("currency", "Валюта (код)", False), ("currency_symbol", "Знак валюты", False),
         ("phone_region", "Страна телефонов (RU, AM…)", False)]},
+    # Андрей 25.12.2026: у каждого проекта свой вход директора (Director edition): видит дашборд и «Отчёт о работе».
+    # Пусто — действует общий DIRECTOR_USER / DIRECTOR_PASSWORD из .env.
+    {"id": "director", "title": "Вход директора", "group": "base", "fields": [
+        ("director_user", "Логин директора", False), ("director_password", "Пароль директора (не короче 6 символов)", True)]},
     {"id": "weather", "title": "Погода", "group": "base", "fields": [
         ("weather_city", "Город для погоды", False), ("weather_lat", "Широта города", False), ("weather_lon", "Долгота города", False)]},
     {"id": "bookings", "title": "Брони: цели и история", "group": "sales",
@@ -128,7 +132,7 @@ _GROUP_OF = {"metrika": "ads", "ybiz": "seo", "topvisor": "seo", "gsc": "seo", "
              "yclients": "sales", "zayavki": "sales", "megafon": "sales", "telegram": "notify", "sheets": "notify", "ai": "ai"}
 for _b in INTEGRATIONS:
     _b.setdefault("group", _GROUP_OF.get(_b["id"], "sales"))
-ALWAYS_ON = {"general"}
+ALWAYS_ON = {"general", "director"}
 MODULES = [b["id"] for b in INTEGRATIONS if b["id"] not in ALWAYS_ON]
 # новый проект: включено только это, остальное — по кнопке «Включить»
 NEW_PROJECT_ON = {"weather", "bookings", "forms", "direct", "metrika"}

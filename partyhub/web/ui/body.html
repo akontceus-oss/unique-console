@@ -450,7 +450,8 @@ body { -webkit-font-smoothing: antialiased; }
   .ph-src-name { font-size: 13px; }
 }
 /* ---------- страница директора (Андрей 11.12.2026): только смотреть, с телефона, коротко ---------- */
-[data-role=director] .ph-tabs,
+[data-role=director] .ph-tab:not([data-tab=dashboard]):not([data-tab=report]),
+[data-role=director] .ph-rep-edit,
 [data-role=director] #grp-wx, [data-role=director] #card-quality, [data-role=director] #card-sites, [data-role=director] #card-weather,
 [data-role=director] #card-weeks, [data-role=director] #card-dash-ig, [data-role=director] #card-traffic,
 [data-role=director] #dash-movers,
@@ -554,6 +555,73 @@ body { -webkit-font-smoothing: antialiased; }
 [data-mod-off] { display: none !important; }
 /* блок не нужен этому типу бизнеса: data-hide-kind="seo" (Андрей 17.12.2026: у SEO-проекта нет броней и праздников) */
 [data-kind-off] { display: none !important; }
+
+/* ---- Отчёт о работе (Андрей 25.12.2026): строгий документ — без цвета, тонкие линии, нумерация разделов ---- */
+.ph-rep { max-width: 980px; margin: 0 auto; padding: 40px 48px; }
+.ph-rep-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #111114; padding-bottom: 18px; }
+.ph-rep-kicker { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #6a6a72; margin: 0 0 6px; }
+.ph-rep h2.ph-rep-title { font-size: 28px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.ph-rep-period { margin: 6px 0 0; color: #6a6a72; font-size: 14px; }
+.ph-rep-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ph-rep-tools select, .ph-rep-form input, .ph-rep-form select, .ph-rep-form textarea, .ph-rep-sum textarea {
+  font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid #e4e2da; border-radius: 10px; background: #fff; color: #111114; }
+.ph-rep-btn { font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid #111114; background: #fff; color: #111114; cursor: pointer; }
+.ph-rep-btn.is-main { background: #111114; color: #fff; }
+.ph-rep-link { font: inherit; font-size: 12px; color: #6a6a72; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.ph-rep-figs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid #e4e2da; }
+.ph-rep-fig { padding: 16px 0; }
+.ph-rep-fig + .ph-rep-fig { border-left: 1px solid #e4e2da; padding-left: 20px; }
+.ph-rep-fig b { display: block; font-size: 30px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.ph-rep-fig span { font-size: 12px; color: #6a6a72; text-transform: uppercase; letter-spacing: 0.08em; }
+.ph-rep-sec { margin-top: 28px; }
+.ph-rep-sec h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; margin: 0 0 10px; display: flex; gap: 10px; }
+.ph-rep-sec h3 i { font-style: normal; color: #8a8a92; font-variant-numeric: tabular-nums; }
+.ph-rep-sum p { margin: 0; font-size: 15px; line-height: 1.6; white-space: pre-line; }
+.ph-rep-sum textarea { width: 100%; min-height: 90px; margin-top: 8px; }
+.ph-rep table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ph-rep th { text-align: left; font-size: 11px; font-weight: 500; color: #6a6a72; text-transform: uppercase; letter-spacing: 0.08em; padding: 8px 10px 8px 0; border-bottom: 1px solid #111114; }
+.ph-rep td { padding: 12px 10px 12px 0; border-bottom: 1px solid #e4e2da; vertical-align: top; line-height: 1.45; }
+.ph-rep td.n { width: 34px; color: #8a8a92; font-variant-numeric: tabular-nums; }
+.ph-rep table.is-plan td.d { width: 90px; text-align: right; }
+.ph-rep table.is-plan th.d { text-align: right; }
+.ph-rep td.d { width: 64px; color: #6a6a72; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ph-rep td.r { width: 32%; color: #333338; }
+.ph-rep tr.ph-rep-area td { padding: 16px 0 6px; border-bottom: 0; font-weight: 600; font-size: 13px; }
+.ph-rep-w b { font-weight: 600; }
+.ph-rep-w small { display: block; color: #6a6a72; font-size: 13px; margin-top: 3px; white-space: pre-line; }
+.ph-rep-w .ph-rep-meta { display: block; color: #8a8a92; font-size: 12px; margin-top: 4px; }
+.ph-rep a { color: #111114; }
+.ph-rep-empty { color: #8a8a92; font-size: 14px; margin: 4px 0 0; }
+.ph-rep-foot { margin-top: 32px; padding-top: 12px; border-top: 1px solid #e4e2da; font-size: 12px; color: #8a8a92; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ph-rep-form { display: grid; grid-template-columns: 150px 1fr 1fr; gap: 10px; padding: 18px; margin-top: 18px; border: 1px solid #e4e2da; border-radius: 14px; background: #fafaf7; }
+.ph-rep-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #6a6a72; }
+.ph-rep-form .wide { grid-column: 1 / -1; }
+.ph-rep-form textarea { min-height: 64px; }
+.ph-rep-form .act { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+.ph-rep-err { color: #b02a35; font-size: 13px; grid-column: 1 / -1; margin: 0; }
+@media (max-width: 700px) {
+  .ph-rep { padding: 22px 16px; }
+  .ph-rep h2.ph-rep-title { font-size: 22px; }
+  .ph-rep-form { grid-template-columns: 1fr; }
+  /* на телефоне строка — карточкой: номер, работа, ниже дата и результат */
+  .ph-rep thead { display: none; }
+  .ph-rep tr { display: grid; grid-template-columns: 26px 1fr; border-bottom: 1px solid #e4e2da; padding: 10px 0; }
+  .ph-rep tr.ph-rep-area { display: block; border-bottom: 0; padding: 0; }
+  .ph-rep td { border-bottom: 0; padding: 0; }
+  .ph-rep td.n { width: auto; grid-row: span 3; }
+  .ph-rep td.d { width: auto; grid-column: 2; order: 3; font-size: 12px; margin-top: 6px; }
+  .ph-rep table.is-plan td.d { text-align: left; }
+  .ph-rep td.ph-rep-w { grid-column: 2; order: 1; }
+  .ph-rep td.r { width: auto; grid-column: 2; order: 2; margin-top: 6px; }
+  .ph-rep td.r::before { content: "Результат: "; color: #8a8a92; }
+}
+@media print {
+  body * { visibility: hidden; }
+  #report, #report * { visibility: visible; }
+  #report { position: absolute; left: 0; top: 0; width: 100%; }
+  .ph-rep { box-shadow: none; padding: 0; max-width: none; }
+  .ph-rep-tools, .ph-rep-edit, .ph-rep-form { display: none !important; }
+}
 /* ---- загрузка дашборда (Андрей 13.12.2026): не пустой экран, а «идёт сбор данных» ---- */
 .ph-loader { display: flex; align-items: center; gap: 18px; background: #fff; border-radius: 24px; padding: 22px 24px; margin-bottom: 16px; }
 .ph-loader[hidden] { display: none; }
@@ -593,6 +661,7 @@ body { -webkit-font-smoothing: antialiased; }
 
   <nav class="ph-tabs" role="tablist" aria-label="Разделы">
     <button class="ph-tab" role="tab" data-tab="dashboard" aria-selected="true">Дашборд</button>
+    <button class="ph-tab" role="tab" data-tab="report" aria-selected="false">Отчёт о работе</button>
     <button class="ph-tab" role="tab" data-tab="calendar" data-hide-kind="seo hotel" aria-selected="false">Календарь</button>
     <button class="ph-tab" role="tab" data-tab="activities" aria-selected="false">Активности</button>
     <button class="ph-tab" role="tab" data-tab="summary" aria-selected="false">Сводка</button>
@@ -1286,6 +1355,26 @@ body { -webkit-font-smoothing: antialiased; }
 <!--CONNECTIONS-->
 
   <!-- ============================ Журнал ============================ -->
+  <section class="ph-page" id="report" role="tabpanel" aria-label="Отчёт о работе" hidden>
+    <div class="ph-card ph-rep" id="rep">
+      <div class="ph-rep-top">
+        <div>
+          <p class="ph-rep-kicker" id="rep-kicker">Еженедельный отчёт</p>
+          <h2 class="ph-rep-title">Отчёт о проделанной работе</h2>
+          <p class="ph-rep-period" id="rep-period">—</p>
+        </div>
+        <div class="ph-rep-tools">
+          <select id="rep-week" aria-label="Неделя отчёта"></select>
+          <button type="button" class="ph-rep-btn" id="rep-print">Печать / PDF</button>
+          <button type="button" class="ph-rep-btn is-main ph-rep-edit" id="rep-add">Добавить запись</button>
+        </div>
+      </div>
+      <div id="rep-form-box"></div>
+      <div id="rep-body"><p class="ph-rep-empty">Загружаем…</p></div>
+      <div class="ph-rep-foot"><span id="rep-foot-l">Unique Marketing</span><span id="rep-foot-r"></span></div>
+    </div>
+  </section>
+
   <section class="ph-page" id="journal" role="tabpanel" aria-label="Журнал правок" hidden>
     <div class="ph-strip" id="strip-journal">
       <div class="ph-strip-item">Применено платформой<b data-source="journal_counts" data-field="count" data-where="status_code=applied">—</b></div>
@@ -4065,8 +4154,177 @@ dash.calc('journal_counts', {
   // ----------------------------------------------------------- pages ---
   let active = 'dashboard';
   const tabs = [...document.querySelectorAll('.ph-tab')];
+  // ---- Отчёт о работе (Андрей 25.12.2026) ----
+  const REP = { data: null, week: null, loading: false };
+  const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const repD = (s) => new Date(s + 'T00:00:00');
+  function repRange(a, b) {
+    const x = repD(a), y = repD(b);
+    return x.getMonth() === y.getMonth()
+      ? `${x.getDate()}–${y.getDate()} ${MONTHS_GEN[y.getMonth()]} ${y.getFullYear()}`
+      : `${x.getDate()} ${MONTHS_GEN[x.getMonth()]} – ${y.getDate()} ${MONTHS_GEN[y.getMonth()]} ${y.getFullYear()}`;
+  }
+  const repDay = (s) => { const d = repD(s); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const repPost = (url, body, method = 'POST') => fetch(url, { method, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'partyhub' }, body: body ? JSON.stringify(body) : undefined });
+  async function loadReport() {
+    if (REP.loading) return;
+    REP.loading = true;
+    try {
+      const r = await fetch('api/worklog', { credentials: 'same-origin' });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
+      REP.data = await r.json();
+    } catch (e) {
+      document.getElementById('rep-body').replaceChildren(el('p', 'ph-rep-empty', 'Отчёт не загрузился: ' + e.message));
+      REP.loading = false;
+      return;
+    }
+    REP.loading = false;
+    const sel = document.getElementById('rep-week');
+    const weeks = REP.data.weeks;
+    sel.replaceChildren(...weeks.map((w) => { const o = el('option', '', 'Неделя ' + repRange(w.week_start, w.week_end)); o.value = w.week_start; return o; }));
+    if (!weeks.some((w) => w.week_start === REP.week)) REP.week = weeks[0] ? weeks[0].week_start : null;
+    if (REP.week) sel.value = REP.week;
+    sel.hidden = !weeks.length;
+    drawReport();
+  }
+  function repTable(rows, withDate) {
+    // withDate: выполненные и в работе — «№ | Дата | Работа | Результат»; план — «№ | Работа | Срок»
+    const t = el('table', withDate ? '' : 'is-plan');
+    const head = el('tr');
+    (withDate ? [['n', '№'], ['d', 'Дата'], ['w', 'Работа'], ['r', 'Результат']] : [['n', '№'], ['w', 'Работа'], ['d', 'Срок']])
+      .forEach(([c, h]) => head.append(el('th', c, h)));
+    const thead = el('thead'); thead.append(head);
+    const tb = el('tbody');
+    const areas = [...REP.data.areas, ...new Set(rows.map((r) => r.area).filter((a) => !REP.data.areas.includes(a)))];
+    let n = 0;
+    for (const area of [...areas, '']) {
+      const part = rows.filter((r) => (r.area || '') === area);
+      if (!part.length) continue;
+      const ar = el('tr', 'ph-rep-area'); const td = el('td', '', area || 'Прочее'); td.colSpan = withDate ? 4 : 3; ar.append(td); tb.append(ar);
+      for (const r of part) {
+        n += 1;
+        const tr = el('tr');
+        tr.append(el('td', 'n', String(n)));
+        if (withDate) tr.append(el('td', 'd', repDay(r.done_on)));
+        const w = el('td', 'ph-rep-w');
+        w.append(el('b', '', r.title));
+        if (r.details) w.append(el('small', '', r.details));
+        const meta = r.author ? 'Исполнитель: ' + r.author : '';
+        if (meta) w.append(el('span', 'ph-rep-meta', meta));
+        if (REP.data.can_edit) {
+          const ed = el('span', 'ph-rep-meta ph-rep-edit');
+          const b1 = el('button', 'ph-rep-link', 'Изменить'); b1.type = 'button'; b1.onclick = () => repForm(r);
+          const b2 = el('button', 'ph-rep-link', 'Удалить'); b2.type = 'button';
+          b2.onclick = async () => { if (b2.dataset.sure) { await repPost(`api/worklog/${r.id}`, null, 'DELETE'); loadReport(); } else { b2.dataset.sure = '1'; b2.textContent = 'Точно удалить?'; } };
+          ed.append(b1, document.createTextNode('  '), b2);
+          w.append(ed);
+        }
+        tr.append(w);
+        if (!withDate) { tr.append(el('td', 'd', 'до ' + repDay(r.done_on))); tb.append(tr); continue; }
+        const res = el('td', 'r', r.result || '—');
+        if (r.link) { const a = el('a', '', ' Ссылка ↗'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; res.append(document.createElement('br'), a); }
+        tr.append(res);
+        tb.append(tr);
+      }
+    }
+    t.append(thead, tb);
+    return t;
+  }
+  function repSec(num, title, content) {
+    const s = el('div', 'ph-rep-sec');
+    const h = el('h3'); h.append(el('i', '', String(num).padStart(2, '0')), document.createTextNode(title));
+    s.append(h, content);
+    return s;
+  }
+  function drawReport() {
+    const body = document.getElementById('rep-body');
+    body.replaceChildren();
+    const D = REP.data;
+    const w = D && D.weeks.find((x) => x.week_start === REP.week);
+    const name = (D && D.project) || '';
+    document.getElementById('rep-kicker').textContent = 'Еженедельный отчёт' + (name ? ' · ' + name : '');
+    document.getElementById('rep-foot-r').textContent = 'Сформировано ' + new Date().toLocaleDateString('ru-RU');
+    if (!w) {
+      document.getElementById('rep-period').textContent = 'Записей пока нет';
+      body.append(el('p', 'ph-rep-empty', D && D.can_edit ? 'Добавьте первую запись кнопкой «Добавить запись».' : 'Отчёт появится после первой недели работы.'));
+      return;
+    }
+    document.getElementById('rep-period').textContent = 'Отчётный период: ' + repRange(w.week_start, w.week_end);
+    const figs = el('div', 'ph-rep-figs');
+    [['done', 'Выполнено'], ['progress', 'В работе'], ['plan', 'Запланировано']].forEach(([k, t]) => {
+      const f = el('div', 'ph-rep-fig'); f.append(el('b', '', String(w.counts[k])), el('span', '', t)); figs.append(f);
+    });
+    body.append(figs);
+    // 01 Резюме
+    const sum = el('div', 'ph-rep-sum');
+    sum.append(w.summary ? el('p', '', w.summary) : el('p', 'ph-rep-empty', 'Резюме недели не заполнено.'));
+    if (D.can_edit) {
+      const b = el('button', 'ph-rep-link ph-rep-edit', w.summary ? 'Изменить резюме' : 'Написать резюме'); b.type = 'button';
+      b.onclick = () => {
+        const ta = el('textarea'); ta.value = w.summary || '';
+        const save = el('button', 'ph-rep-btn is-main', 'Сохранить'); save.type = 'button';
+        save.onclick = async () => { await repPost('api/worklog/week', { week: w.week_start, summary: ta.value }); loadReport(); };
+        const box = el('div', 'ph-rep-edit'); box.append(ta, save);
+        b.replaceWith(box); ta.focus();
+      };
+      sum.append(b);
+    }
+    let n = 1;
+    body.append(repSec(n++, 'Резюме недели', sum));
+    body.append(repSec(n++, 'Выполненные работы', w.done.length ? repTable(w.done, true) : el('p', 'ph-rep-empty', 'Нет записей.')));
+    if (w.progress.length) body.append(repSec(n++, 'Работы в процессе', repTable(w.progress, true)));
+    const nx = new Date(repD(w.week_start).getTime() + 7 * 86400000), ny = new Date(nx.getTime() + 6 * 86400000);
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    body.append(repSec(n++, 'План на следующую неделю · ' + repRange(iso(nx), iso(ny)),
+      w.plan_next.length ? repTable(w.plan_next, false) : el('p', 'ph-rep-empty', 'План не добавлен.')));
+  }
+  function repForm(item) {
+    const box = document.getElementById('rep-form-box');
+    const D = REP.data;
+    const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const f = el('form', 'ph-rep-form ph-rep-edit');
+    const field = (label, node, cls) => { const l = el('label', cls || ''); l.append(document.createTextNode(label), node); f.append(l); return node; };
+    const inp = (v, type) => { const i = document.createElement(type === 'area' ? 'textarea' : 'input'); if (type && type !== 'area') i.type = type; i.value = v || ''; return i; };
+    const sel = (opts, v) => { const s = document.createElement('select'); opts.forEach(([k, t]) => { const o = el('option', '', t); o.value = k; s.append(o); }); s.value = v; return s; };
+    const it = item || { done_on: iso, status: 'done', area: D.areas[0], author: 'Андрей' };
+    const fDate = field('Дата', inp(it.done_on, 'date'));
+    const fStatus = field('Статус', sel(Object.entries(D.statuses), it.status));
+    const fArea = field('Направление', sel(D.areas.map((a) => [a, a]).concat(D.areas.includes(it.area) || !it.area ? [] : [[it.area, it.area]]), it.area || D.areas[0]));
+    const fTitle = field('Работа', inp(it.title), 'wide');
+    const fDetails = field('Подробности (что именно сделано)', inp(it.details, 'area'), 'wide');
+    const fResult = field('Результат (что это дало, цифры)', inp(it.result, 'area'), 'wide');
+    const fLink = field('Ссылка (необязательно)', inp(it.link, 'url'));
+    const fAuthor = field('Исполнитель', inp(it.author));
+    f.append(el('span'));
+    const err = el('p', 'ph-rep-err'); f.append(err);
+    const act = el('div', 'act');
+    const cancel = el('button', 'ph-rep-btn', 'Отмена'); cancel.type = 'button'; cancel.onclick = () => box.replaceChildren();
+    const ok = el('button', 'ph-rep-btn is-main', item ? 'Сохранить' : 'Добавить'); ok.type = 'submit';
+    act.append(cancel, ok); f.append(act);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const rec = { done_on: fDate.value, status: fStatus.value, area: fArea.value, title: fTitle.value, details: fDetails.value,
+        result: fResult.value, link: fLink.value, author: fAuthor.value };
+      if (item) rec.id = item.id;
+      const r = await repPost('api/worklog', rec);
+      if (!r.ok) { err.textContent = (await r.json().catch(() => ({}))).detail || 'Не сохранилось'; return; }
+      box.replaceChildren();
+      const ws = new Date(repD(rec.done_on)); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7) - (rec.status === 'plan' ? 7 : 0));
+      REP.week = `${ws.getFullYear()}-${String(ws.getMonth() + 1).padStart(2, '0')}-${String(ws.getDate()).padStart(2, '0')}`;
+      loadReport();
+    };
+    box.replaceChildren(f);
+    fTitle.focus();
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  document.getElementById('rep-week').addEventListener('change', (e) => { REP.week = e.target.value; drawReport(); });
+  document.getElementById('rep-print').addEventListener('click', () => window.print());
+  document.getElementById('rep-add').addEventListener('click', () => repForm(null));
+
   function drawPage() {
     document.body.dataset.page = active;
+    if (active === 'report') { loadReport(); return; }
     if (active === 'dashboard') {
       drawDashboard();
     } else if (active === 'calendar') {

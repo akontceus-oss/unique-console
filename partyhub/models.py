@@ -679,3 +679,37 @@ class DirectBalance(Base):
     at: Mapped[datetime] = mapped_column(DateTime, index=True)
     amount: Mapped[float] = mapped_column(Numeric(14, 2))
     currency: Mapped[str] = mapped_column(String(8), default="RUB")
+
+
+# ------------------------------------------------------------ отчёт о работе ---
+class WorkItem(Base):
+    """Отчёт о работе (Андрей 25.12.2026): что сделано по проекту — для директора, по неделям.
+
+    status: done — выполнено, progress — в работе, plan — запланировано. Дата — когда сделано (для плана — на когда).
+    Записи добавляет разработчик на вкладке «Отчёт о работе» или Claude через POST /api/worklog.
+    """
+
+    __tablename__ = "work_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    done_on: Mapped[date] = mapped_column(Date, index=True)
+    area: Mapped[str] = mapped_column(String(60), default="")
+    title: Mapped[str] = mapped_column(String(300))
+    details: Mapped[str] = mapped_column(Text, default="")
+    result: Mapped[str] = mapped_column(Text, default="")
+    link: Mapped[str] = mapped_column(String(500), default="")
+    status: Mapped[str] = mapped_column(String(16), default="done")
+    author: Mapped[str] = mapped_column(String(60), default="")
+    created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class WorkWeek(Base):
+    """Резюме недели в отчёте о работе: несколько предложений сверху недели."""
+
+    __tablename__ = "work_weeks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    week_start: Mapped[date] = mapped_column(Date, unique=True)  # понедельник
+    summary: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
