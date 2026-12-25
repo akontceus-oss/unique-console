@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import threading
+import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime
@@ -19,7 +20,7 @@ from sqlalchemy.orm import object_session
 
 from .booking import hm, is_weekend, parse_hm, room_hours, short_gap
 from .clock import now
-from .models import BOOKED_STATUS, Lead, mixed_package
+from .models import BOOKED_STATUS, DELETED_STATUS, Lead, mixed_package
 from .phones import format_phone
 
 log = logging.getLogger(__name__)
@@ -121,18 +122,42 @@ def send(lead_id: int, text: str | None, old_id: int | None = None, old_text: st
     threading.Thread(target=_post, args=(lead_id, text, old_id, old_text, cancel), daemon=True).start()
 
 
+RETRY = (15, 45, 120, 300, 600)  # Telegram не ответил на «Новая заявка» — повторить через столько секунд (всего ~18 минут)
 _LEAD_LOCK = threading.Lock()   # сообщения о заявках — по очереди: повтор ждёт, пока запишется id первого сообщения
 
 
 def _bg(text: str, lead_id: int | None = None, merged: str | None = None) -> None:
     """В отдельном потоке: отправить сообщение о новой заявке и запомнить его id — потом на него встанет реакция.
     merged — повтор пришёл, пока заявку ещё не взяли: не новое сообщение, а исправляем прежнее (одно сообщение,
-    одна реакция; Андрей, 06.12.2026). Не получилось исправить — шлём новое, как раньше."""
-    with _LEAD_LOCK:
-        _bg_locked(text, lead_id, merged)
+    одна реакция; Андрей, 06.12.2026). Не получилось исправить — шлём новое, как раньше.
+    Telegram не ответил — пробуем ещё (RETRY): иначе менеджер узнал бы о заявке только из напоминания через час."""
+    began = now()
+    for pause in (0, *RETRY):
+        if pause:
+            time.sleep(pause)            # ждём без замка — другие заявки не задерживаем
+        with _LEAD_LOCK:
+            if pause and _not_needed(lead_id, began):
+                return
+            if _bg_locked(text, lead_id, merged):
+                if pause:
+                    log.warning("Telegram: заявка %s отправлена с повтора", lead_id)
+                return
+    log.warning("Telegram: заявка %s так и не отправлена", lead_id)
 
 
-def _bg_locked(text: str, lead_id: int | None, merged: str | None) -> None:
+def _not_needed(lead_id: int | None, began: datetime) -> bool:
+    """Пока ждали повтора, заявку взяли, удалили или о ней уже ушло другое сообщение — слать не нужно."""
+    if lead_id is None:
+        return False
+    from .db import session_scope
+    with session_scope() as s:
+        lead = s.get(Lead, lead_id)
+        return (not lead or lead.status == DELETED_STATUS
+                or any(x and x >= began for x in (lead.new_msg_at, lead.taken_at, lead.last_action_at)))
+
+
+def _bg_locked(text: str, lead_id: int | None, merged: str | None) -> bool:
+    """True — сообщение ушло."""
     if merged and lead_id is not None:
         try:
             from .db import session_scope
@@ -141,16 +166,16 @@ def _bg_locked(text: str, lead_id: int | None, merged: str | None) -> None:
                 mid = lead.new_msg_id if lead and not lead.new_msg_reacted else None
             if mid:
                 _api("editMessageText", message_id=mid, text=merged, parse_mode="HTML", disable_web_page_preview="true")
-                return
+                return True
         except Exception as e:
             log.warning("Telegram: не исправил сообщение о заявке, шлю новое: %s", type(e).__name__)
     try:
         mid = _api("sendMessage", text=text, parse_mode="HTML", disable_web_page_preview="true")["message_id"]
     except Exception as e:                          # Telegram недоступен — не мешаем работе панели
         log.warning("Telegram: заявка не отправлена: %s", type(e).__name__)
-        return
+        return False
     if lead_id is None:
-        return
+        return True
     try:
         from .db import session_scope
         with session_scope() as s:
@@ -160,6 +185,7 @@ def _bg_locked(text: str, lead_id: int | None, merged: str | None) -> None:
                 lead.new_msg_at = now()
     except Exception as e:
         log.warning("Telegram: не запомнил сообщение о заявке: %s", type(e).__name__)
+    return True
 
 
 def manual_text(lead: Lead, author, employee=None) -> str:
