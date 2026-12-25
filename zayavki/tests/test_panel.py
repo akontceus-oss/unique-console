@@ -2307,3 +2307,16 @@ def test_team_counts_packages_like_salary(env):
     assert (row()["units"], row()["no_package"]) == (3, 1) and sal() == 3      # пакет не выбран — отдельной строкой
     c.post(f"/api/leads/{a}/cancel", json={"kind": "keep"})
     assert (row()["units"], row()["cancel_keep"], row()["packages"]["Стандарт"]) == (2, 1, 0) and sal() == 2
+
+
+def test_several_contact_channels(env):
+    """Способов связи может быть несколько: сохраняются все, помещаются в колонку, переходят в следующую заявку клиента."""
+    from app.models import CONTACT_CHANNELS, Lead
+    c = login(env)
+    both = "Telegram + WhatsApp"
+    r = c.post("/api/leads", json={"phone": "+79262651401", "contact_channel": both}).json()["lead"]
+    assert r["contact_channel"] == both
+    every = " + ".join(CONTACT_CHANNELS)
+    assert len(every) <= Lead.__table__.c.contact_channel.type.length
+    assert c.patch(f"/api/leads/{r['id']}", json={"contact_channel": every}).json()["lead"]["contact_channel"] == every
+    assert c.patch(f"/api/leads/{r['id']}", json={"contact_channel": ""}).json()["lead"]["contact_channel"] == ""

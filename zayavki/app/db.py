@@ -23,7 +23,25 @@ def init_engine(url: str | None = None):
     from . import models  # noqa: F401  регистрирует таблицы
     Base.metadata.create_all(_engine)
     add_missing_columns(_engine)
+    widen_columns(_engine)
     return _engine
+
+
+def widen_columns(engine) -> list[str]:
+    """Строковую колонку в модели сделали длиннее — расширяем и в базе (только в большую сторону, данные не трогаем).
+    SQLite длину строк не проверяет — там не нужно."""
+    if engine.dialect.name != "postgresql":
+        return []
+    insp, done = inspect(engine), []
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            have = {c["name"]: getattr(c["type"], "length", None) for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                want, now_len = getattr(col.type, "length", None), have.get(col.name)
+                if want and now_len and want > now_len:
+                    conn.execute(text(f'ALTER TABLE {table.name} ALTER COLUMN "{col.name}" TYPE VARCHAR({want})'))
+                    done.append(f"{table.name}.{col.name}")
+    return done
 
 
 def add_missing_columns(engine) -> list[str]:

@@ -339,7 +339,7 @@ class Lead(Base):
     status: Mapped[str] = mapped_column(String(32), default="новая")
     refusal_reason: Mapped[str] = mapped_column(String(64), default="")
     refusal_note: Mapped[str] = mapped_column(Text, default="")      # «Подробнее»: куда ушли, что не устроило
-    contact_channel: Mapped[str] = mapped_column(String(32), default="")
+    contact_channel: Mapped[str] = mapped_column(String(64), default="")      # несколько — «Telegram + WhatsApp»
     child_age: Mapped[str] = mapped_column(String(16), default="")
     kids: Mapped[str] = mapped_column(String(16), default="")
     adults: Mapped[str] = mapped_column(String(16), default="")
