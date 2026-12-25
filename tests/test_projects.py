@@ -426,7 +426,7 @@ def test_modules_on_off(client, monkeypatch):
     client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Дараванд", "slug": "daravand"})
     v = client.get("/p/daravand/api/project", auth=AUTH).json()
     on = {b["id"] for b in v["blocks"] if b["enabled"]}
-    assert on == {"general", "weather", "bookings", "forms", "direct", "metrika"}  # новый проект — базовый набор
+    assert on == {"general", "director", "weather", "bookings", "forms", "direct", "metrika"}  # новый проект — базовый набор
     assert next(b for b in v["blocks"] if b["id"] == "direct")["goals"] == ["target_cpl", "target_cpb"]
     assert "average_check" in next(b for b in v["blocks"] if b["id"] == "bookings")["goals"]
     assert v["goal_fields"]["average_check"]["label"].startswith("Средний чек праздника")
@@ -589,3 +589,58 @@ def test_personal_site_kind_with_subkind(client):
     assert client.post(f"{base}/settings", auth=AUTH, headers=H, json={"business_kind": "seo"}).status_code == 200
     v = client.get(base, auth=AUTH).json()
     assert v["business_kind"] == "seo" and v["business_subkind"] == ""
+
+
+def test_project_director_login_is_isolated(client, monkeypatch):
+    """Андрей 25.12: у Дараванда свой вход директора; директор Crazy Drift (общий из .env) туда не попадает, и наоборот."""
+    monkeypatch.setenv("DIRECTOR_PASSWORD", "boss-pass-1")
+    get_settings.cache_clear()
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Crazy Drift"})
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Daravand"})
+    r = client.post("/p/daravand/api/project/settings", auth=AUTH, headers=H,
+                    json={"director_user": "daravand", "director_password": "dar-pass-1"})
+    assert r.status_code == 200, r.text
+    CD, DV = ("director", "boss-pass-1"), ("daravand", "dar-pass-1")
+    assert 'data-role="director"' in client.get("/p/daravand/", auth=DV).text
+    assert client.get("/p/daravand/api/worklog", auth=DV).status_code == 200
+    assert client.get("/p/daravand/", auth=CD).status_code == 401  # общий директор — не в Дараванд
+    assert client.get("/p/crazy-drift/", auth=DV).status_code == 401  # директор Дараванда — не в Crazy Drift
+    assert client.get("/p/crazy-drift/", auth=CD).status_code == 200
+    # вход формой внутри проекта и кука только этого проекта
+    page = client.get("/p/daravand/login")
+    assert 'action="/p/daravand/login"' in page.text
+    c2 = TestClient(client.app)
+    r = c2.post("/p/daravand/login", data={"username": "daravand", "password": "dar-pass-1", "next": "/p/daravand/"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/p/daravand/"
+    assert c2.get("/p/daravand/api/datasets?days=7").status_code == 200
+    assert c2.get("/p/crazy-drift/api/datasets?days=7").status_code == 401
+    assert c2.post("/p/daravand/api/worklog", headers=H, json={"done_on": "2026-12-22", "title": "x"}).status_code == 403
+    assert c2.post("/login", data={"username": "daravand", "password": "dar-pass-1"}).status_code == 401  # общий вход его не знает
+
+
+def test_worklog_weekly_report(client):
+    """Андрей 25.12: отчёт о работе по неделям — выполнено, в работе, план на следующую неделю, резюме."""
+    client.post("/api/projects", auth=AUTH, headers=H, json={"name": "Daravand"})
+    items = [
+        {"done_on": "2026-12-22", "area": "Сайт и SEO", "title": "Подключили Search Console", "result": "Видны все запросы Google", "author": "Claude"},
+        {"done_on": "2026-12-23", "area": "Карты и отзывы", "title": "Карточка Яндекс Бизнеса в консоли", "status": "done"},
+        {"done_on": "2026-12-24", "area": "Сайт и SEO", "title": "Семантика hy/ru/en", "status": "progress"},
+        {"done_on": "2026-12-29", "area": "Реклама", "title": "Запуск Директа", "status": "Запланировано"},
+    ]
+    r = client.post("/p/daravand/api/worklog", auth=AUTH, headers=H, json={"items": items})
+    assert r.status_code == 200, r.text
+    ids = r.json()["ids"]
+    assert client.post("/p/daravand/api/worklog", auth=AUTH, headers=H, json={"done_on": "вчера", "title": "x"}).status_code == 422
+    assert client.post("/p/daravand/api/worklog", auth=AUTH, headers=H, json={"done_on": "2026-12-22", "title": ""}).status_code == 422
+    assert client.post("/p/daravand/api/worklog", auth=AUTH, json={"done_on": "2026-12-22", "title": "x"}).status_code == 403  # без заголовка
+    client.post("/p/daravand/api/worklog/week", auth=AUTH, headers=H, json={"week": "2026-12-24", "summary": "Неделя подключений."})
+    rep = client.get("/p/daravand/api/worklog", auth=AUTH).json()
+    w = next(x for x in rep["weeks"] if x["week_start"] == "2026-12-21")
+    assert w["summary"] == "Неделя подключений." and w["counts"] == {"done": 2, "progress": 1, "plan": 1}
+    assert w["plan_next"][0]["title"] == "Запуск Директа" and rep["can_edit"] is True
+    # правка и удаление
+    client.post("/p/daravand/api/worklog", auth=AUTH, headers=H, json={"id": ids[0], "done_on": "2026-12-22", "title": "Search Console подключена"})
+    assert client.delete(f"/p/daravand/api/worklog/{ids[1]}", auth=AUTH, headers=H).status_code == 200
+    w = client.get("/p/daravand/api/worklog", auth=AUTH).json()["weeks"]
+    w = next(x for x in w if x["week_start"] == "2026-12-21")
+    assert [x["title"] for x in w["done"]] == ["Search Console подключена"]
