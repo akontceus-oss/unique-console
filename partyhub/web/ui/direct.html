@@ -35,6 +35,29 @@
 .dx-op .dx-ok { color: var(--color-ok); }
 .dx-agent textarea { width: 100%; box-sizing: border-box; min-height: 4.5rem; font: inherit; font-size: var(--cds-font-size-body); padding: var(--cds-pad-sm); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); color: var(--color-fg); resize: vertical; }
 .dx-mode b { font-weight: 600; }
+/* Кампания → группа → объявление: цена заявки и брони (Андрей 25.12.2026) */
+.dt-wrap { overflow-x: auto; }
+.dt { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+.dt th { font-weight: 400; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-align: right; padding: 6px 10px; white-space: nowrap; }
+.dt th:first-child, .dt td:first-child { text-align: left; padding-left: 0; }
+.dt td { text-align: right; padding: 7px 10px; border-top: 1px solid var(--color-border-line); white-space: nowrap; }
+.dt td:first-child { white-space: normal; min-width: 16rem; overflow-wrap: anywhere; }
+.dt tr[data-level="campaign"] td { font-weight: 600; padding-top: 14px; }
+.dt tr[data-level="group"] td:first-child > span { padding-left: 1.1rem; }
+.dt tr[data-level="ad"] td { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.dt tr[data-level="ad"] td:first-child > span { padding-left: 3.4rem; }
+.dt td:first-child > span { display: flex; align-items: baseline; gap: 8px; }
+.dt-plus { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 6px; border: 1px solid var(--color-border-line); background: none; color: var(--color-fg); font: inherit; line-height: 1; cursor: pointer; }
+@media (max-width: 700px) {   /* на телефоне — только заявки, брони и их цена */
+  .dt th:nth-child(2), .dt td:nth-child(2), .dt th:nth-child(3), .dt td:nth-child(3) { display: none; }
+  .dt { font-size: var(--cds-font-size-caption); }
+  .dt th { white-space: normal; vertical-align: bottom; }
+  .dt th, .dt td { padding-left: 4px; padding-right: 4px; }
+  .dt td:first-child { min-width: 0; }
+  .dt tr[data-level="group"] td:first-child > span { padding-left: 0; }
+  .dt tr[data-level="ad"] td:first-child > span { padding-left: 1.75rem; }
+}
+.dt-plus:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
 </style>
 
 <div class="dx">
@@ -44,6 +67,16 @@
     </div>
     <label>Нейросеть <select class="ph-select" id="dx-provider" aria-label="Нейросеть"></select></label>
     <p class="ph-note dx-mode" id="dx-mode"></p>
+  </div>
+
+  <div class="ph-card ph-block" id="dx-tree">
+    <h2>Цена заявки и брони</h2>
+    <p class="ph-sub" id="dx-tree-sub">Кампании и группы за выбранный период. Объявления группы открываются по «+».</p>
+    <div class="dt-wrap"><table class="dt" id="dx-tree-table" hidden>
+      <thead><tr><th scope="col">Кампания, группа</th><th scope="col">Расход</th><th scope="col">Клики</th><th scope="col">Заявки</th><th scope="col">Цена заявки</th><th scope="col">Брони</th><th scope="col">Цена брони</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="ph-note" id="dx-tree-empty" hidden></p>
   </div>
 
   <div class="ph-card ph-block dx-agent" id="dx-agent">
@@ -420,6 +453,46 @@
     } catch (err) { status('dx-agent-status', 'Не получилось: ' + err.message, 'bad'); }
     if (runId) loadRun(runId);
   });
+
+  // --- Цена заявки и брони: кампания → группа (всегда открыта) → объявления под «+»
+  const openGroups = new Set();
+  function drawTree() {
+    const d = window.dash ? dash.data('direct_tree') : { status: 'missing', data: [] };
+    const table = $('dx-tree-table'), empty = $('dx-tree-empty'), body = table.tBodies[0];
+    table.hidden = !d.data.length;
+    empty.hidden = !!d.data.length;
+    empty.textContent = d.status === 'loading' ? 'Загружаю…' : 'Статистики по объявлениям за период ещё нет — появится после ближайшего сбора Директа.';
+    body.replaceChildren();
+    const meta = (window.dash ? dash.data('meta').data : [])[0] || {};   // знак валюты нужен до загрузки инструментов
+    const money = (v) => (v === null || v === undefined ? '—' : nf.format(v) + ' ' + (meta.currency || '₽'));
+    const adsOf = {};
+    d.data.forEach((r) => { if (r.level === 'ad') (adsOf[r.parent] = adsOf[r.parent] || []).push(r); });
+    d.data.forEach((r) => {
+      if (r.level === 'ad' && !openGroups.has(r.parent)) return;
+      const tr = el('tr'); tr.dataset.level = r.level;
+      const name = el('span');
+      if (r.level === 'group' && (adsOf[r.id] || []).some((a) => a.ad_id)) {
+        const open = openGroups.has(r.id), b = el('button', 'dt-plus', open ? '−' : '+');
+        b.type = 'button';
+        b.setAttribute('aria-expanded', String(open));
+        b.setAttribute('aria-label', (open ? 'Скрыть' : 'Показать') + ' объявления группы ' + r.name);
+        b.addEventListener('click', () => {
+          open ? openGroups.delete(r.id) : openGroups.add(r.id);
+          drawTree();
+          const again = [...body.querySelectorAll('.dt-plus')].find((x) => x.dataset.group === r.id);
+          if (again) again.focus();
+        });
+        b.dataset.group = r.id;
+        name.append(b);
+      }
+      name.append(el('span', '', r.name));
+      const first = el('td'); first.append(name);
+      tr.append(first, el('td', '', money(r.cost || null)), el('td', '', r.clicks ? nf.format(r.clicks) : '—'), el('td', '', nf.format(r.leads || 0)),
+        el('td', '', money(r.cpl)), el('td', '', nf.format(r.bookings || 0)), el('td', '', money(r.cpb)));
+      body.append(tr);
+    });
+  }
+  if (window.dash) dash.onData(drawTree);
 
   // Загружаемся при первом открытии вкладки; при смене периода пересчитываем текущий инструмент.
   let started = false;

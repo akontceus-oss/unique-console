@@ -20,7 +20,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..models import AdStat, CampaignSnapshot, DirectSliceStat, SearchQuery, SettingsChange
+from ..models import AdStat, CampaignSnapshot, DirectAdStat, DirectObject, DirectSliceStat, SearchQuery, SettingsChange
 from .base import Collector
 
 log = logging.getLogger(__name__)
@@ -281,6 +281,9 @@ QUERY_EXTRA_FIELDS = ["CriterionType", "Criterion", "TargetingCategory"]
 # Срезы для корректировок ставок: (срез, поля отчёта).
 SLICE_REPORTS = {"device": ["Device"], "demography": ["Gender", "Age"]}
 SLICE_BASE_FIELDS = ["Date", "CampaignId", "CampaignName", "Impressions", "Clicks", "Cost"]
+# Объявления: цена заявки и брони по кампаниям, группам и объявлениям (Андрей 25.12.2026)
+AD_ID_FIELDS = ["Date", "CampaignId", "CampaignName", "AdGroupId", "AdGroupName", "AdId", "Impressions", "Clicks", "Cost"]
+CRITERION_FIELDS = ["CampaignId", "AdGroupId", "CriterionId", "Impressions"]
 SNAPSHOT_FIELDS = ["Name", "State", "Status", "DailyBudget", "ExcludedSites", "NegativeKeywords", "BiddingStrategy"]
 
 
@@ -392,6 +395,12 @@ class DirectCollector(Collector):
                 n += self.collect_slices(session, date_from, date_to, goals)
         except Exception as e:
             self.warning = f"срезы для корректировок не сохранены: {type(e).__name__}: {e}"
+        # Объявления — тоже отдельно: без них работает всё остальное.
+        try:
+            with session.begin_nested():
+                n += self.collect_ads(session, date_from, date_to)
+        except Exception as e:
+            self.warning = f"статистика объявлений не сохранена: {type(e).__name__}: {e}"
         # Снимок настроек — отдельной точкой сохранения: его сбой не должен откатить статистику.
         try:
             with session.begin_nested():
@@ -436,6 +445,60 @@ class DirectCollector(Collector):
                 )
             n += len(rows)
         return n
+
+    def collect_ads(self, session: Session, date_from: date, date_to: date) -> int:
+        """Статистика по объявлениям + справочник: заголовки объявлений и условия показа → группа."""
+        rows = self.client.report("CUSTOM_REPORT", AD_ID_FIELDS, date_from, date_to)
+        session.execute(delete(DirectAdStat).where(DirectAdStat.date.between(date_from, date_to)))
+        merged: dict[tuple, DirectAdStat] = {}
+        for r in rows:
+            key = (date.fromisoformat(r["Date"]), _num(r.get("CampaignId"), int), _num(r.get("AdGroupId"), int) or None,
+                   _num(r.get("AdId"), int) or None)
+            st = merged.get(key)
+            if st is None:
+                st = merged[key] = DirectAdStat(date=key[0], campaign_id=key[1], campaign_name=r.get("CampaignName") or "",
+                                                ad_group_id=key[2], ad_group_name=r.get("AdGroupName"), ad_id=key[3],
+                                                impressions=0, clicks=0, cost=0.0)
+                session.add(st)
+            st.impressions += _num(r.get("Impressions"), int)
+            st.clicks += _num(r.get("Clicks"), int)
+            st.cost = float(st.cost) + _num(r.get("Cost"))
+        objs = {(o.kind, o.obj_id): o for o in session.query(DirectObject)}
+
+        def put(kind, oid, **kw):
+            o = objs.get((kind, oid))
+            if o is None:
+                o = objs[(kind, oid)] = DirectObject(kind=kind, obj_id=oid)
+                session.add(o)
+            for k, v in kw.items():
+                if v is not None:
+                    setattr(o, k, v)
+
+        ad_ids = sorted({k[3] for k in merged if k[3]})
+        for i in range(0, len(ad_ids), 1000):
+            try:
+                ads = self.client.call("ads", "get", {"SelectionCriteria": {"Ids": ad_ids[i:i + 1000]},
+                                                      "FieldNames": ["Id", "AdGroupId", "CampaignId", "State"],
+                                                      "TextAdFieldNames": ["Title", "Title2", "Text"]}).get("Ads", [])
+            except Exception as e:  # noqa: BLE001 — без заголовков покажем номер объявления
+                log.warning("Директ: объявления не получены: %s", e)
+                break
+            for a in ads:
+                t = a.get("TextAd") or {}
+                title = " · ".join(x for x in (t.get("Title"), t.get("Title2")) if x)
+                put("ad", int(a["Id"]), campaign_id=a.get("CampaignId"), ad_group_id=a.get("AdGroupId"),
+                    title=title[:500] or None, text=(t.get("Text") or "")[:1000] or None, state=a.get("State"))
+        for k in merged:
+            if k[3]:
+                put("ad", k[3], campaign_id=k[1], ad_group_id=k[2])
+        try:  # условия показа (ключи, автотаргетинг): номер в метке заявки → группа
+            for r in self.client.report("CUSTOM_REPORT", CRITERION_FIELDS, date_from, date_to):
+                cid = _num(r.get("CriterionId"), int)
+                if cid:
+                    put("criterion", cid, campaign_id=_num(r.get("CampaignId"), int), ad_group_id=_num(r.get("AdGroupId"), int) or None)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Директ: условия показа не получены: %s", e)
+        return len(rows)
 
     # ------------------------------------------------- снимок и разница ---
     def snapshot(self, session: Session, day: date) -> int:

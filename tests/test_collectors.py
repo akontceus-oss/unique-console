@@ -57,8 +57,8 @@ def test_direct_collector_writes_stats_queries_and_snapshot(session):
     def handler(request):
         if request.url.path.endswith("/reports"):
             body = json.loads(request.content)
-            if {"Device", "Gender"} & set(body["params"]["FieldNames"]):
-                return httpx.Response(200, text="")  # срезы для корректировок проверяются отдельно
+            if {"Device", "Gender", "AdId", "CriterionId"} & set(body["params"]["FieldNames"]):
+                return httpx.Response(200, text="")  # срезы и объявления проверяются отдельно
             return httpx.Response(200, text=q_tsv if body["params"]["ReportType"] == "SEARCH_QUERY_PERFORMANCE_REPORT" else ad_tsv)
         body = json.loads(request.content)
         assert body["method"] == "get"
