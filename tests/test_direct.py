@@ -517,7 +517,7 @@ def test_direct_tree_campaign_group_ad(session):
     assert (g["cost"], g["leads"], g["bookings"], g["cpl"]) == (4000, 2, 2, 2000)
     ad = rows["700000001:5000001:17000001"]
     assert ad["name"] == "День рождения · на картинге" and ad["leads"] == 1 and ad["cpl"] == 3000
-    assert rows["700000001:0"]["name"] == "Группа не определена" and rows["700000001:0"]["leads"] == 1
+    assert rows["700000001:0"]["name"] == "Заявки без группы" and rows["700000001:0"]["leads"] == 1
     assert rows["700000001:5000002"]["cpl"] is None
     # день, за который объявлений не собирали, — расход из статистики групп
     from partyhub.models import AdStat
@@ -528,3 +528,31 @@ def test_direct_tree_campaign_group_ad(session):
     session.flush()
     rows = {r["id"]: r for r in direct_tree(session, d1, d2)}
     assert rows["700000001"]["cost"] == 5200 and rows["700000001:5000002"]["cost"] == 1200
+
+
+def test_direct_tree_only_running_campaigns(session):
+    """Андрей 25.12.2026: в блоке только работающие кампании; у Мастера кампаний нет групп; пустые группы не показываем."""
+    from datetime import datetime
+
+    from partyhub.models import AdStat, CampaignSnapshot, Lead
+    from partyhub.pipeline.direct_tree import direct_tree_sets
+
+    def stat(cid, name, gid, cost, day=20):
+        session.add(AdStat(date=date(2026, 12, day), campaign_id=cid, campaign_name=name, ad_group_id=gid, ad_group_name=f"Г{gid}",
+                           network="SEARCH", placement="search", clicks=1 if cost else 0, cost=cost))
+
+    stat(1, "Работает", 11, 3000)
+    stat(1, "Работает", 12, 0)          # группа без показов
+    stat(2, "Остановлена", 21, 500)
+    stat(3, "Мастер", None, 700)        # API в списке кампаний не отдал, но тратит
+    stat(4, "Архив", 41, 900, day=2)    # нет в списке и давно не тратит
+    for cid, state in ((1, "ON"), (2, "SUSPENDED")):
+        session.add(CampaignSnapshot(date=date(2026, 12, 20), campaign_id=cid, campaign_name="", data={"State": state}))
+    at = datetime(2026, 12, 20, 12)
+    session.add(Lead(phone="+79261110099", first_touch_at=at, last_touch_at=at, channel="form", source_label="Директ · РСЯ", status="new"))
+    session.flush()
+    res = direct_tree_sets(session, date(2026, 12, 1), date(2026, 12, 25))
+    assert [(r["level"], r["name"]) for r in res["direct_tree"] if r["level"] != "ad"] == [
+        ("campaign", "Работает"), ("group", "Г11"), ("campaign", "Мастер")]
+    n = res["direct_tree_note"][0]
+    assert (n["stopped"], n["stopped_cost"], n["lost_leads"]) == (2, 1400, 1)

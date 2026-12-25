@@ -672,6 +672,16 @@ body { -webkit-font-smoothing: antialiased; }
       <p class="ph-note" id="src-note" hidden></p>
     </div>
 
+    <!-- строки рисует direct.html: та же таблица, что во вкладке «Директ», но только кампании -->
+    <div class="ph-card ph-block" id="card-dash-camp" data-mod="direct" data-hide-kind="hotel">
+      <h2>Кампании Директа</h2>
+      <p class="ph-sub">Работающие кампании за выбранный период. Группы и объявления — во вкладке «Директ»</p>
+      <div class="dt-wrap"><table class="dt" id="dash-camp-table" hidden>
+        <thead><tr><th scope="col">Кампания</th><th scope="col">Расход</th><th scope="col">Клики</th><th scope="col">Заявки</th><th scope="col">Цена заявки</th><th scope="col">Брони</th><th scope="col">Цена брони</th></tr></thead>
+      </table></div>
+      <p class="ph-note dt-foot" id="dash-camp-note" hidden></p>
+    </div>
+
     <div class="ph-grid" id="dash-mix" style="align-items:start" data-hide-kind="seo">
       <div class="ph-card" style="display:flex;flex-direction:column;gap:12px">
         <div><h2>Откуда заявки</h2><p class="ph-sub" id="donut-sub" style="margin:0">Доли источников за период. Чем больше доля, тем толще сектор</p></div>
