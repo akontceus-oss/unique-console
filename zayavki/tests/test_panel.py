@@ -2320,3 +2320,67 @@ def test_several_contact_channels(env):
     assert len(every) <= Lead.__table__.c.contact_channel.type.length
     assert c.patch(f"/api/leads/{r['id']}", json={"contact_channel": every}).json()["lead"]["contact_channel"] == every
     assert c.patch(f"/api/leads/{r['id']}", json={"contact_channel": ""}).json()["lead"]["contact_channel"] == ""
+
+def test_evening_lead_stays_with_manager_till_morning(env):
+    """Заявка в 21:58 не исчезает у менеджера в 22:00: вечером он может её взять; не взял — в 10:00 переходит новой смене."""
+    from datetime import date
+    from app.db import session_scope
+    from app.models import Lead, Shift
+    c = login(env)
+    liana, dan = make_manager(c, "bm8", "Лиана"), make_manager(c, "bm9", "Даниил")
+    with session_scope() as s:
+        s.add_all([Shift(day=date(2026, 12, 24), manager_id=liana), Shift(day=date(2026, 12, 25), manager_id=dan)])
+    h = {"x-intake-token": "in-tok"}
+    clock.freeze(datetime(2026, 12, 24, 21, 58))
+    a = c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651301"}).json()["id"]
+    b = c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651302"}).json()["id"]
+    who = lambda: {x["id"]: x["manager"] for x in c.get("/api/board").json()["leads"]}
+    for at in (datetime(2026, 12, 24, 22, 13), datetime(2026, 12, 25, 9, 59)):
+        clock.freeze(at)
+        assert who()[a] == who()[b] == "Лиана"
+    clock.freeze(datetime(2026, 12, 24, 22, 14))
+    lc = login(env, "bm8", "pass123")
+    assert {a, b} <= {x["id"] for x in lc.get("/api/board").json()["leads"]}   # Лиана видит обе
+    assert lc.post(f"/api/leads/{a}/take").status_code == 200
+    c = login(env)
+    clock.freeze(datetime(2026, 12, 25, 10, 0))
+    assert who()[a] == "Лиана" and who()[b] == "Даниил"
+
+def test_new_lead_message_retries(env, monkeypatch):
+    """Telegram не ответил на «Новая заявка» — бот повторяет сам; заявку успели взять — не повторяет."""
+    from app import tg_booking
+    monkeypatch.setenv("ZAYAVKI_TG_BOT_TOKEN", "t")
+    monkeypatch.setenv("ZAYAVKI_TG_BOOKING_CHAT", "-1")
+    sent, pauses, state = [], [], {"fail": 2, "on_sleep": None}
+    def api(method, **kw):
+        if state["fail"]:
+            state["fail"] -= 1
+            raise TimeoutError
+        sent.append(kw["text"])
+        return {"message_id": 900 + len(sent)}
+    def sleep(sec):
+        pauses.append(sec)
+        if state["on_sleep"]:
+            state["on_sleep"]()
+    monkeypatch.setattr(tg_booking, "_api", api)
+    monkeypatch.setattr(tg_booking.time, "sleep", sleep)
+    monkeypatch.setattr(tg_booking.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c = login(env)
+    h = {"x-intake-token": "in-tok"}
+    c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651201"})
+    assert len(sent) == 1 and pauses == [15, 45]                     # с третьего раза, одно сообщение
+    # заявку взяли, пока ждали повтора, — сообщение уже не нужно
+    from app.db import session_scope
+    from app.models import Lead
+    def take():
+        with session_scope() as s:
+            s.query(Lead).filter(Lead.phone_norm.like("%9262651202")).one().taken_at = clock.now()
+    state.update(fail=1, on_sleep=take)
+    pauses.clear()
+    c.post("/api/leads", json={"phone": "+79262651202", "name": "Анна"})
+    assert len(sent) == 1 and pauses == [15]
+    # Telegram лежит долго — попытки кончаются, панель работает
+    state.update(fail=99, on_sleep=None)
+    pauses.clear()
+    assert c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651203"}).status_code == 200
+    assert pauses == list(tg_booking.RETRY) and len(sent) == 1

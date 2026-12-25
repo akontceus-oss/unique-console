@@ -2,6 +2,8 @@
 
 «Необработанная» — статус «новая», заявку не взяли и действие не отметили. В заявке остаётся пометка
 «перенесена с предыдущей смены» и прежний менеджер; в историю пишется событие handover.
+Переход — утром, с 10:00, а не в 22:00: заявка, пришедшая под конец дня, остаётся у своего менеджера до утра
+(24.12.2026: №608 пришла в 21:58 и в 22:00 исчезла у Лианы).
 Вызывается при открытии списка заявок и раз в минуту из потока напоминаний.
 """
 from datetime import datetime
@@ -10,10 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .assign import _leads_today, shift_day, shifts_now
+from .flags import WORK_FROM, WORK_TO
 from .models import Lead, LeadEvent, User
 
 
 def handover(s: Session, at: datetime) -> list[Lead]:
+    if not (WORK_FROM <= at.hour < WORK_TO):
+        return []                                          # вечером и ночью заявка остаётся у прежнего менеджера
     on = shifts_now(s, at)
     if not on:
         return []                                          # смены нет — оставляем как есть
