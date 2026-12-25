@@ -91,6 +91,41 @@ class DirectSliceStat(Base):
     conversions: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class DirectAdStat(Base):
+    """Дневная статистика Директа по объявлениям: кампания × группа × объявление (Андрей 25.12.2026:
+    цена заявки и брони по кампаниям, группам и объявлениям во вкладке «Директ»)."""
+
+    __tablename__ = "direct_ad_stats"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    date: Mapped[date] = mapped_column(Date, index=True)
+    campaign_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    campaign_name: Mapped[str] = mapped_column(String(255), default="")
+    ad_group_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    ad_group_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    ad_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    impressions: Mapped[int] = mapped_column(Integer, default=0)
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    cost: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+
+
+class DirectObject(Base):
+    """Справочник объектов Директа для привязки заявок: объявления (заголовок) и условия показа
+    (ключ / автотаргетинг → группа). Заявка несёт в utm_content номер объявления, группы или условия."""
+
+    __tablename__ = "direct_objects"
+    __table_args__ = (UniqueConstraint("kind", "obj_id", name="uq_direct_object"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12))  # ad | criterion
+    obj_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    campaign_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    ad_group_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    title: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    text: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    state: Mapped[str | None] = mapped_column(String(30), nullable=True)
+
+
 class WebStat(Base):
     """Визиты из Метрики по UTM-меткам. Хранятся суммы, а не доли, чтобы их можно было складывать."""
 

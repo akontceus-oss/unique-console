@@ -11,6 +11,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from .pipeline import metrics as M
+from .pipeline.direct_tree import direct_tree
 
 KPI_LABELS = {
     "cost": "Расход",
@@ -298,6 +299,7 @@ def datasets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
         "search_breakdown": _search_breakdown(session, d1, d2),
         "placements": placements,
         "campaigns": M.campaigns(session, d1, d2),
+        "direct_tree": direct_tree(session, d1, d2),
         "leads": M.leads_list(session, d1, d2),
         "funnel": proc["funnel"],
         "managers": proc["managers"],

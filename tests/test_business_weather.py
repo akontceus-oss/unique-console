@@ -136,5 +136,6 @@ def test_conversion_overall_from_panel_like_summary(session):
     assert lead_funnel(session, date(2026, 12, 1), date(2026, 12, 19)) == (7, 5, 4)  # удалённая не считается
     b = business_weather(session, date(2026, 12, 20), {}, [], period=(date(2026, 12, 1), date(2026, 12, 19)))
     g = {x["key"]: x for x in b["gauges"]}["conversion"]
+    assert {x["key"] for x in b["gauges"] if x["by_period"]} <= {"conversion", "cpb", "cpl"} and g["by_period"]
     assert round(g["value"], 3) == round(4 / 5, 3) and g["note"].startswith("4 брони из 5 целевых · из всех заявок 57%")
     assert g["label"] == "Целевая заявка → бронь"

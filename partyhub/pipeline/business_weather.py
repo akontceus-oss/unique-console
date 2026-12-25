@@ -200,6 +200,10 @@ def _month_gauge(session: Session, today: date) -> tuple:
     return label, n, note, _score(n / norm) if norm else None
 
 
+# Андрей 25.12.2026: эти шкалы считаются за выбранный период, остальные — всегда на сегодня; на дашборде они отдельно
+PERIOD_GAUGES = {"conversion", "cpb", "cpl"}
+
+
 def business_weather(session: Session, today: date, totals: dict, regions: list[dict],
                      period: tuple[date, date] | None = None) -> dict:
     """today — первый день прогноза; totals — итоги сводки за 30 дней; regions — регионы Топвизора."""
@@ -288,6 +292,7 @@ def business_weather(session: Session, today: date, totals: dict, regions: list[
     for g in gauges:
         g["weight"] = WEIGHTS.get(g["key"], 0)
         g["tone"] = tone_of(g["score"])
+        g["by_period"] = g["key"] in PERIOD_GAUGES
     # шкалы выключенных блоков не показываем и не считаем в итог (Андрей 13.12.2026)
     st = get_settings()
     hide = ({"cpl", "cpb"} if not st.module_on("direct") else set()) | \

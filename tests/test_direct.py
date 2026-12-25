@@ -473,3 +473,58 @@ def test_collector_saves_slices_and_falls_back_without_extra_query_fields(sessio
     assert q.query == "картинг" and q.criterion_type is None
     s = {(x.slice, x.value): x.conversions for x in session.query(DirectSliceStat)}
     assert s == {("device", "MOBILE"): 2, ("demography", "GENDER_FEMALE|AGE_25_34"): 1}
+
+
+def test_direct_tree_campaign_group_ad(session):
+    """Андрей 25.12.2026: цена заявки и брони по кампаниям → группам → объявлениям; заявку привязывает номер в utm_content."""
+    from datetime import datetime
+
+    from partyhub.collectors.direct import DirectCollector
+    from partyhub.models import Lead
+    from partyhub.pipeline.direct_tree import direct_tree
+
+    class Client:
+        def report(self, kind, fields, d1, d2, goals=None):
+            if "CriterionId" in fields:
+                return [{"CampaignId": "700000001", "AdGroupId": "5000001", "CriterionId": "1914654660594024105", "Impressions": "9"}]
+            base = {"Date": "2026-12-05", "CampaignId": "700000001", "CampaignName": "Поиск", "Impressions": "100", "Clicks": "10"}
+            return [{**base, "AdGroupId": "5000001", "AdGroupName": "ДР", "AdId": "17000001", "Cost": "3000"},
+                    {**base, "AdGroupId": "5000001", "AdGroupName": "ДР", "AdId": "17000002", "Cost": "1000"},
+                    {**base, "AdGroupId": "5000002", "AdGroupName": "Картинг", "AdId": "17000003", "Cost": "500"}]
+
+        def call(self, service, method, params):
+            return {"Ads": [{"Id": 17000001, "AdGroupId": 5000001, "CampaignId": 700000001, "State": "ON",
+                             "TextAd": {"Title": "День рождения", "Title2": "на картинге", "Text": "т"}}]}
+
+    d1, d2 = date(2026, 12, 1), date(2026, 12, 31)
+    assert direct_tree(session, d1, d2) == []
+    col = DirectCollector(Client())
+    col.collect_ads(session, d1, d2)
+    col.collect_ads(session, d1, d2)          # повторный сбор не удваивает
+    at = datetime(2026, 12, 6, 12)
+
+    def lead(n, content, status="in_progress", **kw):
+        session.add(Lead(phone=f"+7926111000{n}", first_touch_at=at, last_touch_at=at, channel="form", source_label="Директ · РСЯ",
+                         campaign_id=700000001, utm_content=content, status=status, **kw))
+
+    lead(1, "17000001")                                                       # номер объявления
+    lead(2, "1914654660594024105", "prepaid", booked_at=date(2026, 12, 7), packages=2)   # номер условия показа → группа
+    lead(3, "context|games.example")                                          # не привязать — остаётся у кампании
+    session.flush()
+    rows = {r["id"]: r for r in direct_tree(session, d1, d2)}
+    c, g = rows["700000001"], rows["700000001:5000001"]
+    assert (c["cost"], c["leads"], c["bookings"], c["cpl"], c["cpb"]) == (4500, 3, 2, 1500, 2250)
+    assert (g["cost"], g["leads"], g["bookings"], g["cpl"]) == (4000, 2, 2, 2000)
+    ad = rows["700000001:5000001:17000001"]
+    assert ad["name"] == "День рождения · на картинге" and ad["leads"] == 1 and ad["cpl"] == 3000
+    assert rows["700000001:0"]["name"] == "Группа не определена" and rows["700000001:0"]["leads"] == 1
+    assert rows["700000001:5000002"]["cpl"] is None
+    # день, за который объявлений не собирали, — расход из статистики групп
+    from partyhub.models import AdStat
+
+    for day in (5, 8):   # 5-е уже есть по объявлениям и не удваивается
+        session.add(AdStat(date=date(2026, 12, day), campaign_id=700000001, campaign_name="Поиск", ad_group_id=5000002,
+                           ad_group_name="Картинг", network="SEARCH", placement="search", clicks=5, cost=700))
+    session.flush()
+    rows = {r["id"]: r for r in direct_tree(session, d1, d2)}
+    assert rows["700000001"]["cost"] == 5200 and rows["700000001:5000002"]["cost"] == 1200
