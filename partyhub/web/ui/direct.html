@@ -35,35 +35,48 @@
 .dx-op .dx-ok { color: var(--color-ok); }
 .dx-agent textarea { width: 100%; box-sizing: border-box; min-height: 4.5rem; font: inherit; font-size: var(--cds-font-size-body); padding: var(--cds-pad-sm); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); color: var(--color-fg); resize: vertical; }
 .dx-mode b { font-weight: 600; }
-/* Кампания → группа → объявление: цена заявки и брони (Андрей 25.12.2026) */
+/* Кампания → группа → объявление (Андрей 25.12.2026): каждая кампания — свой блок со своим цветом */
 .dt-wrap { overflow-x: auto; }
-.dt { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
-.dt th { font-weight: 400; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-align: right; padding: 6px 10px; white-space: nowrap; }
-.dt th:first-child, .dt td:first-child { text-align: left; padding-left: 0; }
-.dt td { text-align: right; padding: 7px 10px; border-top: 1px solid var(--color-border-line); white-space: nowrap; }
+.dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.dt th { font-weight: 400; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-align: right; padding: 4px 12px 8px; white-space: nowrap; }
+.dt td { text-align: right; padding: 8px 12px; white-space: nowrap; }
+.dt th:first-child, .dt td:first-child { text-align: left; padding-left: 16px; }
 .dt td:first-child { white-space: normal; min-width: 16rem; overflow-wrap: anywhere; }
-.dt tr[data-level="campaign"] td { font-weight: 600; padding-top: 14px; }
-.dt tr[data-level="group"] td:first-child > span { padding-left: 1.1rem; }
-.dt tr[data-level="ad"] td { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-.dt tr[data-level="ad"] td:first-child > span { padding-left: 3.4rem; }
-.dt td:first-child > span { display: flex; align-items: baseline; gap: 8px; }
-.dt-plus { flex: none; width: 20px; height: 20px; padding: 0; border-radius: 6px; border: 1px solid var(--color-border-line); background: none; color: var(--color-fg); font: inherit; line-height: 1; cursor: pointer; }
-@media (max-width: 700px) {   /* на телефоне — только заявки, брони и их цена */
-  .dt th:nth-child(2), .dt td:nth-child(2), .dt th:nth-child(3), .dt td:nth-child(3) { display: none; }
-  .dt { font-size: var(--cds-font-size-caption); }
-  .dt th { white-space: normal; vertical-align: bottom; }
-  .dt th, .dt td { padding-left: 4px; padding-right: 4px; }
+.dt td:first-child > span { display: flex; align-items: center; gap: 8px; }
+.dt tr[data-level="campaign"] td { font-size: var(--cds-font-size-body); font-weight: 600; padding-top: 11px; padding-bottom: 11px; background: color-mix(in srgb, var(--dt-c) 13%, #fff); }
+.dt tr[data-level="campaign"] td:first-child { border-top-left-radius: 14px; }
+.dt tr[data-level="campaign"] td:last-child { border-top-right-radius: 14px; }
+.dt tr[data-level="group"] td { background: #f8f8f5; border-top: 1px solid #fff; }
+.dt tr[data-level="group"] td:first-child { padding-left: 24px; }
+.dt tr[data-level="ad"] td { background: #fff; color: #55555d; border-bottom: 1px solid #f0eee8; }
+.dt tr[data-level="ad"] td:first-child { padding-left: 50px; }
+.dt tr[data-level="ad"] td:last-child { border-right: 1px solid #f0eee8; }
+.dt td:first-child { box-shadow: inset 4px 0 0 var(--dt-c); }
+.dt tbody tr:last-child td:first-child { border-bottom-left-radius: 14px; }
+.dt tbody tr:last-child td:last-child { border-bottom-right-radius: 14px; }
+.dt tbody + tbody::before { content: ""; display: block; height: 10px; }
+.dt .dt-in { color: #8a8a92; }
+.dt .ph-fold { margin-right: 0; flex: none; }
+.dt-price { display: inline-block; }
+.dt-price[data-tone] { padding: 1px 9px; margin-right: -9px; border-radius: 999px; }
+.dt-price[data-tone="good"] { background: #e5f6d3; color: #3c7a12; }
+.dt-price[data-tone="bad"] { background: #fde1ec; color: #b3245c; }
+.dt-foot { margin-top: 12px; }
+@media (max-width: 700px) {   /* на телефоне — только заявки, брони и их цена, название отдельной строкой */
   .dt, .dt thead, .dt tbody { display: block; }
-  .dt tr { display: grid; grid-template-columns: 1fr 1.5fr 1fr 1.5fr; border-top: 1px solid var(--color-border-line); padding: 8px 0; }
-  .dt thead tr { border-top: 0; padding: 0; }
-  .dt thead th:first-child { display: none; }
-  .dt td { border-top: 0; padding-top: 2px; padding-bottom: 0; }
-  .dt td:first-child { grid-column: 1 / -1; min-width: 0; padding: 0 0 2px; }
-  .dt tr[data-level="campaign"] td { padding-top: 2px; }
-  .dt tr[data-level="group"] td:first-child > span { padding-left: 0; }
-  .dt tr[data-level="ad"] td:first-child > span { padding-left: 1.75rem; }
+  .dt th:nth-child(2), .dt td:nth-child(2), .dt th:nth-child(3), .dt td:nth-child(3), .dt thead th:first-child { display: none; }
+  .dt tr { display: grid; grid-template-columns: 1fr 1.5fr 1fr 1.5fr; overflow: hidden; }
+  .dt tbody tr { box-shadow: inset 4px 0 0 var(--dt-c); }
+  .dt tr[data-level="campaign"] { background: color-mix(in srgb, var(--dt-c) 13%, #fff); border-radius: 14px 14px 0 0; }
+  .dt tr[data-level="group"] { background: #f8f8f5; border-top: 1px solid #fff; }
+  .dt tr[data-level="ad"] { border-bottom: 1px solid #f0eee8; }
+  .dt tbody tr:last-child { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
+  .dt tbody tr[data-level] td { padding: 0 8px 9px 4px; background: none; border: 0; }
+  .dt tbody tr[data-level] td:first-child { grid-column: 1 / -1; min-width: 0; padding: 9px 12px 3px 14px; box-shadow: none; }
+  .dt tbody tr[data-level="ad"] td:first-child { padding-left: 40px; }
+  .dt th { padding: 4px 8px 6px 4px; }
+  .dt-price[data-tone] { margin-right: -6px; padding: 1px 6px; }
 }
-.dt-plus:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
 </style>
 
 <div class="dx">
@@ -77,12 +90,11 @@
 
   <div class="ph-card ph-block" id="dx-tree">
     <h2>Цена заявки и брони</h2>
-    <p class="ph-sub" id="dx-tree-sub">Кампании и группы за выбранный период. Объявления группы открываются по «+».</p>
+    <p class="ph-sub">Работающие кампании за выбранный период: цветная строка — кампания, под ней её группы, объявления — по «+». Зелёная цена — хорошо, малиновая — дорого.</p>
     <div class="dt-wrap"><table class="dt" id="dx-tree-table" hidden>
       <thead><tr><th scope="col">Кампания, группа</th><th scope="col">Расход</th><th scope="col">Клики</th><th scope="col">Заявки</th><th scope="col">Цена заявки</th><th scope="col">Брони</th><th scope="col">Цена брони</th></tr></thead>
-      <tbody></tbody>
     </table></div>
-    <p class="ph-note" id="dx-tree-empty" hidden></p>
+    <p class="ph-note dt-foot" id="dx-tree-note" hidden></p>
   </div>
 
   <div class="ph-card ph-block dx-agent" id="dx-agent">
@@ -462,42 +474,62 @@
 
   // --- Цена заявки и брони: кампания → группа (всегда открыта) → объявления под «+»
   const openGroups = new Set();
-  function drawTree() {
+  function drawTree() { fillTree('dx-tree-table', 'dx-tree-note', false); }
+  // onlyCamp — блок на дашборде: та же таблица, но одни кампании
+  function fillTree(tableId, noteId, onlyCamp) {
+    const table = $(tableId), note = $(noteId);
+    if (!table) return;
     const d = window.dash ? dash.data('direct_tree') : { status: 'missing', data: [] };
-    const table = $('dx-tree-table'), empty = $('dx-tree-empty'), body = table.tBodies[0];
-    table.hidden = !d.data.length;
-    empty.hidden = !!d.data.length;
-    empty.textContent = d.status === 'loading' ? 'Загружаю…' : 'Статистики по объявлениям за период ещё нет — появится после ближайшего сбора Директа.';
-    body.replaceChildren();
+    const all = d.data, n = (window.dash ? dash.data('direct_tree_note').data : [])[0] || {};
+    table.hidden = !all.length;
+    [...table.tBodies].forEach((b) => b.remove());
     const meta = (window.dash ? dash.data('meta').data : [])[0] || {};   // знак валюты нужен до загрузки инструментов
     const money = (v) => (v === null || v === undefined ? '—' : nf.format(v) + ' ' + (meta.currency || '₽'));
+    const word = (k, w) => { const a = k % 10, b = k % 100; return nf.format(k) + ' ' + (a === 1 && b !== 11 ? w[0] : a > 1 && a < 5 && (b < 12 || b > 14) ? w[1] : w[2]); };
+    const LEAD = ['заявка', 'заявки', 'заявок'], BOOK = ['бронь', 'брони', 'броней'];
+    const cell = (text, zero) => el('td', zero ? 'dt-in' : '', text);
+    const price = (v, tone) => { const td = el('td', v ? '' : 'dt-in'), s = el('span', 'dt-price', money(v)); if (tone) s.dataset.tone = tone; td.append(s); return td; };
     const adsOf = {};
-    d.data.forEach((r) => { if (r.level === 'ad') (adsOf[r.parent] = adsOf[r.parent] || []).push(r); });
-    d.data.forEach((r) => {
+    all.forEach((r) => { if (r.level === 'ad') (adsOf[r.parent] = adsOf[r.parent] || []).push(r); });
+    let body = null, k = 0;
+    all.forEach((r) => {
+      if (onlyCamp && r.level !== 'campaign') return;
       if (r.level === 'ad' && !openGroups.has(r.parent)) return;
+      if (r.level === 'campaign') {
+        body = el('tbody');
+        body.style.setProperty('--dt-c', dash.colors[k++ % dash.colors.length]);
+        table.append(body);
+      }
       const tr = el('tr'); tr.dataset.level = r.level;
       const name = el('span');
-      if (r.level === 'group' && (adsOf[r.id] || []).some((a) => a.ad_id)) {
-        const open = openGroups.has(r.id), b = el('button', 'dt-plus', open ? '−' : '+');
+      if (r.level === 'group' && (adsOf[r.id] || []).length) {
+        const open = openGroups.has(r.id), b = el('button', 'ph-fold');
         b.type = 'button';
+        b.dataset.group = r.id;
         b.setAttribute('aria-expanded', String(open));
         b.setAttribute('aria-label', (open ? 'Скрыть' : 'Показать') + ' объявления группы ' + r.name);
         b.addEventListener('click', () => {
           open ? openGroups.delete(r.id) : openGroups.add(r.id);
           drawTree();
-          const again = [...body.querySelectorAll('.dt-plus')].find((x) => x.dataset.group === r.id);
+          const again = [...table.querySelectorAll('.ph-fold')].find((x) => x.dataset.group === r.id);
           if (again) again.focus();
         });
-        b.dataset.group = r.id;
         name.append(b);
       }
       name.append(el('span', '', r.name));
       const first = el('td'); first.append(name);
-      tr.append(first, el('td', '', money(r.cost || null)), el('td', '', r.clicks ? nf.format(r.clicks) : '—'), el('td', '', nf.format(r.leads || 0)),
-        el('td', '', money(r.cpl)), el('td', '', nf.format(r.bookings || 0)), el('td', '', money(r.cpb)));
+      tr.append(first, cell(money(r.cost || null), !r.cost), cell(r.clicks ? nf.format(r.clicks) : '—', !r.clicks), cell(nf.format(r.leads || 0), !r.leads),
+        price(r.cpl, r.cpl_tone), cell(nf.format(r.bookings || 0), !r.bookings), price(r.cpb, r.cpb_tone));
       body.append(tr);
     });
+    const parts = [];
+    if (!all.length) parts.push(d.status === 'loading' ? 'Загружаю…' : 'Работающих кампаний со статистикой за период нет.');
+    if (n.lost_leads || n.lost_bookings) parts.push(`Ещё ${word(n.lost_leads, LEAD)} и ${word(n.lost_bookings, BOOK)} из Директа пришли без номера кампании в метке — в строки выше они не попали.`);
+    if (n.stopped) parts.push(`Не показаны остановленные: ${word(n.stopped, ['кампания', 'кампании', 'кампаний'])}, расход за период ${money(n.stopped_cost)}, ${word(n.stopped_leads, LEAD)}, ${word(n.stopped_bookings, BOOK)}.`);
+    note.textContent = parts.join(' ');
+    note.hidden = !parts.length;
   }
+  if (window.dash) dash.onData(() => fillTree('dash-camp-table', 'dash-camp-note', true));
   if (window.dash) dash.onData(drawTree);
 
   // Загружаемся при первом открытии вкладки; при смене периода пересчитываем текущий инструмент.

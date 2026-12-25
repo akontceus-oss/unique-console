@@ -13,10 +13,10 @@ import io
 import json
 import logging
 import time
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -447,7 +447,15 @@ class DirectCollector(Collector):
         return n
 
     def collect_ads(self, session: Session, date_from: date, date_to: date) -> int:
-        """Статистика по объявлениям + справочник: заголовки объявлений и условия показа → группа."""
+        """Статистика по объявлениям + справочник: заголовки объявлений и условия показа → группа.
+
+        Если за последние два месяца есть дни со статистикой групп, но без объявлений, добираем их сразу —
+        иначе расход объявления неполный, а заявки посчитаны все."""
+        since = date_to - timedelta(days=62)
+        have = set(session.scalars(select(DirectAdStat.date).where(DirectAdStat.date >= since).distinct()))
+        gaps = sorted(set(session.scalars(select(AdStat.date).where(AdStat.date >= since, AdStat.date < date_from).distinct())) - have)
+        if len(gaps) > 3:   # один-два дня без показов объявлений — не повод каждый раз качать историю
+            date_from = gaps[0]
         rows = self.client.report("CUSTOM_REPORT", AD_ID_FIELDS, date_from, date_to)
         session.execute(delete(DirectAdStat).where(DirectAdStat.date.between(date_from, date_to)))
         merged: dict[tuple, DirectAdStat] = {}

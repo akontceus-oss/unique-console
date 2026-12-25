@@ -3,16 +3,17 @@
 Расход и клики — из статистики Директа по объявлениям (DirectAdStat). Заявки — заявки Директа, пришедшие
 за период; брони — оформленные за период (по дню предоплаты, пакетами — как плитка «Цена пакета из Директа»).
 Заявку к группе и объявлению привязывает номер в её метке utm_content: номер объявления, группы или условия
-показа (ключа, автотаргетинга). Не нашли — заявка остаётся у кампании в строке «Группа не определена».
+показа (ключа, автотаргетинга). Не нашли — заявка остаётся у кампании в строке «Заявки без группы».
+Показываем только работающие кампании; остановленные и заявки без кампании — итогом в direct_tree_note.
 """
 
 from __future__ import annotations
 
 import re
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..models import AdStat, DirectAdStat, DirectObject
@@ -32,13 +33,46 @@ def _empty() -> dict:
     return {"cost": 0.0, "clicks": 0, "impressions": 0, "leads": 0, "bookings": 0}
 
 
+def running_campaigns(session: Session) -> set[int] | None:
+    """Работающие кампании: State = ON в последнем снимке кабинета. Мастер кампаний API может в списке не отдать —
+    такая кампания работает, если тратила в последние 3 дня статистики. Снимков нет — None (не отсеиваем)."""
+    from ..direct.common import latest_snapshots
+
+    snaps = latest_snapshots(session)
+    if not snaps:
+        return None
+    on = {cid for cid, d in snaps.items() if d.get("State") == "ON"}
+    last = session.scalar(select(func.max(AdStat.date)))
+    if last:
+        spent = session.execute(select(AdStat.campaign_id).where(AdStat.date > last - timedelta(days=3))
+                                .group_by(AdStat.campaign_id).having(func.sum(AdStat.cost) > 0)).scalars()
+        on |= {int(c) for c in spent if int(c) not in snaps}
+    return on
+
+
+def _tone(v, good, bad) -> str | None:
+    return None if v is None else "good" if v <= good else "bad" if v >= bad else None
+
+
 def direct_tree(session: Session, d1: date, d2: date) -> list[dict]:
+    return direct_tree_sets(session, d1, d2)["direct_tree"]
+
+
+def direct_tree_sets(session: Session, d1: date, d2: date) -> dict[str, list[dict]]:
+    rows, note = _build(session, d1, d2)
+    return {"direct_tree": rows, "direct_tree_note": [note] if note else []}
+
+
+def _build(session: Session, d1: date, d2: date) -> tuple[list[dict], dict]:
+    from .news import _cfg
+
+    cfg = _cfg()   # пороги цен — те же, что у новостей «Главного»
     rows = list(session.execute(select(DirectAdStat).where(DirectAdStat.date.between(d1, d2))).scalars())
     # дни, за которые объявлений ещё не собирали, — из статистики групп: иначе расход занижен, а заявки все
     have = {r.date for r in rows}
     rows += [r for r in session.execute(select(AdStat).where(AdStat.date.between(d1, d2))).scalars() if r.date not in have]
     if not rows:
-        return []
+        return [], {}
     camp_name, group_name, group_camp, ad_group = {}, {}, {}, {}
     stat: dict[tuple, dict] = defaultdict(_empty)  # (camp, group, ad) → цифры
     for r in sorted(rows, key=lambda r: r.date):
@@ -88,6 +122,8 @@ def direct_tree(session: Session, d1: date, d2: date) -> list[dict]:
         row["cost"] = round(row["cost"], 2)
         row["cpl"] = round(row["cost"] / row["leads"], 2) if row["leads"] and row["cost"] else None
         row["cpb"] = round(row["cost"] / row["bookings"], 2) if row["bookings"] and row["cost"] else None
+        row["cpl_tone"] = _tone(row["cpl"], cfg["cpl_good"], cfg["cpl_bad"])
+        row["cpb_tone"] = _tone(row["cpb"], cfg["cpb_good"], cfg["cpb_bad"])
         return row
 
     tree: dict[int, dict[int, dict[int, dict]]] = defaultdict(lambda: defaultdict(dict))
@@ -105,20 +141,43 @@ def direct_tree(session: Session, d1: date, d2: date) -> list[dict]:
     def order(d: dict) -> list:
         return sorted(d.items(), key=lambda kv: (kv[0] == UNKNOWN, -total(_flat(kv[1]))["cost"]))
 
+    on = running_campaigns(session)
+    note = {"stopped": 0, "stopped_cost": 0.0, "stopped_leads": 0, "stopped_bookings": 0, "lost_leads": 0, "lost_bookings": 0}
     for c, groups in order(tree):
-        out.append(finish({"level": "campaign", "id": str(c), "parent": "",
-                           "name": camp_name.get(c) or ("Кампания не определена" if c == UNKNOWN else str(c)),
-                           **total(_flat(groups))}))
+        t = total(_flat(groups))
+        if c == UNKNOWN:
+            note["lost_leads"], note["lost_bookings"] = t["leads"], t["bookings"]
+            continue
+        if on is not None and c not in on:
+            if t["cost"] or t["leads"] or t["bookings"]:
+                note["stopped"] += 1
+                note["stopped_cost"] = round(note["stopped_cost"] + t["cost"], 2)
+                note["stopped_leads"] += t["leads"]
+                note["stopped_bookings"] += t["bookings"]
+            continue
+        out.append(finish({"level": "campaign", "id": str(c), "parent": "", "name": camp_name.get(c) or f"Кампания {c}", **t}))
+        if set(groups) == {UNKNOWN}:   # Мастер кампаний: групп и объявлений нет — хватает строки кампании
+            continue
         for g, ads in order(groups):
+            gt = total(ads.values())
+            if not (gt["cost"] or gt["clicks"] or gt["leads"] or gt["bookings"]):
+                continue                # за период не показывалась — пустая строка только путает
             gid = f"{c}:{g}"
             out.append(finish({"level": "group", "id": gid, "parent": str(c),
-                               "name": group_name.get(g) or ("Группа не определена" if g == UNKNOWN else f"Группа {g}"),
-                               **total(ads.values())}))
+                               "name": group_name.get(g) or ("Заявки без группы" if g == UNKNOWN else f"Группа {g}"), **gt}))
+            rest = ads.get(UNKNOWN) or _empty()
+            partial = rest["cost"] > 0.05 * gt["cost"]   # расход по объявлениям собран не весь — цену не считаем
             for a, s in sorted(ads.items(), key=lambda kv: (kv[0] == UNKNOWN, -kv[1]["cost"])):
-                out.append(finish({"level": "ad", "id": f"{gid}:{a}", "parent": gid,
-                                   "name": ("Объявление не определено" if a == UNKNOWN else titles.get(a) or f"Объявление {a}"),
-                                   "ad_id": a or None, **dict(s)}))
-    return out
+                if g == UNKNOWN or not (s["cost"] or s["clicks"] or s["leads"] or s["bookings"]):
+                    continue
+                name = titles.get(a) or f"Объявление {a}"
+                if a == UNKNOWN:
+                    name = "Расход, ещё не разбитый по объявлениям" if s["cost"] else "Заявки без объявления"
+                row = finish({"level": "ad", "id": f"{gid}:{a}", "parent": gid, "name": name, "ad_id": a or None, **dict(s)})
+                if partial and a != UNKNOWN:
+                    row.update(cpl=None, cpb=None, cpl_tone=None, cpb_tone=None)
+                out.append(row)
+    return out, note
 
 
 def _flat(d: dict) -> list[dict]:
