@@ -1534,11 +1534,14 @@ const TAB_COLORS = {
   "Монако": ["#F29AA6", "#4a0d18"], "Сингапур": ["#A6BDF5", "#0e2a6b"], "Барселона": ["#F2D98A", "#3a2a00"],
 };
 // opts.groups: [{group, times}] — вкладки группами с подписью (Утро / Обед / Вечер).
+// opts.multi: можно выбрать несколько, значение — «Telegram + WhatsApp».
 // opts.other: вкладка «Другое» с полем для ручного ввода; значение вне списка открывает её сразу.
 function segTabs(name, values, current = "", labels = {}, opts = {}) {
   current = current == null ? "" : String(current);
   const groups = opts.groups || [{ group: "", times: values }];
   const all = groups.flatMap((g) => g.times.map(String));
+  const picked = opts.multi ? splitMulti(current) : [current];
+  if (opts.multi) current = "";
   const custom = current && !all.includes(current);
   const tab = (c) => {
     const col = opts.colors && opts.colors[c];
@@ -1546,9 +1549,9 @@ function segTabs(name, values, current = "", labels = {}, opts = {}) {
     const dot = col && col !== NEUTRAL && !opts.nodot ? " dot" : "";
     const sub = opts.sub ? `<small>${esc(opts.sub(c))}</small>` : "";
     const ico = opts.icons && opts.icons[c] ? `<i class="ch-ico">${opts.icons[c]}</i>` : "";
-    return `<label class="seg-tab${col ? " colored" : ""}${dot}${ico ? " has-ico" : ""}"${st} title="${esc(labels[c] || c)}"><input type="radio" name="${esc(name)}" value="${esc(c)}" ${c === current ? "checked" : ""}><span>${ico}<em class="ch-txt">${esc(labels[c] || c)}</em>${sub}</span></label>`;
+    return `<label class="seg-tab${col ? " colored" : ""}${dot}${ico ? " has-ico" : ""}"${st} title="${esc(labels[c] || c)}"><input type="${opts.multi ? "checkbox" : "radio"}" name="${esc(name)}" value="${esc(c)}" ${picked.includes(c) ? "checked" : ""}><span>${ico}<em class="ch-txt">${esc(labels[c] || c)}</em>${sub}</span></label>`;
   };
-  const box = (list) => `<div class="seg" role="radiogroup">${list.join("")}</div>`;
+  const box = (list) => `<div class="seg" role="${opts.multi ? "group" : "radiogroup"}">${list.join("")}</div>`;
   let extra = [];
   if (opts.other && opts.inline) extra.push(`<label class="seg-tab inl"><input type="radio" name="${esc(name)}" value="__other__" ${custom ? "checked" : ""}><span>${esc(opts.other)}</span><input type="text" class="seg-other inl-input" value="${esc(custom ? current : "")}" placeholder="${esc(opts.placeholder || "")}" ${opts.inputmode ? `inputmode="${opts.inputmode}"` : ""}></label>`);
   else if (opts.other) extra.push(`<label class="seg-tab"><input type="radio" name="${esc(name)}" value="__other__" ${custom ? "checked" : ""}><span>${esc(opts.other)}</span></label>`);
@@ -1565,11 +1568,15 @@ function segTabs(name, values, current = "", labels = {}, opts = {}) {
   }
   return `<div class="seg-wrap">${parts.join("")}${input}</div>`;
 }
+// Способов связи можно отметить несколько: нажатие включает, повторное — снимает (Андрей, 25.12.2026)
 function channelTabs(list, current = "", name = "contact_channel") {
   const ordered = [...CHANNEL_TABS.filter((c) => list.includes(c)), ...list.filter((c) => !CHANNEL_TABS.includes(c))];
-  return segTabs(name, ordered, current, CHANNEL_LABELS, { colors: TAB_COLORS, icons: CHANNEL_ICONS });
+  ordered.push(...splitMulti(current).filter((c) => !ordered.includes(c)));   // старое значение вне списка не теряем
+  return segTabs(name, ordered, current, CHANNEL_LABELS, { colors: TAB_COLORS, icons: CHANNEL_ICONS, multi: true });
 }
 function segValue(root) {
+  const many = [...root.querySelectorAll('.seg input[type="checkbox"]:checked')];
+  if (many.length) return many.map((i) => i.value).join(MULTI_SEP);
   const v = root.querySelector(".seg input:checked")?.value || "";
   const other = root.querySelector(".seg-other");
   if (v === "__other__" && other?.type === "range") return fromMin(+other.value);
@@ -1577,7 +1584,7 @@ function segValue(root) {
 }
 // повторное нажатие на выбранную вкладку снимает выбор
 document.addEventListener("pointerdown", (e) => {
-  const inp = e.target.closest?.(".seg-tab")?.querySelector("input");
+  const inp = e.target.closest?.(".seg-tab")?.querySelector('input[type="radio"]');   // галочки снимаются сами
   if (inp) inp.dataset.was = inp.checked ? "1" : "";
 }, true);
 document.addEventListener("click", (e) => {
@@ -1714,6 +1721,7 @@ $("#new-form").addEventListener("submit", async (e) => {
   const f = new FormData(e.target);
   const body = {};
   for (const [k, v] of f.entries()) if (v !== "" && k !== "phone_local") body[k] = v;
+  body.contact_channel = segValue($("#n-channel"));               // отмеченных может быть несколько
   const pd = phoneInput.value.replace(/\D/g, "");
   if (!/^9\d{9}$/.test(pd)) {
     phoneHint(pd && pd[0] !== "9" ? "Начните номер с девятки" : "Введите номер: 10 цифр после +7, начиная с 9");
