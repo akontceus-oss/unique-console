@@ -1457,7 +1457,13 @@ body { -webkit-font-smoothing: antialiased; }
   .dt { font-size: var(--cds-font-size-caption); }
   .dt th { white-space: normal; vertical-align: bottom; }
   .dt th, .dt td { padding-left: 4px; padding-right: 4px; }
-  .dt td:first-child { min-width: 0; }
+  .dt, .dt thead, .dt tbody { display: block; }
+  .dt tr { display: grid; grid-template-columns: 1fr 1.5fr 1fr 1.5fr; border-top: 1px solid var(--color-border-line); padding: 8px 0; }
+  .dt thead tr { border-top: 0; padding: 0; }
+  .dt thead th:first-child { display: none; }
+  .dt td { border-top: 0; padding-top: 2px; padding-bottom: 0; }
+  .dt td:first-child { grid-column: 1 / -1; min-width: 0; padding: 0 0 2px; }
+  .dt tr[data-level="campaign"] td { padding-top: 2px; }
   .dt tr[data-level="group"] td:first-child > span { padding-left: 0; }
   .dt tr[data-level="ad"] td:first-child > span { padding-left: 1.75rem; }
 }
