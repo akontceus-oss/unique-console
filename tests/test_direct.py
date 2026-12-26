@@ -556,3 +556,30 @@ def test_direct_tree_only_running_campaigns(session):
         ("campaign", "Работает"), ("group", "Г11"), ("campaign", "Мастер")]
     n = res["direct_tree_note"][0]
     assert (n["stopped"], n["stopped_cost"], n["lost_leads"]) == (2, 1400, 1)
+
+
+def test_wizard_campaign_leads_by_mk_mark(session):
+    """Андрей 26.12.2026: в ссылке Мастера кампаний utm_campaign=mk — заявка всё равно достаётся его кампании."""
+    from datetime import datetime
+
+    from partyhub.models import AdStat, Lead, Touch
+    from partyhub.pipeline.merge import rebuild_leads
+
+    def stat(cid, gid, day):
+        session.add(AdStat(date=date(2026, 12, day), campaign_id=cid, campaign_name=str(cid), ad_group_id=gid,
+                           network="SEARCH", placement="search", clicks=1, cost=100))
+
+    def touch(n, day, camp):
+        session.add(Touch(source="form", system="t", external_id=str(n), phone=f"+7926111020{n}", created_at=datetime(2026, 12, day, 12),
+                          utm_source="yandex", utm_medium="cpc", utm_campaign=camp, utm_content="1920105623705204705"))
+
+    stat(700, None, 1), stat(700, None, 20), stat(800, 81, 10)
+    touch(1, 10, "mk"), touch(2, 10, "800"), touch(3, 28, "mk")
+    session.flush()
+    rebuild_leads(session)
+    got = {x.phone[-1]: x.campaign_id for x in session.query(Lead)}
+    assert got == {"1": 700, "2": 800, "3": None}      # 28-го Мастер кампаний уже не работал
+    stat(900, None, 10)
+    session.flush()
+    rebuild_leads(session)
+    assert {x.phone[-1]: x.campaign_id for x in session.query(Lead)}["1"] is None    # двое — не угадываем

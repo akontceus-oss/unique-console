@@ -12,11 +12,11 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import timedelta
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from ..config import load_rules
-from ..models import CrmRecord, Lead, Touch
+from ..models import AdStat, CrmRecord, Lead, Touch
 from .channels import classify, detail
 from .normalize import parse_campaign_id, parse_utm_content, source_label
 
@@ -108,6 +108,29 @@ def _party_date_from_forms(touches: list[Touch]):
         if dt:
             return dt.date()
     return None
+
+
+WIZARD_MARKS = {"mk", "мк"}   # так в ссылке Мастера кампаний подписана utm_campaign вместо номера
+
+
+def _assign_wizard_campaign(session: Session) -> None:
+    """Заявки с utm_campaign=mk → Мастер кампаний (Андрей 26.12.2026: у него был расход и ни одной заявки).
+
+    Мастер кампаний узнаём по статистике: расход есть, а групп объявлений нет. Привязываем, только если
+    в день заявки такая кампания была одна — иначе не угадать, чья заявка."""
+    leads = [x for x in session.scalars(select(Lead).where(Lead.campaign_id.is_(None), Lead.source_label.like("Директ%")))
+             if (x.utm_campaign or "").strip().lower() in WIZARD_MARKS]
+    if not leads:
+        return
+    wizards = session.execute(
+        select(AdStat.campaign_id, func.min(AdStat.date), func.max(AdStat.date))
+        .group_by(AdStat.campaign_id).having(func.count(AdStat.ad_group_id) == 0, func.sum(AdStat.cost) > 0)).all()
+    slack = timedelta(days=3)   # клик в последний день показов, заявка — чуть позже; статистика за сегодня ещё не пришла
+    for lead in leads:
+        day = lead.first_touch_at.date()
+        fit = [int(c) for c, a, b in wizards if a <= day <= b + slack]
+        if len(fit) == 1:
+            lead.campaign_id = fit[0]
 
 
 def rebuild_leads(session: Session) -> int:
@@ -259,4 +282,6 @@ def rebuild_leads(session: Session) -> int:
         session.add(lead)
 
     session.flush()
+    session.flush()
+    _assign_wizard_campaign(session)
     return session.query(Lead).count()
