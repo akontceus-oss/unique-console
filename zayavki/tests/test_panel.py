@@ -1475,7 +1475,9 @@ def test_paid_day_locked_and_owner_alarm(env):
     clock.freeze(datetime(2026, 12, 2, 12, 0))                                                    # день оплаты прошёл
     r = m.patch(f"/api/leads/{lid}", json={"prepaid_at": "2026-12-02"})
     assert r.status_code == 403 and "руководитель" in r.json()["detail"]
-    r = m.patch(f"/api/leads/{lid}", json={"prepaid_amount": None, "prepaid_at": "", "status": "думает"})   # сняли бронь
+    r = m.patch(f"/api/leads/{lid}", json={"prepaid_amount": None, "prepaid_at": "", "status": "думает"})   # тихо снять нельзя
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "cancel_booking"
+    r = c.patch(f"/api/leads/{lid}", json={"prepaid_amount": None, "status": "думает"})   # руководитель снял
     assert r.status_code == 200 and r.json()["lead"]["prepaid_at"].startswith("2026-11-04")
     r = m.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000})            # вернули — день оплаты прежний
     assert r.json()["lead"]["prepaid_at"].startswith("2026-11-04")
@@ -2174,7 +2176,9 @@ def test_cancel_booking_keep_and_refund(env):
                                          "booking_room_packages": {"Монако": "Медиум"}})
         ids.append(lid)
     m = login(env, "lana9", "pass123")
-    assert m.post(f"/api/leads/{ids[0]}/cancel", json={"kind": "keep"}).status_code == 403     # менеджеру нельзя
+    other = make_manager(c, "oth9", "Чужой")
+    o = login(env, "oth9", "pass123")
+    assert o.post(f"/api/leads/{ids[0]}/cancel", json={"kind": "keep"}).status_code in (403, 404)   # чужому нельзя
     assert c.post(f"/api/leads/{ids[0]}/cancel", json={"kind": "maybe"}).status_code == 422
     r = c.post(f"/api/leads/{ids[0]}/cancel", json={"kind": "keep"}).json()["lead"]
     assert r["cancel_kind"] == "keep" and r["status"] == "отказ" and not r["booking_date"]
@@ -2384,3 +2388,35 @@ def test_new_lead_message_retries(env, monkeypatch):
     pauses.clear()
     assert c.post("/api/intake?site=site", headers=h, json={"phone": "+79262651203"}).status_code == 200
     assert pauses == list(tg_booking.RETRY) and len(sent) == 1
+
+
+
+def test_booked_lead_cancel_only_via_dialog(env):
+    """Андрей 27.12.2026 (Анастасия №566): менеджер снял оплату и поставил «отказ» мимо окна отмены.
+    Теперь оплаченную бронь менеджер снимает только через «с возвратом / без возврата»."""
+    from app import clock
+    c = login(env)
+    mid = make_manager(c, "li27", "Лиана")
+    clock.freeze(datetime(2026, 12, 21, 12, 0))
+    lid = c.post("/api/leads", json={"phone": "+79260002701", "manager_id": mid}).json()["lead"]["id"]
+    m = login(env, "li27", "pass123")
+    r = m.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "prepaid_at": "2026-12-21",
+                                         "booking_date": "2027-01-03", "booking_time": "11:00", "booking_room": "Сингапур"})
+    assert r.status_code == 200
+    clock.freeze(datetime(2026, 12, 21, 12, 5))                       # ошиблись кнопкой — 15 минут можно снять
+    assert m.patch(f"/api/leads/{lid}", json={"status": "думает", "prepaid_amount": ""}).status_code == 200
+    m.patch(f"/api/leads/{lid}", json={"status": "бронь оплачена", "prepaid_amount": 5000, "prepaid_at": "2026-12-21"})
+    clock.freeze(datetime(2026, 12, 21, 21, 59))                      # тот же вечер — уже нельзя
+    for body in ({"status": "отказ", "refusal_reason": "отменили праздник"}, {"status": "новая"},
+                 {"prepaid_amount": ""}, {"prepaid_amount": 0}):
+        r = m.patch(f"/api/leads/{lid}", json=body)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "cancel_booking", body
+    assert m.post(f"/api/leads/{lid}/booking/delete").status_code == 409
+    r = m.patch(f"/api/leads/{lid}", json={"prepaid_at": ""})          # дату оплаты не стирают
+    assert r.status_code == 200 and r.json()["lead"]["prepaid_at"].startswith("2026-12-21")
+    assert m.patch(f"/api/leads/{lid}", json={"manager_comment": "ок", "booking_time": "12:00"}).status_code == 200
+    l = m.get(f"/api/leads/{lid}").json()["lead"]
+    assert l["status"] == "бронь оплачена" and l["booking_date"]
+    r = m.post(f"/api/leads/{lid}/cancel", json={"kind": "keep"})      # через окно — можно
+    assert r.status_code == 200 and r.json()["lead"]["cancel_kind"] == "keep" and r.json()["lead"]["status"] == "отказ"
+    assert not r.json()["lead"]["booking_date"]

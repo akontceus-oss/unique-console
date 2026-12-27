@@ -26,6 +26,14 @@ async function api(path, opts = {}) {
     const body = typeof opts.body === "string" ? JSON.parse(opts.body) : opts.body;
     return api(path, { ...opts, body: { ...body, confirm_duplicate: true } });
   }
+  // оплаченную бронь сняли (статус, сумма, «снять бронь») — вместо этого окно «отмена с возвратом или без» (Андрей 27.12.2026)
+  if (r.status === 409 && data?.detail?.code === "cancel_booking") {
+    const { lead } = await api(`/api/leads/${data.detail.lead_id}`);
+    toast(esc(data.detail.text));
+    cancelDialog(lead, (nl) => { if (typeof updateRow === "function") updateRow(nl); openLead.flush = null; openLead(nl.id); },
+      () => { openLead.flush = null; if ($("#dlg-lead")?.open) openLead(lead.id); else if (typeof loadLeads === "function") loadLeads(); });
+    throw new Error("Сначала выберите: отмена с возвратом предоплаты или без");
+  }
   if (!r.ok) throw new Error((data && (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))) || r.statusText);
   return data;
 }
@@ -2877,9 +2885,9 @@ function cancelBits(l) {
   const free = isOwner()
     ? `<label class="free-tag ${l.free ? "on" : ""}"><input type="checkbox" id="l-free" ${l.free ? "checked" : ""}><span>Бесплатная бронь <small>свои, бартер — не считать в статистике и зарплате</small></span><i class="exc-sw"></i></label>`
     : l.free ? '<div class="free-note">Бесплатная бронь — в статистике и зарплате не считается</div>' : "";
-  return free + (isOwner() && l.status === "бронь оплачена" ? '<button type="button" class="cancel-btn" id="l-cancel">✕ Отменить бронь</button>' : "");
+  return free + (l.status === "бронь оплачена" ? '<button type="button" class="cancel-btn" id="l-cancel">✕ Отменить бронь</button>' : "");
 }
-function cancelDialog(l, done) {
+function cancelDialog(l, done, onNo) {
   const box = document.createElement("div");
   box.className = "cancel-dlg";
   box.innerHTML = `<div class="cancel-card"><h3>Вы точно хотите отменить бронь?</h3>
@@ -2889,7 +2897,7 @@ function cancelDialog(l, done) {
     <button type="button" class="btn cancel-no">Нет, оставить</button></div>`;
   (document.querySelector("dialog[open]") || document.body).append(box);   // карточка — в верхнем слое, окно — поверх неё
   box.onclick = async (e) => {
-    if (e.target === box || e.target.closest(".cancel-no")) return box.remove();
+    if (e.target === box || e.target.closest(".cancel-no")) { box.remove(); onNo?.(); return; }
     const kind = e.target.closest("[data-kind]")?.dataset.kind;
     if (!kind) return;
     try {
