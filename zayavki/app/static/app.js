@@ -1342,6 +1342,12 @@ function repeatNote(l, dups) {
     <a href="#" id="l-prev" data-id="${last.id}">Открыть прошлую заявку</a></div>`;
 }
 
+// дата на карточке: главная — бронь из журнала (день, время, комната, пакет); брони нет — желаемая дата (Андрей, 27.12.2026)
+function boardDate(l) {
+  if (l.booking_date) return `<div class="b-date">Праздник: ${esc([[fmtDate(l.booking_date), l.booking_time].filter(Boolean).join(", "), l.booking_room, l.package].filter(Boolean).join(" · "))}</div>`;
+  return l.holiday_dates?.length ? `<div class="b-date b-wish">Желаемая дата: ${esc(l.holiday_dates.map((d) => fmtDate(d)).join(", "))}</div>` : "";
+}
+
 function boardCard(l) {
   const paid = l.status === "бронь оплачена";
   return `<article class="b-card ${l.alert ? "b-alert" : ""} ${paid ? "b-paid" : ""} ${l.again ? "b-repeat" : ""} ${l.tint ? "b-tinted" : ""}" data-id="${l.id}" ${l.tint ? `style="--tint:${l.tint}"` : ""}>
@@ -1350,7 +1356,7 @@ function boardCard(l) {
     ${movedNote(l)}
     ${l.again ? `<div class="b-again">🔁 Повторное обращение${l.manager_id !== state.me?.id && l.manager ? ` · ведёт ${esc(l.manager)}` : ""} · ${l.merged_count + 1}-е</div>` : ""}
     ${boardSource(l)}
-    ${l.holiday_dates?.length ? `<div class="b-date">Праздник: ${esc(l.holiday_dates.map((d) => fmtDate(d)).join(", "))}</div>` : ""}
+    ${boardDate(l)}
     <div class="b-tags"><span class="b-st ${STATUS_CLASS[l.status] || ""}">${esc(stLabel(l.status))}</span>${l.next_contact_at ? `<span class="b-next">Связаться ${fmtDT(l.next_contact_at)}</span>` : l.next_shift_wait ? '<span class="b-next">Связаться в следующую смену</span>' : ""}</div>
     ${paid && l.booking_missing?.length ? `<div class="b-missing">Дозаполнить: ${esc(l.booking_missing.join(", "))}</div>` : ""}
     ${boardLast(l)}
