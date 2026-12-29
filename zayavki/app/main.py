@@ -846,6 +846,32 @@ def add_tag(lead: Lead, tag: str) -> None:
         lead.tags = ",".join(tags + [tag])
 
 
+CANCEL_CODE = "cancel_booking"
+
+
+UNDO_PAID_MIN = 15          # отметили «оплачено» по ошибке — снять можно в течение 15 минут, без окна отмены
+
+
+def booked_cancel_guard(s: Session, user: User, lead: Lead, body: dict, at: datetime) -> dict:
+    """Андрей 27.12.2026 (Анастасия №566): оплаченную бронь нельзя «тихо» снять — сменить статус, стереть сумму
+    или дату предоплаты. Отменить праздник можно только через окно «с возвратом предоплаты или без» (POST …/cancel).
+    Возвращает body без стирания даты предоплаты; на снятие брони — 409 с code=cancel_booking."""
+    if lead.status != BOOKED_STATUS or user.role in TOP_ROLES:
+        return body
+    last = s.scalars(select(LeadEvent).where(LeadEvent.lead_id == lead.id, LeadEvent.field == "status",
+                                             LeadEvent.new == BOOKED_STATUS).order_by(LeadEvent.at.desc())).first()
+    if last and last.at and at - last.at <= timedelta(minutes=UNDO_PAID_MIN):
+        return body
+    new_status = _str(body.get("status")) if "status" in body else BOOKED_STATUS
+    no_money = "prepaid_amount" in body and not _int(body.get("prepaid_amount"))
+    if (new_status and new_status != BOOKED_STATUS) or no_money:
+        raise HTTPException(409, {"code": CANCEL_CODE, "lead_id": lead.id,
+                                  "text": "Это оплаченная бронь. Чтобы отменить праздник, выберите: с возвратом предоплаты или без"})
+    if "prepaid_at" in body and not parse_date(_str(body.get("prepaid_at"))):
+        body = {k: v for k, v in body.items() if k != "prepaid_at"}   # дату оплаты у оплаченной брони не стирают
+    return body
+
+
 def paid_twin_check(s: Session, lead: Lead, body: dict, at: datetime) -> None:
     """Андрей 20.12.2026 (дубль №440/№441): отмечают «бронь оплачена», а у этого клиента уже есть оплаченная бронь
     на тот же праздник (или у этой заявки даты брони нет) — спрашиваем, не дубль ли. «Всё равно отметить» —
@@ -1269,6 +1295,7 @@ def register(app: FastAPI) -> None:
                 s.commit()
                 raise HTTPException(403, f"Дата оплаты {lead.prepaid_at:%d.%m} уже прошла — изменить её может только руководитель")
             body = {k: v for k, v in body.items() if k != "prepaid_at"}   # сняли сумму или статус — день оплаты остаётся
+        body = booked_cancel_guard(s, user, lead, body, at)
         paid_twin_check(s, lead, body, at)
         body = {k: v for k, v in body.items() if k != "confirm_duplicate"}
         touched = lead.touched_at
@@ -1346,6 +1373,9 @@ def register(app: FastAPI) -> None:
             raise HTTPException(403, "Чужую бронь может снять только её менеджер")
         if not (lead.booking_date or lead.booking_time or lead.booking_room):
             raise HTTPException(422, "У заявки нет брони")
+        if lead.status == BOOKED_STATUS and user.role not in TOP_ROLES:   # оплаченная — только отменой праздника (с возвратом или без)
+            raise HTTPException(409, {"code": CANCEL_CODE, "lead_id": lead.id,
+                                      "text": "Это оплаченная бронь. Снять её можно только отменой праздника: с возвратом предоплаты или без"})
         at = now()
         release_booking(s, lead, user, at)
         lead.touched_at = at
@@ -1372,16 +1402,18 @@ def register(app: FastAPI) -> None:
 
     @app.post("/api/leads/{lead_id}/cancel")
     def cancel_booking(lead_id: int, body: dict, user: User = Depends(current_user), s: Session = Depends(db)):
-        """Отмена праздника — только разработчик и директор. keep: предоплата остаётся у нас (бронь засчитывается
-        менеджеру, без пакета); refund: предоплату вернули (бронь не засчитывается). Время в журнале освобождается."""
-        if user.role not in TOP_ROLES:
-            raise HTTPException(403, "Отменить бронь может только директор")
+        """Отмена праздника — менеджер своей брони, директор, разработчик (Андрей 27.12.2026: окно должно выскакивать
+        и у банкетного менеджера). keep: предоплата остаётся у нас (бронь засчитывается менеджеру, без пакета);
+        refund: предоплату вернули (бронь не засчитывается). Время в журнале освобождается. Кто отменил — в истории,
+        все отмены — в «Сводке» у руководителя."""
         kind = _str(body.get("kind"))
         if kind not in ("keep", "refund"):
             raise HTTPException(422, "Выберите: с возвратом предоплаты или без")
         lead = s.get(Lead, lead_id)
         if not lead or not can_see(user, lead):
             raise HTTPException(404, "Заявка не найдена")
+        if user.role not in TOP_ROLES and not can_manage(user, lead):
+            raise HTTPException(403, "Отменить бронь может её менеджер или директор")
         if lead.status != BOOKED_STATUS:
             raise HTTPException(422, "Отменить можно только оплаченную бронь")
         at = now()
