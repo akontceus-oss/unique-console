@@ -94,7 +94,7 @@ app.add_middleware(ProjectPrefix)
 
 DIRECTOR = "director"
 # директор только смотрит: страница проекта и данные для неё, всё GET
-DIRECTOR_PATHS = {"/", "/api/datasets", "/api/live"}
+DIRECTOR_PATHS = {"/", "/api/datasets", "/api/live", "/api/worklog", "/logout"}
 
 
 # ---- вход (Андрей 11.12.2026): своя страница входа и кука на год — приложение на экране iPhone
@@ -200,7 +200,7 @@ input{font:inherit;padding:12px 14px;border:1px solid #e4e2da;border-radius:14px
 button{font:inherit;font-weight:600;padding:13px;border:0;border-radius:999px;background:#5b4be8;color:#fff;margin-top:6px}
 .err{color:#b02a35;font-size:14px;margin:0}
 </style></head><body>
-<form method="post" action="/login">
+<form method="post" action="__ACTION__">
 <h1>Unique console</h1>
 __ERR__
 <label>Логин<input name="username" autocomplete="username" autocapitalize="none" required value="__USER__"></label>
@@ -215,10 +215,11 @@ def _safe_next(value: str | None) -> str:
     return v if v.startswith("/") and not v.startswith("//") and "\\" not in v else "/"
 
 
-def login_page(next_url: str, error: str = "", user: str = "") -> HTMLResponse:
+def login_page(next_url: str, error: str = "", user: str = "", slug: str | None = None) -> HTMLResponse:
+    """Вход внутри проекта (/p/<slug>/login) проверяет и вход директора этого проекта (Андрей 25.12.2026)."""
     from html import escape
 
-    html = (LOGIN_HTML.replace("__ERR__", f'<p class="err">{escape(error)}</p>' if error else "")
+    html = (LOGIN_HTML.replace("__ACTION__", f"/p/{slug}/login" if slug else "/login").replace("__ERR__", f'<p class="err">{escape(error)}</p>' if error else "")
             .replace("__USER__", escape(user)).replace("__NEXT__", escape(_safe_next(next_url))))
     return HTMLResponse(html, status_code=401 if error else 200, headers={"Cache-Control": "no-store"})
 
@@ -226,12 +227,12 @@ def login_page(next_url: str, error: str = "", user: str = "") -> HTMLResponse:
 @app.exception_handler(LoginNeeded)
 async def _login_needed(request: Request, _exc: LoginNeeded):
     slug = request.scope.get("partyhub_project")
-    return login_page(f"/p/{slug}/" if slug else "/")
+    return login_page(f"/p/{slug}/" if slug else "/", slug=slug)
 
 
 @app.get("/login")
-def login_form(next: str = "/"):
-    return login_page(next)
+def login_form(request: Request, next: str = "/"):
+    return login_page(next, slug=request.scope.get("partyhub_project"))
 
 
 @app.post("/login")
@@ -241,15 +242,16 @@ async def login_submit(request: Request):
     role = await run_in_threadpool(check_password, user, pw) if secret_ok(get_settings().dashboard_password) else None
     if role is None:
         await asyncio.sleep(1)  # перебор паролей — медленнее
-        return login_page(nxt, "Неверный логин или пароль", user)
+        return login_page(nxt, "Неверный логин или пароль", user, slug=request.scope.get("partyhub_project"))
     resp = RedirectResponse(nxt, status_code=303)
     _set_login_cookie(resp, request, role)
     return resp
 
 
 @app.get("/logout")
-def logout():
-    resp = RedirectResponse("/login", status_code=303)
+def logout(request: Request):
+    slug = request.scope.get("partyhub_project")
+    resp = RedirectResponse(f"/p/{slug}/" if slug else "/login", status_code=303)
     resp.delete_cookie(COOKIE, path="/")
     return resp
 
@@ -625,6 +627,69 @@ def _history_summary(session) -> dict:
     n, total, d1, d2 = session.execute(select(func.count(), func.sum(BookingHistory.bookings), func.min(BookingHistory.date),
                                               func.max(BookingHistory.date))).one()
     return {"days": n or 0, "bookings": int(total or 0), "from": d1.isoformat() if d1 else None, "to": d2.isoformat() if d2 else None}
+
+
+# ------------------------------------------------------------ отчёт о работе ---
+@app.get("/api/worklog")
+def api_worklog(user: str = Depends(auth)) -> dict:
+    """Отчёт о работе по неделям — разработчику и директору."""
+    from ..pipeline import worklog
+
+    _need_project()
+    with session_scope() as s:
+        rep = worklog.report(s)
+    p = P.get_project(current_slug())
+    return {**rep, "can_edit": user != DIRECTOR, "project": get_settings().business_name or (p.name if p else "")}
+
+
+@app.post("/api/worklog")
+async def api_worklog_save(request: Request, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    """Одна запись или {"items": [...]}; с id — правка. Поля: done_on, area, title, details, result, link, status, author."""
+    from ..pipeline import worklog
+
+    _need_project()
+    body = await request.json()
+    items = body.get("items") if isinstance(body, dict) and "items" in body else body
+    items = items if isinstance(items, list) else [items]
+    if not items or len(items) > 200 or not all(isinstance(x, dict) for x in items):
+        raise HTTPException(422, "Ожидается запись или список до 200 записей")
+    try:
+        with session_scope() as s:
+            ids = worklog.save_items(s, items)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except KeyError as e:
+        raise HTTPException(404, f"Нет записи {e}")
+    return {"ids": ids}
+
+
+@app.delete("/api/worklog/{item_id}")
+def api_worklog_delete(item_id: int, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    from ..pipeline import worklog
+
+    _need_project()
+    with session_scope() as s:
+        if not worklog.delete_item(s, item_id):
+            raise HTTPException(404, "Нет такой записи")
+    return {"ok": True}
+
+
+@app.post("/api/worklog/week")
+async def api_worklog_week(request: Request, user: str = Depends(auth), _: None = Depends(same_origin)) -> dict:
+    """Резюме недели: {"week": "2026-12-22", "summary": "…"}."""
+    from datetime import date as _date
+
+    from ..pipeline import worklog
+
+    _need_project()
+    body = await request.json()
+    try:
+        week = _date.fromisoformat(str(body.get("week") or "")[:10])
+    except ValueError:
+        raise HTTPException(422, "week — дата недели, например 2026-12-22")
+    with session_scope() as s:
+        worklog.save_week(s, week, str(body.get("summary") or ""))
+    return {"ok": True}
 
 
 @app.post("/api/project/ybiz/import")
