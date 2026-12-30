@@ -632,7 +632,7 @@ body { -webkit-font-smoothing: antialiased; }
 
     <h3 class="ph-group" id="grp-sales">Пакеты</h3>
     <div class="ph-kpis ph-dk" id="dash-kpis"></div>
-    <div class="ph-card ph-block" id="card-bday" data-hide-kind="seo">
+    <div class="ph-card ph-block" id="card-bday" data-hide-kind="seo hotel">
       <div class="ph-bday-head">
         <div class="ph-bday-stat" id="bday-stat"></div>
         <div class="ph-bday-titles"><h2 id="bday-title">Пакеты по дням</h2><p class="ph-sub" id="bday-sub"></p></div>
@@ -649,7 +649,7 @@ body { -webkit-font-smoothing: antialiased; }
       <div class="ph-bday-legend" id="bmonth-legend"></div>
       <div class="ph-bday-wrap"><svg class="ph-bday-axis" id="bmonth-axis"></svg><div class="ph-bday-scroll" id="bmonth-scroll"></div></div>
     </div>
-    <div class="ph-card ph-block" id="card-forecast" data-hide-kind="seo">
+    <div class="ph-card ph-block" id="card-forecast" data-hide-kind="seo hotel">
       <h2 id="fc-title">Прогноз</h2>
       <p class="ph-sub" id="fc-sub"></p>
       <div class="ph-bday-legend" id="fc-legend"></div>
@@ -705,6 +705,38 @@ body { -webkit-font-smoothing: antialiased; }
     </div>
 
     <h3 class="ph-group" id="grp-seo">Сайты и поиск</h3>
+    <!-- Андрей 19.12.2026: все метрики Search Console — на дашборде (подробности и запросы — на вкладке SEO) -->
+    <div class="ph-card ph-block" id="card-dash-gsc" data-mod="gsc" hidden>
+      <h2>Google Поиск: Search Console</h2>
+      <p class="ph-sub" id="dgsc-sub"></p>
+      <div class="ph-kpis" id="dgsc-kpis"></div>
+      <div class="ph-grid">
+        <div><h3 class="ph-h3">Показы и клики по дням</h3><div class="ph-chart" id="ch-dgsc"></div></div>
+        <div><h3 class="ph-h3">Средняя позиция по дням</h3><p class="ph-sub">Чем ниже линия, тем выше сайт в выдаче</p><div class="ph-chart" id="ch-dgsc-pos"></div></div>
+      </div>
+      <div class="ph-grid">
+        <div><h3 class="ph-h3">Бренд: сколько раз искали по названию</h3><p class="ph-sub" id="dgsc-brand-sub"></p><div class="ph-chart" id="ch-dgsc-brand"></div></div>
+        <div><h3 class="ph-h3">Топ запросов</h3>
+          <div class="ph-tablebox"><table class="ph-table" id="t-dgsc-top">
+            <thead><tr><th>Запрос</th><th class="num">Показы</th><th class="num">Клики</th><th class="num">Позиция</th><th class="num">±</th></tr></thead>
+            <tbody></tbody></table></div>
+        </div>
+      </div>
+      <div class="ph-grid">
+        <div><h3 class="ph-h3">По языкам</h3><div class="ph-tablebox"><table class="ph-table" id="t-dgsc-langs">
+          <thead><tr><th>Язык</th><th class="num">Показы</th><th class="num">Было</th><th class="num">Клики</th><th class="num">Позиция</th></tr></thead><tbody></tbody></table></div></div>
+        <div><h3 class="ph-h3">По странам</h3><div class="ph-tablebox"><table class="ph-table" id="t-dgsc-countries">
+          <thead><tr><th>Страна</th><th class="num">Показы</th><th class="num">Было</th><th class="num">Клики</th><th class="num">Позиция</th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+      <div class="ph-grid">
+        <div><h3 class="ph-h3">По устройствам</h3><div class="ph-tablebox"><table class="ph-table" id="t-dgsc-devices">
+          <thead><tr><th>Устройство</th><th class="num">Показы</th><th class="num">Было</th><th class="num">Клики</th><th class="num">Позиция</th></tr></thead><tbody></tbody></table></div></div>
+        <div><h3 class="ph-h3">Страницы</h3><div class="ph-tablebox"><table class="ph-table" id="t-dgsc-pages">
+          <thead><tr><th>Страница</th><th class="num">Показы</th><th class="num">Клики</th><th class="num">Позиция</th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+      <p class="ph-note">Данные Google приходят с задержкой 2–3 дня. Все запросы с фильтрами — на вкладке SEO.</p>
+    </div>
+
     <div class="ph-card ph-block" id="card-sites" data-mod="metrika" hidden>
       <h2>Посещаемость сайтов</h2>
       <p class="ph-sub" id="dash-sites-sub">Все заходы на каждый сайт по Яндекс Метрике, без переходов внутри сайта</p>
@@ -2657,6 +2689,51 @@ dash.calc('journal_counts', {
   }
 
   // карточка организации в Яндекс Бизнесе (Андрей 13.12.2026): переходы в профиль, маршруты, звонки, сайт
+  // Search Console на дашборде (Андрей 19.12.2026)
+  function dgscRows(id, rows, cols) {
+    const tb = document.querySelector('#' + id + ' tbody');
+    tb.replaceChildren();
+    for (const r of rows) {
+      const tr = el('tr');
+      cols.forEach(([k, f, isNumCol]) => { const td = el('td', isNumCol ? 'num' : '', f ? f(r[k], r) : (r[k] ?? '—')); tr.append(td); });
+      tb.append(tr);
+    }
+    if (!rows.length) { const tr = el('tr'); const td = el('td', 'ph-empty', 'Пока нет данных'); td.colSpan = cols.length; tr.append(td); tb.append(tr); }
+  }
+  function dashGsc() {
+    const card = document.getElementById('card-dash-gsc');
+    const s = rowsOf('gsc_summary')[0];
+    if (!s) { card.hidden = true; return; }
+    card.hidden = false;
+    document.getElementById('dgsc-sub').textContent = `Ресурс ${s.site || '—'}. Все запросы, по которым Google показывал сайт, против прошлого такого же периода. Последний день с данными — ${dateRu(s.last_date)}.`;
+    const box = document.getElementById('dgsc-kpis');
+    box.replaceChildren();
+    gscKpi(box, 'Показы в Google', s.impressions, s.prev_impressions, int, false, `было ${int(s.prev_impressions)}`);
+    gscKpi(box, 'Клики из Google', s.clicks, s.prev_clicks, int, false, `было ${int(s.prev_clicks)}`);
+    gscKpi(box, 'CTR', s.ctr, s.prev_ctr, pct, false, 'доля кликов от показов');
+    gscKpi(box, 'Средняя позиция', s.position, s.prev_position, one, true, 'с весом показов');
+    gscKpi(box, 'Ищут по названию', s.brand_impressions, s.prev_brand_impressions, int, false, `кликов ${int(s.brand_clicks)}`);
+    gscKpi(box, 'Без бренда', s.nonbrand_impressions, s.prev_nonbrand_impressions, int, false, `рост SEO; кликов ${int(s.nonbrand_clicks)}`);
+    const daily = rowsOf('gsc_daily');
+    drawLines(document.getElementById('ch-dgsc'), daily, [
+      { key: 'impressions', name: 'Показы', color: dash.colors[0] }, { key: 'clicks', name: 'Клики', color: dash.colors[1] },
+    ], { fmt: int, tick: (t) => nf.format(t), label: 'Показы и клики Google по дням', legend: 'below' });
+    drawLines(document.getElementById('ch-dgsc-pos'), daily.filter((r) => isNum(num(r.position))), [
+      { key: 'position', name: 'Средняя позиция', color: dash.colors[2] },
+    ], { fmt: one, tick: (t) => nf.format(t), label: 'Средняя позиция по дням', legend: 'below' });
+    document.getElementById('dgsc-brand-sub').textContent = s.brand_terms ? `Запросы со словами: ${s.brand_terms}` : 'Слова бренда не заданы — «Подключения» → Google Search Console';
+    drawLines(document.getElementById('ch-dgsc-brand'), daily, [
+      { key: 'brand_impressions', name: 'Показы по бренду', color: dash.colors[3] }, { key: 'brand_clicks', name: 'Клики', color: dash.colors[4] },
+    ], { fmt: int, tick: (t) => nf.format(t), label: 'Брендовые запросы по дням', legend: 'below' });
+    const chg = (v) => { v = num(v); return isNum(v) && v ? (v > 0 ? '▲ +' : '▼ −') + nf1.format(Math.abs(v)) : '—'; };
+    dgscRows('t-dgsc-top', rowsOf('gsc_queries').slice(0, 10), [['query'], ['impressions', int, 1], ['clicks', int, 1], ['position', one, 1], ['change', chg, 1]]);
+    const std = [['impressions', int, 1], ['prev_impressions', int, 1], ['clicks', int, 1], ['position', one, 1]];
+    dgscRows('t-dgsc-langs', rowsOf('gsc_langs'), [['lang', (v, r) => (r.kind === 'Версия сайта' ? 'Сайт: ' : '') + v], ...std]);
+    dgscRows('t-dgsc-countries', rowsOf('gsc_countries').slice(0, 8), [['country'], ...std]);
+    dgscRows('t-dgsc-devices', rowsOf('gsc_devices'), [['device'], ...std]);
+    dgscRows('t-dgsc-pages', rowsOf('gsc_pages').slice(0, 8), [['page', (v) => String(v || '').replace(/^https?:\/\/[^/]+/, '') || '/'], ['impressions', int, 1], ['clicks', int, 1], ['position', one, 1]]);
+  }
+
   function dashYbiz(pd) {
     const card = document.getElementById('hero-ybiz');
     const s = rowsOf('ybiz_summary')[0];
@@ -4006,6 +4083,7 @@ dash.calc('journal_counts', {
     const daily = rowsOf('traffic_daily');
     document.querySelectorAll('#dash-hero > .ph-card[data-key]').forEach((c) => dashHero(c, K, daily, pd));
     dashYbiz(pd);
+    dashGsc();
     const kp = document.getElementById('dash-kpis');
     kp.replaceChildren();
     const pl = (rowsOf('kpi').find((r) => r.metric === 'period_days') || {}).label || '';
